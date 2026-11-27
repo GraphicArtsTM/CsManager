@@ -666,8 +666,72 @@ handlers.setTactic = function(_, session, args)
 		tac.attack.pace = value
 	elseif key == "attForce" and Util.find(Config.FREQ, value) then
 		tac.attack.forceBuy = value
+	elseif key == "spread" and Util.find(Config.SPREAD, value) then
+		tac.attack.spread = value
 	end
 	return true
+end
+
+-- пользовательская точка на карте для слота
+handlers.setSpot = function(_, session, args)
+	local save = requireSave(session)
+	local team = userTeam(save)
+	local mt = Gen.ensureMapTactics(save, team, args.mapId)
+	local m = Maps.get(args.mapId)
+	local key = args.side == "att" and "attSpots" or "defSpots"
+	mt[key] = mt[key] or {}
+	if args.node == nil then
+		mt[key][args.slot] = nil
+	elseif m and m.nodes[args.node] then
+		mt[key][args.slot] = args.node
+	end
+	return true
+end
+
+handlers.resetSpots = function(_, session, args)
+	local save = requireSave(session)
+	local mt = Gen.ensureMapTactics(save, userTeam(save), args.mapId)
+	mt.defSpots = nil
+	mt.attSpots = nil
+	return true
+end
+
+-- стратегии карты
+handlers.addStrat = function(_, session, args)
+	local save = requireSave(session)
+	local mt = Gen.ensureMapTactics(save, userTeam(save), args.mapId)
+	mt.strats = mt.strats or { t = {}, ct = {} }
+	local w = tonumber(args.weight) or 2
+	if w ~= 1 and w ~= 2 and w ~= 4 then
+		w = 2
+	end
+	if args.side == "t" then
+		if #mt.strats.t >= 6 then
+			return { ok = false, err = "Максимум 6 стратегий в атаке" }
+		end
+		local site = args.site == "B" and "B" or "A"
+		local okStyle = { exec = true, rush = true, fake = true, slow = true }
+		local style = okStyle[args.style] and args.style or "exec"
+		mt.strats.t[#mt.strats.t + 1] = { site = site, style = style, weight = w }
+	else
+		if #mt.strats.ct >= 6 then
+			return { ok = false, err = "Максимум 6 стратегий в защите" }
+		end
+		local okSetup = { default = true, stackA = true, stackB = true, push = true, retake = true }
+		mt.strats.ct[#mt.strats.ct + 1] = { setup = okSetup[args.setup] and args.setup or "default", weight = w }
+	end
+	return { ok = true }
+end
+
+handlers.removeStrat = function(_, session, args)
+	local save = requireSave(session)
+	local mt = Gen.ensureMapTactics(save, userTeam(save), args.mapId)
+	local list = mt.strats and (args.side == "t" and mt.strats.t or mt.strats.ct)
+	local i = tonumber(args.index)
+	if list and i and list[i] then
+		table.remove(list, i)
+	end
+	return { ok = true }
 end
 
 handlers.setRole = function(_, session, args)
@@ -675,12 +739,40 @@ handlers.setRole = function(_, session, args)
 	local team = userTeam(save)
 	local idx = Util.find(team.roster, args.pid)
 	if not idx or idx > 5 then
-		return false
+		return { ok = false, err = "Роль можно дать только игроку основного состава" }
 	end
-	if args.role == "igl" then
-		team.tactics.igl = args.pid
-	elseif args.role == "sniper" then
-		team.tactics.sniper = args.pid
+	local t = team.tactics
+	if args.role == "igl" or args.role == "sniper" then
+		t[args.role] = args.pid
+		-- основная роль снимает игрока со второстепенной
+		local sec = args.role .. "2"
+		if t[sec] == args.pid then
+			t[sec] = nil
+		end
+	elseif args.role == "igl2" or args.role == "sniper2" then
+		local main = args.role == "igl2" and "igl" or "sniper"
+		if t[main] == args.pid then
+			return false
+		end
+		t[args.role] = args.pid
+	end
+	return true
+end
+
+handlers.clearRole = function(_, session, args)
+	local team = userTeam(requireSave(session))
+	if args.role == "igl2" or args.role == "sniper2" then
+		team.tactics[args.role] = nil
+	end
+	return true
+end
+
+handlers.setLanguage = function(_, session, args)
+	local team = userTeam(requireSave(session))
+	if args.code == nil or args.code == "auto" then
+		team.language = nil
+	elseif Config.LANGUAGES[args.code] then
+		team.language = args.code
 	end
 	return true
 end
@@ -758,6 +850,25 @@ handlers.setPractice = function(_, session, args)
 				pr.focus[p.id] = Util.clamp(math.floor(v), 0, 3)
 			end
 		end
+	end
+	if type(args.schedule) == "table" and #args.schedule == 7 then
+		local okIds = { mechanics = true, mental = true, maps = true, cohesion = true, rest = true }
+		local sched = {}
+		for d = 1, 7 do
+			local day = args.schedule[d]
+			sched[d] = {}
+			for k = 1, 3 do
+				local v = type(day) == "table" and day[k] or nil
+				sched[d][k] = okIds[v] and v or "rest"
+			end
+		end
+		pr.schedule = sched
+	end
+	if args.preset and Config.PRACTICE_PRESET_BY_ID[args.preset] then
+		pr.schedule = Util.deepCopy(Config.PRACTICE_PRESET_BY_ID[args.preset].week)
+	end
+	if args.auto ~= nil then
+		pr.auto = args.auto == true
 	end
 	if type(args.maps) == "table" then
 		local maps = {}

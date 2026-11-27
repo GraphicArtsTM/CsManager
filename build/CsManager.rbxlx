@@ -1,8 +1,8 @@
 <roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
-<Item class="Workspace" referent="RBX0000002B"><Properties><string name="Name">Workspace</string></Properties></Item>
-<Item class="Lighting" referent="RBX0000002C"><Properties><string name="Name">Lighting</string><Color3 name="Ambient"><R>0.5</R><G>0.5</G><B>0.5</B></Color3><float name="Brightness">2</float></Properties></Item>
-<Item class="Players" referent="RBX0000002D"><Properties><string name="Name">Players</string><bool name="CharacterAutoLoads">false</bool></Properties></Item>
-<Item class="ReplicatedStorage" referent="RBX0000002E"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX00000007"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX00000001"><Properties><string name="Name">Calendar</string><ProtectedString name="Source"><![CDATA[-- Calendar: день 0 = 1 января START_YEAR
+<Item class="Workspace" referent="RBX0000002D"><Properties><string name="Name">Workspace</string></Properties></Item>
+<Item class="Lighting" referent="RBX0000002E"><Properties><string name="Name">Lighting</string><Color3 name="Ambient"><R>0.5</R><G>0.5</G><B>0.5</B></Color3><float name="Brightness">2</float></Properties></Item>
+<Item class="Players" referent="RBX0000002F"><Properties><string name="Name">Players</string><bool name="CharacterAutoLoads">false</bool></Properties></Item>
+<Item class="ReplicatedStorage" referent="RBX00000030"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX00000007"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX00000001"><Properties><string name="Name">Calendar</string><ProtectedString name="Source"><![CDATA[-- Calendar: день 0 = 1 января START_YEAR
 local Config = require(script.Parent.Config)
 
 local Calendar = {}
@@ -369,8 +369,13 @@ Config.PACE = { "Slow", "Balanced", "Fast" }
 Config.PACE_NAME = { Slow = "Медленный", Balanced = "Сбалансированный", Fast = "Быстрый" }
 Config.MENTALITY = { "Defensive", "Balanced", "Aggressive" }
 Config.MENTALITY_NAME = { Defensive = "Осторожный", Balanced = "Сбалансированный", Aggressive = "Агрессивный" }
-Config.SITE_PREF = { "A", "Balanced", "B" }
-Config.SITE_PREF_NAME = { A = "Давить A", Balanced = "Баланс", B = "Давить B" }
+Config.SITE_PREF = { "A", "Mid", "B", "Balanced" }
+Config.SITE_PREF_NAME = { A = "Давить A", Mid = "Давить мид", B = "Давить B", Balanced = "Баланс" }
+Config.SPREAD = { "Grouped", "Balanced", "Spread" }
+Config.SPREAD_NAME = { Grouped = "Кучно", Balanced = "Обычно", Spread = "Разреженно" }
+Config.STRAT_T_STYLES = { { "exec", "Выход" }, { "rush", "Раш" }, { "fake", "Финт" }, { "slow", "Медленно" } }
+Config.STRAT_CT_SETUPS = { { "default", "Стандарт" }, { "stackA", "Стак A" }, { "stackB", "Стак B" }, { "push", "Агрессивный пуш" }, { "retake", "Отдать и ретейкать" } }
+Config.STRAT_WEIGHTS = { { 1, "Редко" }, { 2, "Иногда" }, { 4, "Часто" } }
 
 -- Быстрые указания на раунд
 Config.T_CALLS = {
@@ -448,6 +453,23 @@ Config.PRACTICE = {
 	{ id = "cohesion", name = "Сыгранность", desc = "Командное взаимодействие" },
 	{ id = "rest", name = "Отдых", desc = "Восстановление энергии и настроения" },
 }
+
+-- недельные пресеты расписания (пн..вс × 3 сессии)
+local B3 = function(a, b, c)
+	return { a, b, c }
+end
+Config.PRACTICE_PRESETS = {
+	{ id = "balanced", name = "Сбалансировано", week = { B3("mechanics", "mental", "rest"), B3("maps", "cohesion", "rest"), B3("mechanics", "mental", "rest"), B3("maps", "mechanics", "rest"), B3("mental", "maps", "rest"), B3("rest", "rest", "rest"), B3("rest", "rest", "rest") } },
+	{ id = "mechanics", name = "Механика", week = { B3("mechanics", "mechanics", "rest"), B3("mechanics", "maps", "rest"), B3("mechanics", "mechanics", "rest"), B3("mechanics", "mental", "rest"), B3("mechanics", "cohesion", "rest"), B3("rest", "rest", "rest"), B3("rest", "rest", "rest") } },
+	{ id = "mental", name = "Ментал", week = { B3("mental", "mental", "rest"), B3("mental", "maps", "rest"), B3("mental", "cohesion", "rest"), B3("mental", "mechanics", "rest"), B3("mental", "mental", "rest"), B3("rest", "rest", "rest"), B3("rest", "rest", "rest") } },
+	{ id = "maps", name = "Маппул", week = { B3("maps", "maps", "rest"), B3("maps", "mechanics", "rest"), B3("maps", "maps", "rest"), B3("maps", "cohesion", "rest"), B3("maps", "mental", "rest"), B3("rest", "rest", "rest"), B3("rest", "rest", "rest") } },
+	{ id = "cohesion", name = "Сыгранность", week = { B3("cohesion", "cohesion", "rest"), B3("cohesion", "maps", "rest"), B3("cohesion", "mechanics", "rest"), B3("cohesion", "mental", "rest"), B3("cohesion", "cohesion", "rest"), B3("rest", "rest", "rest"), B3("rest", "rest", "rest") } },
+	{ id = "recovery", name = "Восстановление", week = { B3("mechanics", "rest", "rest"), B3("maps", "rest", "rest"), B3("rest", "rest", "rest"), B3("mental", "rest", "rest"), B3("cohesion", "rest", "rest"), B3("rest", "rest", "rest"), B3("rest", "rest", "rest") } },
+}
+Config.PRACTICE_PRESET_BY_ID = {}
+for _, pr in ipairs(Config.PRACTICE_PRESETS) do
+	Config.PRACTICE_PRESET_BY_ID[pr.id] = pr
+end
 
 ---------------------------------------------------------------------
 -- Репутация
@@ -987,6 +1009,8 @@ function Engine.newMatch(setup)
 			cohesion = ts.cohesion or 50,
 			igl = ts.igl or 1,
 			sniper = ts.sniper or 0,
+			igl2 = ts.igl2 or 0,
+			sniper2 = ts.sniper2 or 0,
 			lossStreak = 0,
 			winStreak = 0,
 			timeouts = Config.TIMEOUTS,
@@ -1177,7 +1201,13 @@ local function buyPhase(state, team, call)
 		end
 	end
 	for pi, p in ipairs(team.players) do
-		buyFor(p, team.side, kind, pi == team.sniper, kits)
+		local isSniper = pi == team.sniper
+		-- второй снайпер берёт винтовку, если основной не может
+		if not isSniper and pi == team.sniper2 then
+			local main = team.players[team.sniper]
+			isSniper = (not main) or (main.weapon ~= "sniper" and main.money < W.sniper.cost + E.armor)
+		end
+		buyFor(p, team.side, kind, isSniper, kits)
 		if p.kit then
 			kits = kits + 1
 		end
@@ -1369,6 +1399,19 @@ local function chooseTPlan(rs, team, callId)
 	elseif callId == "slow" then
 		style = "slow"
 	end
+	-- пользовательские стратегии на карте (с весами)
+	local strats = tac.strats and tac.strats.t
+	if callId == "auto" and strats and #strats > 0 and rng:chance(0.75) then
+		local w = {}
+		for i, st in ipairs(strats) do
+			w[i] = st.weight or 1
+		end
+		local st = rng:weighted(strats, w)
+		site, style = st.site, st.style
+		if style == "fake" then
+			site = st.site
+		end
+	end
 	if not site then
 		local wa = tac.attack.sitePref == "A" and 0.68 or (tac.attack.sitePref == "B" and 0.32 or 0.5)
 		-- адаптация: умный IGL избегает плентов, где проигрывали
@@ -1412,7 +1455,7 @@ local function chooseTPlan(rs, team, callId)
 		local base = tac.attack.pace == "Fast" and 22 or (tac.attack.pace == "Slow" and 48 or 34)
 		execAt = base + rng:range(-6, 8)
 	end
-	return { site = site, style = style, execAt = execAt }
+	return { site = site, style = style, execAt = execAt, viaMid = tac.attack.sitePref == "Mid", spread = tac.attack.spread or "Balanced" }
 end
 
 local T_TEXT = {
@@ -1434,6 +1477,27 @@ local function chooseCTPlan(rs, team, callId, oppTeam)
 		plan.push = true
 	elseif callId == "retake" then
 		plan.retake = true
+	end
+	local cts = tac.strats and tac.strats.ct
+	if callId == "auto" and cts and #cts > 0 and rng:chance(0.75) then
+		local w = {}
+		for i, st in ipairs(cts) do
+			w[i] = st.weight or 1
+		end
+		local st = rng:weighted(cts, w)
+		if st.setup == "stackA" then
+			plan.stack = "A"
+		elseif st.setup == "stackB" then
+			plan.stack = "B"
+		elseif st.setup == "push" then
+			plan.push = true
+		elseif st.setup == "retake" then
+			plan.retake = true
+		end
+		return plan
+	end
+	if callId ~= "auto" and callId ~= nil then
+		return plan
 	else
 		local stackP = FREQ_P[tac.defense.stack] or 0.35
 		local pushP = FREQ_P[tac.defense.pushing] or 0.35
@@ -1552,6 +1616,10 @@ local function buildUnits(rs, state)
 		local cohesionMod = (team.cohesion - 50) / 30
 		local igl = team.players[team.igl] or team.players[1]
 		local iglMod = (igl.skills.leadership + igl.skills.gamesense - 20) / 14
+		local igl2 = team.players[team.igl2]
+		if igl2 and igl2 ~= igl then
+			iglMod = iglMod + math.max(0, igl2.skills.leadership - 10) / 40
+		end
 		local streakMod = math.min(team.winStreak, 4) * 0.18
 		local boost = team.boostRounds > 0 and 0.8 or 0
 		local mentality = team.tactics.mentality == "Aggressive" and 0.15 or 0
@@ -1657,14 +1725,21 @@ local function setupT(rs, team, ti, plan)
 			end
 			u.task.phase = "setup"
 		else
+			local dest = appSite
 			if role == "Lurker" then
-				goTo(rs, u, appOther)
+				dest = plan.spread == "Grouped" and appSite or appOther
 			elseif role == "Closer" then
-				goTo(rs, u, "MidT")
-			else
-				goTo(rs, u, appSite)
+				dest = plan.spread == "Spread" and appOther or "MidT"
+			elseif plan.viaMid and (role == "Entry2" or role == "Support") then
+				dest = "MidT"
 			end
+			goTo(rs, u, dest)
 			u.task.phase = "setup"
+		end
+		-- пользовательская точка ожидания для роли
+		local spots = team.tactics.attSpots
+		if plan.style ~= "rush" and spots and spots[role] and m.nodes[spots[role]] then
+			goTo(rs, u, spots[role])
 		end
 		if role == "Support" then
 			carrier = u
@@ -1685,7 +1760,8 @@ local function setupCT(rs, team, ti, plan)
 	local def = m.def
 	for _, u in ipairs(unitsOf(rs, ti)) do
 		local slotId = u.role or "Mid"
-		local spot = def[slotId] or "MidCT"
+		local custom = team.tactics.defSpots and team.tactics.defSpots[slotId]
+		local spot = (custom and m.nodes[custom] and custom) or def[slotId] or "MidCT"
 		u.task = { role = slotId, home = spot }
 		if plan.stack then
 			local s = plan.stack
@@ -2756,7 +2832,7 @@ end
 
 return Util
 ]]></ProtectedString></Properties></Item></Item></Item>
-<Item class="ServerScriptService" referent="RBX0000002F"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Folder" referent="RBX00000013"><Properties><string name="Name">Server</string></Properties><Item class="ModuleScript" referent="RBX00000008"><Properties><string name="Name">Board</string><ProtectedString name="Source"><![CDATA[-- Board: цели владельца на сезон (обычные / высокие), оценка работы, доверие
+<Item class="ServerScriptService" referent="RBX00000031"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Folder" referent="RBX00000014"><Properties><string name="Name">Server</string></Properties><Item class="ModuleScript" referent="RBX00000008"><Properties><string name="Name">Board</string><ProtectedString name="Source"><![CDATA[-- Board: цели владельца на сезон (обычные / высокие), оценка работы, доверие
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Util = require(Shared.Util)
 local Config = require(Shared.Config)
@@ -3159,6 +3235,7 @@ local News = require(script.Parent.News)
 local Tournaments = require(script.Parent.Tournaments)
 local Names = require(script.Parent.Names)
 local Board = require(script.Parent.Board)
+local Squad = require(script.Parent.Squad)
 
 local Career = {}
 
@@ -3232,9 +3309,17 @@ function Career.chemistry(save, team)
 		end
 	end
 	local lang = pairs_ > 0 and langSum / pairs_ or 0
+	-- выбранный язык команды: средняя беглость состава
+	if team.language then
+		lang = Squad.teamLanguage(save, team).fluency
+	end
 	local iglId = team.tactics and team.tactics.igl
 	local igl = iglId and save.players[iglId]
 	local lead = igl and igl.skills.leadership or 8
+	local igl2 = team.tactics and team.tactics.igl2 and save.players[team.tactics.igl2]
+	if igl2 then
+		lead = lead + math.max(0, igl2.skills.leadership - 8) * 0.25
+	end
 	local penalty = 5
 	if team.id == save.userTeamId then
 		penalty = Util.clamp(5 - (Career.mskill(save, "discipline") - 10) * 0.25, 2, 8)
@@ -3291,25 +3376,26 @@ function Career.facilityMul(team, id)
 	return 1 + (team.facilities[id] or 0) * f.per
 end
 
-local function trainPlayer(save, rng, team, p, practice, shares, coachMul, isMatchDay)
+-- mul = { youth, mechanics, mental, maps } — множители качества практики
+local function trainPlayer(save, rng, team, p, practice, shares, mul, isMatchDay)
 	local inten = INTENSITY[practice.intensity] or 1
 	if isMatchDay then
 		inten = inten * 0.4
 	end
 	local gap = Util.clamp(((p.pot or 10) - Gen.abilityScore(p)) / 4, 0, 1.5)
-	local base = 0.075 * ageMul(p.age) * inten * (0.35 + gap) * coachMul
+	local base = 0.075 * ageMul(p.age) * inten * (0.35 + gap) * (mul.youth or 1)
 	-- усталость снижает эффективность
 	local energyMul = Util.clamp((p.energy or 80) / 80, 0.3, 1.1)
 	base = base * energyMul
-	growSkills(rng, p, MECH, base * shares.mechanics * Career.facilityMul(team, "fiber") * 3)
-	growSkills(rng, p, MENTAL, base * shares.mental * Career.facilityMul(team, "coffee") * 3)
+	growSkills(rng, p, MECH, base * shares.mechanics * (mul.mechanics or 1) * 3)
+	growSkills(rng, p, MENTAL, base * shares.mental * (mul.mental or 1) * 3)
 	decline(rng, p, 0.0035)
 	-- карты
 	local focus = practice.maps or {}
 	for _, mid in ipairs(Maps.IDS) do
 		local f = p.fam[mid] or 50
 		if Util.find(focus, mid) then
-			f = f + 0.9 * shares.maps * #Maps.IDS / math.max(1, #focus) * 0.35 * inten * Career.facilityMul(team, "ventilation")
+			f = f + 0.9 * shares.maps * #Maps.IDS / math.max(1, #focus) * 0.35 * inten * (mul.maps or 1)
 		else
 			f = f - 0.03
 		end
@@ -3322,6 +3408,83 @@ local function trainPlayer(save, rng, team, p, practice, shares, coachMul, isMat
 	local recover = 3.2 + shares.rest * 7 + (pc and (pc.skills.mental - 8) * 0.08 or 0)
 	p.energy = Util.clamp((p.energy or 80) - drain + recover, 3, 100)
 	p.mood = Util.clamp((p.mood or 60) + shares.rest * 0.8 - (p.energy < 30 and 0.6 or 0) + ((60 - p.mood) * 0.01), 3, 100)
+end
+
+-- расписание по умолчанию
+function Career.ensureSchedule(practice)
+	if not practice.schedule or #practice.schedule ~= 7 then
+		practice.schedule = Util.deepCopy(Config.PRACTICE_PRESET_BY_ID.balanced.week)
+	end
+	return practice.schedule
+end
+
+-- доли занятий в конкретный день недели
+function Career.dayShares(practice, wd)
+	local sched = Career.ensureSchedule(practice)
+	local day = sched[wd] or {}
+	local shares = { mechanics = 0, mental = 0, maps = 0, cohesion = 0, rest = 0 }
+	for _, s in ipairs(day) do
+		if shares[s] ~= nil then
+			shares[s] = shares[s] + 1 / math.max(1, #day)
+		end
+	end
+	return shares
+end
+
+-- качество практики: вклад персонала, менеджера и базы (в процентах)
+function Career.practiceQuality(save, team)
+	local areas = { "mechanics", "mental", "maps", "cohesion" }
+	local rows = {}
+	local totals = { mechanics = 0, mental = 0, maps = 0, cohesion = 0 }
+	local function add(row)
+		for _, a in ipairs(areas) do
+			if row.values[a] then
+				row.values[a] = Util.round(row.values[a], 0.1)
+				totals[a] = totals[a] + row.values[a]
+			end
+		end
+		rows[#rows + 1] = row
+	end
+	local function staffRow(role, skill, affects, k)
+		local sid = team.staff[role]
+		local s = sid and save.staff[sid]
+		if not s then
+			return
+		end
+		local v = (s.skills[skill] - 5) * k
+		local vals = {}
+		for _, a in ipairs(affects) do
+			vals[a] = v
+		end
+		add({ kind = "staff", id = s.id, nick = s.nick, roleName = Config.STAFF_ROLE_BY_ID[role].name, values = vals })
+	end
+	staffRow("HeadCoach", "tactical", areas, 1.2)
+	staffRow("AssistantCoach", "mental", { "mechanics", "mental", "cohesion" }, 0.8)
+	staffRow("Analyst", "tactical", { "mechanics", "maps" }, 0.8)
+	staffRow("PerformanceCoach", "mental", { "mental", "cohesion" }, 0.8)
+	add({
+		kind = "manager",
+		nick = (save.manager and save.manager.name) or "Менеджер",
+		roleName = "Менеджер",
+		values = {
+			mechanics = (Career.mskill(save, "tactical") - 10) * 0.6,
+			maps = (Career.mskill(save, "tactical") - 10) * 0.6,
+			mental = (Career.mskill(save, "mental") - 10) * 0.6,
+			cohesion = (Career.mskill(save, "discipline") - 10) * 0.6,
+		},
+	})
+	local f = team.facilities
+	add({
+		kind = "facilities",
+		nick = "База",
+		roleName = "Инфраструктура",
+		values = { mechanics = (f.fiber or 0) * 5, mental = (f.coffee or 0) * 4, maps = (f.ventilation or 0) * 5, cohesion = (f.recreation or 0) * 5 },
+	})
+	local mul = {}
+	for _, a in ipairs(areas) do
+		mul[a] = Util.clamp(0.75 + totals[a] / 100, 0.5, 1.8)
+	end
+	return { rows = rows, totals = totals, mul = mul }
 end
 
 local function practiceShares(practice)
@@ -3344,31 +3507,31 @@ local function dailyUserTraining(save, rng, isMatchDay)
 		return
 	end
 	local practice = save.practice
-	local shares = practiceShares(practice)
-	local coachId = team.staff.HeadCoach
-	local coach = coachId and save.staff[coachId]
-	local ac = team.staff.AssistantCoach and save.staff[team.staff.AssistantCoach]
-	local coachMul = 0.8 + (coach and coach.skills.tactical * 0.012 or 0) + (ac and ac.skills.mental * 0.01 or 0)
+	local wd = Calendar.toDate(save.day).wd
+	local shares = Career.dayShares(practice, wd)
+	local q = Career.practiceQuality(save, team)
 	local youthMul = 1 + (Career.mskill(save, "youngsters") - 10) * 0.03
 	local moodBonus = (Career.mskill(save, "mental") - 10) * 0.03
 	for _, pid in ipairs(team.roster) do
 		local p = save.players[pid]
-		trainPlayer(save, rng, team, p, practice, shares, coachMul * (p.age <= 21 and youthMul or 1), isMatchDay)
+		local mul = { mechanics = q.mul.mechanics, mental = q.mul.mental, maps = q.mul.maps, youth = (p.age <= 21) and youthMul or 1 }
+		trainPlayer(save, rng, team, p, practice, shares, mul, isMatchDay)
 		p.mood = Util.clamp(p.mood + moodBonus, 3, 100)
 	end
+	Squad.dailyMood(save, team)
 	-- академия
 	local head = team.staff.AcademyHead and save.staff[team.staff.AcademyHead]
 	local acMul = 0.7 + (head and head.skills.youngsters * 0.03 or 0) + (team.facilities.academy or 0) * 0.1
 	for _, pid in ipairs(team.academy or {}) do
 		local p = save.players[pid]
 		if p then
-			trainPlayer(save, rng, team, p, { intensity = "Normal", focus = { mechanics = 2, mental = 1, maps = 1, rest = 1 }, maps = practice.maps }, { mechanics = 0.4, mental = 0.2, maps = 0.2, cohesion = 0, rest = 0.2 }, acMul, false)
+			trainPlayer(save, rng, team, p, { intensity = "Normal", maps = practice.maps }, { mechanics = 0.4, mental = 0.2, maps = 0.2, cohesion = 0, rest = 0.2 }, { youth = acMul, mechanics = 1, mental = 1, maps = 1 }, false)
 		end
 	end
 	-- сыгранность
 	local chem = Career.chemistry(save, team)
 	local inten = INTENSITY[practice.intensity] or 1
-	local delta = 0.55 * shares.cohesion * Career.facilityMul(team, "recreation") * inten + 0.05
+	local delta = 0.55 * shares.cohesion * q.mul.cohesion * inten + 0.05
 	if team.cohesion > chem.cap then
 		delta = -0.3
 	end
@@ -4034,6 +4197,7 @@ function Career.newCareer(seed, opts)
 	save.userTeamId = team.id
 	team.isUser = true
 	save.practice = Career.defaultPractice(save)
+	Career.ensureSchedule(save.practice)
 	save.board = { security = 65 }
 	-- профиль менеджера
 	local mgr = opts.manager or {}
@@ -4067,6 +4231,7 @@ function Career.newCareer(seed, opts)
 		Gen.ensureMapTactics(save, team, mid)
 	end
 	team.cohesion = math.min(team.cohesion, Career.chemistry(save, team).cap)
+	Career.weeklyPractice(save)
 	local r2 = rngOf(save)
 	sponsorOffers(save, r2)
 	storeRng(save, r2)
@@ -4074,6 +4239,39 @@ function Career.newCareer(seed, opts)
 	News.add(save, "Добро пожаловать в " .. team.name .. "!", "Здравствуйте, " .. save.manager.name .. "!\n\nЯ " .. Board.ownerName(save) .. ", владелец " .. team.name .. ". Перейдём сразу к делу: изучите состав и тактику, посмотрите турниры, в которых мы участвуем, и закройте вакансии в персонале. Не забудьте про финансы и скаутинг.\n\nЯ возлагаю на вас большие надежды. Работайте хорошо — и всё будет отлично. Иначе вас уволят, без обид!", { kind = "board", sender = Board.ownerName(save) })
 	Board.makeOffer(save)
 	return save
+end
+
+-- понедельник: авто-расписание и снимки для недельной динамики
+function Career.weeklyPractice(save)
+	local team = Career.userTeam(save)
+	local pr = save.practice
+	if not team or not pr then
+		return
+	end
+	if pr.auto then
+		local e, n = 0, 0
+		for _, pid in ipairs(team.roster) do
+			e = e + (save.players[pid].energy or 80)
+			n = n + 1
+		end
+		local avg = n > 0 and e / n or 80
+		local preset = avg < 55 and "recovery" or (team.cohesion < 50 and "cohesion" or "balanced")
+		pr.schedule = Util.deepCopy(Config.PRACTICE_PRESET_BY_ID[preset].week)
+		pr.autoPreset = preset
+	end
+	pr.famSnap = {}
+	local lineup = Gen.lineup(save, team)
+	for _, mid in ipairs(Maps.IDS) do
+		local s = 0
+		for _, p in ipairs(lineup) do
+			s = s + (p.fam[mid] or 0)
+		end
+		pr.famSnap[mid] = #lineup > 0 and Util.round(s / #lineup, 0.01) or 0
+	end
+	pr.abSnap = {}
+	for _, pid in ipairs(team.roster) do
+		pr.abSnap[pid] = Util.round(Gen.abilityScore(save.players[pid]), 0.01)
+	end
 end
 
 ---------------------------------------------------------------------
@@ -4089,6 +4287,7 @@ function Career.advanceDay(save)
 	dailyScouting(save)
 	if d.wd == 1 then
 		weeklyAiTransfers(save, rng)
+		Career.weeklyPractice(save)
 	end
 	-- истёкшие ставки
 	if save.bids then
@@ -4581,6 +4780,9 @@ function Gen.ensureMapTactics(save, team, mapId)
 			def = Gen.bestAssignment(lineup, Config.DEF_SLOTS, mapId),
 			att = Gen.bestAssignment(lineup, Config.ATT_SLOTS, mapId),
 			sitePref = (mt and mt.sitePref) or "Balanced",
+			defSpots = mt and mt.defSpots or nil,
+			attSpots = mt and mt.attSpots or nil,
+			strats = mt and mt.strats or nil,
 		}
 		t.maps[mapId] = mt
 	end
@@ -4588,6 +4790,12 @@ function Gen.ensureMapTactics(save, team, mapId)
 	local function inLineup(pid)
 		local i = pid and Util.find(team.roster, pid)
 		return i and i <= 5
+	end
+	if t.igl2 and (not inLineup(t.igl2) or t.igl2 == t.igl) then
+		t.igl2 = nil
+	end
+	if t.sniper2 and (not inLineup(t.sniper2) or t.sniper2 == t.sniper) then
+		t.sniper2 = nil
 	end
 	if not inLineup(t.igl) then
 		local best, bv = nil, -1
@@ -4871,7 +5079,7 @@ local function teamCtx(save, team, mapId)
 		attOf[pid] = slotId
 	end
 	local players = {}
-	local igl, sniper = 1, 0
+	local igl, sniper, igl2, sniper2 = 1, 0, 0, 0
 	for i = 1, 5 do
 		local p = lineup[i]
 		if p then
@@ -4891,6 +5099,12 @@ local function teamCtx(save, team, mapId)
 			end
 			if p.id == tac.sniper then
 				sniper = i
+			end
+			if p.id == tac.igl2 then
+				igl2 = i
+			end
+			if p.id == tac.sniper2 then
+				sniper2 = i
 			end
 		else
 			-- замена (стенд-ин)
@@ -4925,11 +5139,16 @@ local function teamCtx(save, team, mapId)
 		tactics = {
 			mentality = tac.mentality or "Balanced",
 			defense = Util.copy(tac.defense or {}),
-			attack = { pace = (tac.attack or {}).pace or "Balanced", forceBuy = (tac.attack or {}).forceBuy or "Sometimes", sitePref = mt.sitePref or "Balanced" },
+			attack = { pace = (tac.attack or {}).pace or "Balanced", forceBuy = (tac.attack or {}).forceBuy or "Sometimes", sitePref = mt.sitePref or "Balanced", spread = (tac.attack or {}).spread or "Balanced" },
+			defSpots = mt.defSpots,
+			attSpots = mt.attSpots,
+			strats = mt.strats,
 		},
 		cohesion = cohesion,
 		igl = igl,
 		sniper = sniper,
+		igl2 = igl2,
+		sniper2 = sniper2,
 	}
 end
 
@@ -6012,8 +6231,72 @@ handlers.setTactic = function(_, session, args)
 		tac.attack.pace = value
 	elseif key == "attForce" and Util.find(Config.FREQ, value) then
 		tac.attack.forceBuy = value
+	elseif key == "spread" and Util.find(Config.SPREAD, value) then
+		tac.attack.spread = value
 	end
 	return true
+end
+
+-- пользовательская точка на карте для слота
+handlers.setSpot = function(_, session, args)
+	local save = requireSave(session)
+	local team = userTeam(save)
+	local mt = Gen.ensureMapTactics(save, team, args.mapId)
+	local m = Maps.get(args.mapId)
+	local key = args.side == "att" and "attSpots" or "defSpots"
+	mt[key] = mt[key] or {}
+	if args.node == nil then
+		mt[key][args.slot] = nil
+	elseif m and m.nodes[args.node] then
+		mt[key][args.slot] = args.node
+	end
+	return true
+end
+
+handlers.resetSpots = function(_, session, args)
+	local save = requireSave(session)
+	local mt = Gen.ensureMapTactics(save, userTeam(save), args.mapId)
+	mt.defSpots = nil
+	mt.attSpots = nil
+	return true
+end
+
+-- стратегии карты
+handlers.addStrat = function(_, session, args)
+	local save = requireSave(session)
+	local mt = Gen.ensureMapTactics(save, userTeam(save), args.mapId)
+	mt.strats = mt.strats or { t = {}, ct = {} }
+	local w = tonumber(args.weight) or 2
+	if w ~= 1 and w ~= 2 and w ~= 4 then
+		w = 2
+	end
+	if args.side == "t" then
+		if #mt.strats.t >= 6 then
+			return { ok = false, err = "Максимум 6 стратегий в атаке" }
+		end
+		local site = args.site == "B" and "B" or "A"
+		local okStyle = { exec = true, rush = true, fake = true, slow = true }
+		local style = okStyle[args.style] and args.style or "exec"
+		mt.strats.t[#mt.strats.t + 1] = { site = site, style = style, weight = w }
+	else
+		if #mt.strats.ct >= 6 then
+			return { ok = false, err = "Максимум 6 стратегий в защите" }
+		end
+		local okSetup = { default = true, stackA = true, stackB = true, push = true, retake = true }
+		mt.strats.ct[#mt.strats.ct + 1] = { setup = okSetup[args.setup] and args.setup or "default", weight = w }
+	end
+	return { ok = true }
+end
+
+handlers.removeStrat = function(_, session, args)
+	local save = requireSave(session)
+	local mt = Gen.ensureMapTactics(save, userTeam(save), args.mapId)
+	local list = mt.strats and (args.side == "t" and mt.strats.t or mt.strats.ct)
+	local i = tonumber(args.index)
+	if list and i and list[i] then
+		table.remove(list, i)
+	end
+	return { ok = true }
 end
 
 handlers.setRole = function(_, session, args)
@@ -6021,12 +6304,40 @@ handlers.setRole = function(_, session, args)
 	local team = userTeam(save)
 	local idx = Util.find(team.roster, args.pid)
 	if not idx or idx > 5 then
-		return false
+		return { ok = false, err = "Роль можно дать только игроку основного состава" }
 	end
-	if args.role == "igl" then
-		team.tactics.igl = args.pid
-	elseif args.role == "sniper" then
-		team.tactics.sniper = args.pid
+	local t = team.tactics
+	if args.role == "igl" or args.role == "sniper" then
+		t[args.role] = args.pid
+		-- основная роль снимает игрока со второстепенной
+		local sec = args.role .. "2"
+		if t[sec] == args.pid then
+			t[sec] = nil
+		end
+	elseif args.role == "igl2" or args.role == "sniper2" then
+		local main = args.role == "igl2" and "igl" or "sniper"
+		if t[main] == args.pid then
+			return false
+		end
+		t[args.role] = args.pid
+	end
+	return true
+end
+
+handlers.clearRole = function(_, session, args)
+	local team = userTeam(requireSave(session))
+	if args.role == "igl2" or args.role == "sniper2" then
+		team.tactics[args.role] = nil
+	end
+	return true
+end
+
+handlers.setLanguage = function(_, session, args)
+	local team = userTeam(requireSave(session))
+	if args.code == nil or args.code == "auto" then
+		team.language = nil
+	elseif Config.LANGUAGES[args.code] then
+		team.language = args.code
 	end
 	return true
 end
@@ -6104,6 +6415,25 @@ handlers.setPractice = function(_, session, args)
 				pr.focus[p.id] = Util.clamp(math.floor(v), 0, 3)
 			end
 		end
+	end
+	if type(args.schedule) == "table" and #args.schedule == 7 then
+		local okIds = { mechanics = true, mental = true, maps = true, cohesion = true, rest = true }
+		local sched = {}
+		for d = 1, 7 do
+			local day = args.schedule[d]
+			sched[d] = {}
+			for k = 1, 3 do
+				local v = type(day) == "table" and day[k] or nil
+				sched[d][k] = okIds[v] and v or "rest"
+			end
+		end
+		pr.schedule = sched
+	end
+	if args.preset and Config.PRACTICE_PRESET_BY_ID[args.preset] then
+		pr.schedule = Util.deepCopy(Config.PRACTICE_PRESET_BY_ID[args.preset].week)
+	end
+	if args.auto ~= nil then
+		pr.auto = args.auto == true
 	end
 	if type(args.maps) == "table" then
 		local maps = {}
@@ -6532,7 +6862,307 @@ function News.unread(save)
 end
 
 return News
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000010"><Properties><string name="Name">Tournaments</string><ProtectedString name="Source"><![CDATA[-- Tournaments: лиги, кубки, мейджоры, рейтинг
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000010"><Properties><string name="Name">Squad</string><ProtectedString name="Source"><![CDATA[-- Squad: анализ состава — язык команды, выгорание, мнения игроков, проблемы, факторы сыгранности
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Util = require(Shared.Util)
+local Config = require(Shared.Config)
+local Calendar = require(Shared.Calendar)
+local Maps = require(Shared.Maps)
+local Gen = require(script.Parent.Gen)
+
+local Squad = {}
+
+---------------------------------------------------------------------
+-- Язык команды
+---------------------------------------------------------------------
+function Squad.languages(save, team)
+	local lineup = Gen.lineup(save, team)
+	local list = {}
+	for code, name in pairs(Config.LANGUAGES) do
+		local sum, speakers = 0, 0
+		for _, p in ipairs(lineup) do
+			local v = p.langs[code] or 0
+			sum = sum + v
+			if v >= 40 then
+				speakers = speakers + 1
+			end
+		end
+		if speakers > 0 then
+			list[#list + 1] = { code = code, name = name, fluency = #lineup > 0 and math.floor(sum / #lineup) or 0, speakers = speakers }
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.fluency > b.fluency
+	end)
+	return list
+end
+
+function Squad.teamLanguage(save, team)
+	local list = Squad.languages(save, team)
+	if team.language then
+		for _, l in ipairs(list) do
+			if l.code == team.language then
+				return l
+			end
+		end
+		return { code = team.language, name = Config.LANGUAGES[team.language] or team.language, fluency = 0, speakers = 0 }
+	end
+	return list[1] or { code = "en", name = Config.LANGUAGES.en, fluency = 0, speakers = 0 }
+end
+
+---------------------------------------------------------------------
+-- Состояние игрока
+---------------------------------------------------------------------
+function Squad.burnout(p)
+	local e = p.energy or 80
+	if e >= 70 then
+		return { id = "fresh", text = "Свежий" }
+	elseif e >= 45 then
+		return { id = "tired", text = "Устал" }
+	elseif e >= 25 then
+		return { id = "exhausted", text = "Выдохся" }
+	end
+	return { id = "burnout", text = "Выгорание" }
+end
+
+function Squad.prefMentality(p)
+	local a = p.skills.aggression or 10
+	local d = p.skills.decisions or 10
+	if a >= 13 then
+		return "Aggressive"
+	elseif a <= 7 or (d >= 15 and a <= 10) then
+		return "Defensive"
+	end
+	return "Balanced"
+end
+
+local function opinionText(v)
+	if v > 0 then
+		return "Доволен", 1
+	elseif v < 0 then
+		return "Недоволен", -1
+	end
+	return "Нейтрально", 0
+end
+
+function Squad.roleOf(team, pid)
+	local t = team.tactics or {}
+	local r = {}
+	if t.igl == pid then
+		r[#r + 1] = "igl"
+	end
+	if t.igl2 == pid then
+		r[#r + 1] = "igl2"
+	end
+	if t.sniper == pid then
+		r[#r + 1] = "sniper"
+	end
+	if t.sniper2 == pid then
+		r[#r + 1] = "sniper2"
+	end
+	return r
+end
+
+-- мнения игрока: карты на тренировках, позиции в тактике, роли
+function Squad.opinions(save, team, p)
+	-- карты
+	local mv = 0
+	for _, mid in ipairs((save.practice and save.practice.maps) or {}) do
+		mv = mv + (p.mapLike[mid] or 0)
+	end
+	-- позиции
+	local pv, pn = 0, 0
+	for _, mt in pairs((team.tactics and team.tactics.maps) or {}) do
+		for _, side in ipairs({ { mt.def, Config.DEF_SLOTS }, { mt.att, Config.ATT_SLOTS } }) do
+			for _, slot in ipairs(side[2]) do
+				if side[1] and side[1][slot.id] == p.id then
+					pv = pv + (p.posLike[slot.pos] or 0)
+					pn = pn + 1
+				end
+			end
+		end
+	end
+	local posScore = pn > 0 and pv / pn or 0
+	-- роли
+	local t = team.tactics or {}
+	local rv = 0
+	if p.iglPref == "primary" then
+		rv = rv + ((t.igl == p.id) and 1 or ((t.igl2 == p.id) and 0 or -1))
+	elseif p.iglPref == "secondary" and (t.igl == p.id or t.igl2 == p.id) then
+		rv = rv + 1
+	elseif p.iglPref == "none" and t.igl == p.id then
+		rv = rv - 1
+	end
+	if p.sniperPref == "primary" then
+		rv = rv + ((t.sniper == p.id) and 1 or ((t.sniper2 == p.id) and 0 or -1))
+	elseif p.sniperPref == "none" and t.sniper == p.id then
+		rv = rv - 1
+	end
+	local m, mi = opinionText(mv)
+	local ps, psi = opinionText(posScore >= 0.3 and 1 or (posScore <= -0.3 and -1 or 0))
+	local r, ri = opinionText(rv)
+	return { maps = m, mapsV = mi, positions = ps, positionsV = psi, roles = r, rolesV = ri }
+end
+
+-- лучшие позиции (сокращения) в защите и атаке
+local SHORT = { Anchor = "Я", Rotator = "Р", Mid = "М", Entry = "Э", Support = "С", Lurker = "Л", Closer = "К" }
+function Squad.bestPositions(p)
+	local function best(list)
+		local b, bv = nil, -1
+		for _, pos in ipairs(list) do
+			local v = (p.posR[pos] or 0) + (p.posLike[pos] or 0) * 0.2
+			if v > bv then
+				b, bv = pos, v
+			end
+		end
+		return b
+	end
+	local d, a = best(Config.DEF_POSITIONS), best(Config.ATT_POSITIONS)
+	return { def = d, defShort = SHORT[d], defName = Config.POSITION_NAME[d], att = a, attShort = SHORT[a], attName = Config.POSITION_NAME[a] }
+end
+
+---------------------------------------------------------------------
+-- Проблемы состава и факторы сыгранности
+---------------------------------------------------------------------
+function Squad.issues(save, team, chem)
+	local out = {}
+	local lang = Squad.teamLanguage(save, team)
+	for i, pid in ipairs(team.roster) do
+		local p = save.players[pid]
+		local left = p.contract and (p.contract.expiry - save.day) or 999
+		if left <= 90 then
+			out[#out + 1] = { pid = pid, nick = p.nick, text = "Контракт скоро истекает", expiry = Calendar.format(p.contract.expiry), sev = 2 }
+		end
+		local b = Squad.burnout(p)
+		if b.id == "exhausted" or b.id == "burnout" then
+			out[#out + 1] = { pid = pid, nick = p.nick, text = b.id == "burnout" and "Выгорание — нужен отдых" or "Сильная усталость", sev = b.id == "burnout" and 3 or 2 }
+		end
+		if (p.mood or 60) < 35 then
+			out[#out + 1] = { pid = pid, nick = p.nick, text = "Плохое настроение", sev = 2 }
+		end
+		if i <= 5 then
+			local op = Squad.opinions(save, team, p)
+			if op.rolesV < 0 then
+				out[#out + 1] = { pid = pid, nick = p.nick, text = "Недоволен своей ролью в команде", sev = 2 }
+			end
+			if op.positionsV < 0 then
+				out[#out + 1] = { pid = pid, nick = p.nick, text = "Не нравятся назначенные позиции", sev = 1 }
+			end
+			if (p.langs[lang.code] or 0) < 40 then
+				out[#out + 1] = { pid = pid, nick = p.nick, text = "Плохо говорит на языке команды (" .. lang.name .. ")", sev = 2 }
+			end
+		end
+	end
+	for _, c in ipairs((chem and chem.conflicts) or {}) do
+		out[#out + 1] = { nick = c[1] .. " и " .. c[2], text = "Конфликт характеров", sev = 2 }
+	end
+	table.sort(out, function(a, b)
+		return a.sev > b.sev
+	end)
+	return out
+end
+
+function Squad.factors(save, team, chem)
+	local out = {}
+	local lineup = Gen.lineup(save, team)
+	local lang = Squad.teamLanguage(save, team)
+	local fluent = 0
+	for _, p in ipairs(lineup) do
+		if (p.langs[lang.code] or 0) >= 60 then
+			fluent = fluent + 1
+		end
+	end
+	if fluent == #lineup and #lineup > 0 then
+		out[#out + 1] = { good = true, text = "Все игроки свободно говорят на языке «" .. lang.name .. "»" }
+	else
+		out[#out + 1] = { good = fluent >= #lineup - 1, text = "Свободно говорят на языке «" .. lang.name .. "»: " .. fluent .. " из " .. #lineup }
+	end
+	-- менталитет
+	local mentality = (team.tactics and team.tactics.mentality) or "Balanced"
+	local comfy = {}
+	for _, p in ipairs(lineup) do
+		local pm = Squad.prefMentality(p)
+		if pm == mentality or (pm == "Balanced") then
+			comfy[#comfy + 1] = p.nick
+		end
+	end
+	local mName = string.lower(Config.MENTALITY_NAME[mentality] or "")
+	if #comfy >= 4 then
+		out[#out + 1] = { good = true, text = table.concat(comfy, ", ") .. " комфортно играют в " .. mName .. " стиле" }
+	else
+		out[#out + 1] = { good = false, text = "Только " .. #comfy .. " игрока комфортно играют в " .. mName .. " стиле" }
+	end
+	-- тренировки сыгранности
+	local share = 0
+	local pr = save.practice
+	if pr and pr.schedule then
+		local n, c = 0, 0
+		for _, day in ipairs(pr.schedule) do
+			for _, s in ipairs(day) do
+				n = n + 1
+				if s == "cohesion" then
+					c = c + 1
+				end
+			end
+		end
+		share = n > 0 and c / n or 0
+	end
+	out[#out + 1] = { good = share >= 0.1, text = share >= 0.1 and "Сыгранность растёт благодаря тренировкам" or "Мало тренировок на сыгранность" }
+	-- лидерство
+	local t = team.tactics or {}
+	local igl = t.igl and save.players[t.igl]
+	local igl2 = t.igl2 and save.players[t.igl2]
+	local lead = igl and igl.skills.leadership or 0
+	if lead >= 14 or (lead >= 11 and igl2) then
+		out[#out + 1] = { good = true, text = "В команде хороший баланс лидерства" }
+	else
+		out[#out + 1] = { good = false, text = igl and "Капитану не хватает лидерства — назначьте второго капитана" or "Не выбран капитан (IGL)" }
+	end
+	if chem and #chem.conflicts > 0 then
+		out[#out + 1] = { good = false, text = "Конфликтов характеров: " .. #chem.conflicts }
+	end
+	return out
+end
+
+-- переговоры, выкупы и ставки в процессе
+function Squad.transfers(save, team)
+	local out = {}
+	for pid, neg in pairs(save.negotiations or {}) do
+		local p = save.players[pid]
+		if p and not neg.blockedUntil then
+			out[#out + 1] = { pid = pid, nick = p.nick, kind = p.teamId == team.id and "Продление контракта" or "Переговоры о контракте", info = neg.agreed and "Условия согласованы" or ("Терпение: " .. neg.patience) }
+		end
+	end
+	for pid, b in pairs(save.buyouts or {}) do
+		local p = save.players[pid]
+		if p then
+			out[#out + 1] = { pid = pid, nick = p.nick, kind = "Выкуп согласован", info = Util.money(b.amount) }
+		end
+	end
+	for _, b in ipairs(save.bids or {}) do
+		local p = save.players[b.pid]
+		local t = save.teams[b.teamId]
+		if p and t then
+			out[#out + 1] = { pid = b.pid, nick = p.nick, kind = "Предложение от " .. t.name, info = Util.money(b.amount) }
+		end
+	end
+	return out
+end
+
+-- ежедневное влияние мнений на настроение (только команда пользователя)
+function Squad.dailyMood(save, team)
+	for i, pid in ipairs(team.roster) do
+		if i <= 5 then
+			local p = save.players[pid]
+			local op = Squad.opinions(save, team, p)
+			local d = (op.rolesV + op.positionsV * 0.5 + op.mapsV * 0.5) * 0.12
+			p.mood = Util.clamp((p.mood or 60) + d, 3, 100)
+		end
+	end
+end
+
+return Squad
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000011"><Properties><string name="Name">Tournaments</string><ProtectedString name="Source"><![CDATA[-- Tournaments: лиги, кубки, мейджоры, рейтинг
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Util = require(Shared.Util)
 local Config = require(Shared.Config)
@@ -7172,6 +7802,20 @@ function T.recordResult(save, tour, m, winnerId, maps)
 		end
 	end
 	m.score = wa .. "-" .. wb
+	-- статистика команд по картам
+	for _, mp in ipairs(maps) do
+		for _, side in ipairs({ { m.a, mp.sa > mp.sb }, { m.b, mp.sb > mp.sa } }) do
+			local team = save.teams[side[1]]
+			team.mapStats = team.mapStats or {}
+			local st = team.mapStats[mp.map] or { w = 0, l = 0 }
+			if side[2] then
+				st.w = st.w + 1
+			else
+				st.l = st.l + 1
+			end
+			team.mapStats[mp.map] = st
+		end
+	end
 	local loserId = winnerId == m.a and m.b or m.a
 	if tour.kind == "league" and m.stage == "group" then
 		local rw, rl = tour.table[winnerId], tour.table[loserId]
@@ -7510,7 +8154,7 @@ end
 T.storeRng = storeRng
 
 return T
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000011"><Properties><string name="Name">Transfers</string><ProtectedString name="Source"><![CDATA[-- Transfers: переговоры по контрактам, выкупы, персонал
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000012"><Properties><string name="Name">Transfers</string><ProtectedString name="Source"><![CDATA[-- Transfers: переговоры по контрактам, выкупы, персонал
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Util = require(Shared.Util)
 local Config = require(Shared.Config)
@@ -7967,7 +8611,7 @@ function Transfers.fireStaff(save, sid)
 end
 
 return Transfers
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000012"><Properties><string name="Name">Views</string><ProtectedString name="Source"><![CDATA[-- Views: данные для экранов клиента
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000013"><Properties><string name="Name">Views</string><ProtectedString name="Source"><![CDATA[-- Views: данные для экранов клиента
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Util = require(Shared.Util)
 local Config = require(Shared.Config)
@@ -7979,6 +8623,7 @@ local Career = require(script.Parent.Career)
 local Tournaments = require(script.Parent.Tournaments)
 local Transfers = require(script.Parent.Transfers)
 local Ledger = require(script.Parent.Ledger)
+local Squad = require(script.Parent.Squad)
 
 local Views = {}
 
@@ -8207,6 +8852,33 @@ function Views.squad(save)
 		end
 	end
 	local chem = Career.chemistry(save, team)
+	-- расширенные поля строк
+	local stars = 0
+	for i, pid in ipairs(team.roster) do
+		local p = save.players[pid]
+		local row = rows[i]
+		local bp = Squad.bestPositions(p)
+		row.bestDef, row.bestAtt = bp.defShort, bp.attShort
+		row.bestDefName, row.bestAttName = bp.defName, bp.attName
+		row.burnout = Squad.burnout(p)
+		local op = Squad.opinions(save, team, p)
+		row.opMaps, row.opMapsV = op.maps, op.mapsV
+		row.opPos, row.opPosV = op.positions, op.positionsV
+		row.opRoles, row.opRolesV = op.roles, op.rolesV
+		row.roles = Squad.roleOf(team, pid)
+		row.leadership = math.floor(p.skills.leadership)
+		row.snipers = math.floor(p.skills.snipers)
+		row.prefMentality = Config.MENTALITY_NAME[Squad.prefMentality(p)]
+		if p.contract and p.contract.status == "Star" then
+			stars = stars + 1
+		end
+	end
+	local t = team.tactics or {}
+	local function roleRef(pid)
+		local p = pid and save.players[pid]
+		return p and { id = p.id, nick = p.nick } or nil
+	end
+	local lang = Squad.teamLanguage(save, team)
 	return {
 		players = rows,
 		staff = staff,
@@ -8214,6 +8886,15 @@ function Views.squad(save)
 		cohesion = math.floor(team.cohesion),
 		chem = chem,
 		maxRoster = Config.MAX_ROSTER,
+		stars = stars,
+		maxStars = Config.MAX_STARS,
+		roles = { igl = roleRef(t.igl), igl2 = roleRef(t.igl2), sniper = roleRef(t.sniper), sniper2 = roleRef(t.sniper2) },
+		language = lang,
+		languageAuto = team.language == nil,
+		languages = Squad.languages(save, team),
+		factors = Squad.factors(save, team, chem),
+		issues = Squad.issues(save, team, chem),
+		transfers = Squad.transfers(save, team),
 	}
 end
 
@@ -8294,6 +8975,9 @@ function Views.player(save, pid)
 		status = p.contract and p.contract.status,
 		statusName = p.contract and Config.STATUS_NAME[p.contract.status],
 		iglPrefName = Config.ROLE_PREF_NAME[p.iglPref],
+		prefMentality = Config.MENTALITY_NAME[Squad.prefMentality(p)],
+		burnout = Squad.burnout(p),
+		bestPos = Squad.bestPositions(p),
 		sniperPrefName = Config.ROLE_PREF_NAME[p.sniperPref],
 	}
 end
@@ -8333,7 +9017,10 @@ function Views.tactics(save, mapId)
 		for _, p in ipairs(lineup) do
 			fam = fam + (p.fam[mid] or 0)
 		end
+		local ms = (team.mapStats or {})[mid] or { w = 0, l = 0 }
 		mapsInfo[#mapsInfo + 1] = {
+			w = ms.w,
+			l = ms.l,
 			id = mid,
 			name = Maps.name(mid),
 			comfort = #lineup > 0 and math.floor(fam / #lineup) or 0,
@@ -8352,9 +9039,34 @@ function Views.tactics(save, mapId)
 		local oppId = m.a == team.id and m.b or m.a
 		local ot = oppId and save.teams[oppId]
 		if ot then
-			opp = { name = ot.name, strength = math.floor(Gen.teamStrength(save, ot, mapId) * 10) / 10 }
+			local olu = Gen.lineup(save, ot)
+			local ofam = 0
+			for _, p in ipairs(olu) do
+				ofam = ofam + (p.fam[mapId] or 0)
+			end
+			opp = { name = ot.name, short = ot.short, color = ot.color, emblem = ot.emblem, strength = math.floor(Gen.teamStrength(save, ot, mapId) * 10) / 10, comfort = #olu > 0 and math.floor(ofam / #olu) or 0 }
 		end
 	end
+	-- сила обороны зон
+	local function zone(slots)
+		local s, n = 0, 0
+		for _, sid in ipairs(slots) do
+			local p = byId[mt.def[sid]]
+			if p then
+				local pos = sid == "Mid" and "Mid" or ((sid == "AAnchor" or sid == "BAnchor") and "Anchor" or "Rotator")
+				s = s + (p.posR[pos] or 2) * 0.6 + Gen.stars(p) * 0.4 + (p.posLike[pos] or 0) * 0.3
+				n = n + 1
+			end
+		end
+		local v = n > 0 and s / n or 0
+		if v >= 3.8 then
+			return { text = "Сильная", level = 3 }
+		elseif v >= 2.8 then
+			return { text = "Средняя", level = 2 }
+		end
+		return { text = "Слабая", level = 1 }
+	end
+	local zones = { A = zone({ "AAnchor", "ARotator" }), M = zone({ "Mid" }), B = zone({ "BAnchor", "BRotator" }) }
 	return {
 		mapId = mapId,
 		mapName = Maps.name(mapId),
@@ -8370,30 +9082,83 @@ function Views.tactics(save, mapId)
 		attack = tac.attack,
 		opp = opp,
 		ownStrength = math.floor(Gen.teamStrength(save, team, mapId) * 10) / 10,
+		ownComfort = (function()
+			for _, mi in ipairs(mapsInfo) do
+				if mi.id == mapId then
+					return mi.comfort
+				end
+			end
+			return 0
+		end)(),
+		zones = zones,
+		defSpots = mt.defSpots or {},
+		attSpots = mt.attSpots or {},
+		strats = mt.strats or { t = {}, ct = {} },
+		team = Views.teamRef(save, team.id),
 	}
 end
 
 function Views.practice(save)
 	local team = userTeam(save)
+	local pr = save.practice
+	Career.ensureSchedule(pr)
+	local lineup = Gen.lineup(save, team)
 	local players = {}
 	for _, pid in ipairs(team.roster) do
 		local p = save.players[pid]
-		players[#players + 1] = { id = p.id, nick = p.nick, energy = math.floor(p.energy or 0), mood = math.floor(p.mood or 0), age = p.age, stars = Gen.stars(p), pot = Gen.potStars(p) }
+		local snap = pr.abSnap and pr.abSnap[pid]
+		local cur = Gen.abilityScore(p)
+		local trend = 0
+		if snap then
+			trend = (cur - snap > 0.02) and 1 or ((cur - snap < -0.02) and -1 or 0)
+		end
+		players[#players + 1] = { id = p.id, nick = p.nick, energy = math.floor(p.energy or 0), mood = math.floor(p.mood or 0), age = p.age, stars = Gen.stars(p), pot = Gen.potStars(p), burnout = Squad.burnout(p), trend = trend }
 	end
-	local fac = {}
-	for _, f in ipairs(Config.FACILITIES) do
-		fac[f.id] = team.facilities[f.id] or 0
+	local maps = {}
+	for _, mid in ipairs(Maps.IDS) do
+		local s = 0
+		for _, p in ipairs(lineup) do
+			s = s + (p.fam[mid] or 0)
+		end
+		local comfort = #lineup > 0 and s / #lineup or 0
+		local snap = pr.famSnap and pr.famSnap[mid]
+		local ms = (team.mapStats or {})[mid] or { w = 0, l = 0 }
+		maps[#maps + 1] = {
+			id = mid,
+			name = Maps.name(mid),
+			focus = Util.find(pr.maps or {}, mid) ~= nil,
+			comfort = math.floor(comfort),
+			delta = snap and Util.round(comfort - snap, 0.01) or 0,
+			w = ms.w,
+			l = ms.l,
+			winrate = (ms.w + ms.l) > 0 and math.floor(ms.w / (ms.w + ms.l) * 100) or nil,
+		}
 	end
+	-- даты текущей недели (пн..вс)
+	local today = save.day
+	local wd = Calendar.toDate(today).wd
+	local days = {}
+	for i = 1, 7 do
+		local dday = today - (wd - i)
+		days[i] = { name = Config.WEEKDAYS[i], date = Calendar.formatShort(dday), today = i == wd }
+	end
+	local presets = {}
+	for _, p in ipairs(Config.PRACTICE_PRESETS) do
+		presets[#presets + 1] = { id = p.id, name = p.name }
+	end
+	local q = Career.practiceQuality(save, team)
 	local chem = Career.chemistry(save, team)
 	return {
-		intensity = save.practice.intensity,
-		focus = save.practice.focus,
-		maps = save.practice.maps,
-		allMaps = Util.map(Maps.IDS, function(id)
-			return { id = id, name = Maps.name(id) }
-		end),
+		intensity = pr.intensity,
+		auto = pr.auto == true,
+		autoPreset = pr.autoPreset,
+		schedule = pr.schedule,
+		days = days,
+		presets = presets,
+		quality = q,
+		maps = maps,
+		focusMaps = pr.maps,
 		players = players,
-		facilities = fac,
 		cohesion = math.floor(team.cohesion),
 		chem = chem,
 	}
@@ -8419,7 +9184,38 @@ function Views.staff(save)
 	table.sort(free, function(a, b)
 		return a.bestScore > b.bestScore
 	end)
-	return { current = current, free = Util.slice(free, 1, 60), roles = Config.STAFF_ROLES }
+	-- сравнение с лигой по каждой роли
+	local compare = {}
+	for _, r in ipairs(Config.STAFF_ROLES) do
+		local sum, n = 0, 0
+		local best, worst = nil, nil
+		for _, tid in ipairs(save.teamOrder) do
+			local t = save.teams[tid]
+			local sid = t.staff[r.id]
+			local s = sid and save.staff[sid]
+			if s then
+				local v = math.floor(Gen.staffScore({ skills = s.skills, role = r.id }) * 5)
+				sum = sum + v
+				n = n + 1
+				if not best or v > best.v then
+					best = { v = v, team = Views.teamRef(save, tid) }
+				end
+				if not worst or v < worst.v then
+					worst = { v = v, team = Views.teamRef(save, tid) }
+				end
+			end
+		end
+		local ownS = team.staff[r.id] and save.staff[team.staff[r.id]]
+		compare[#compare + 1] = {
+			role = r.id,
+			roleName = r.name,
+			own = ownS and math.floor(Gen.staffScore({ skills = ownS.skills, role = r.id }) * 5) or 0,
+			avg = n > 0 and math.floor(sum / n) or 0,
+			best = best,
+			worst = worst,
+		}
+	end
+	return { current = current, free = Util.slice(free, 1, 30), roles = Config.STAFF_ROLES, compare = compare, team = Views.teamRef(save, team.id) }
 end
 
 function Views.staffRow(save, s)
@@ -8444,6 +9240,8 @@ function Views.staffRow(save, s)
 		bestRole = s.bestRole,
 		bestRoleName = Config.STAFF_ROLE_BY_ID[s.bestRole] and Config.STAFF_ROLE_BY_ID[s.bestRole].name,
 		stars = Gen.staffStars(tmp),
+		pot = Gen.toStars(math.min(20, Gen.staffScore(tmp) + math.max(0, 45 - (s.age or 40)) * 0.08)),
+		roleName = s.role and Config.STAFF_ROLE_BY_ID[s.role] and Config.STAFF_ROLE_BY_ID[s.role].name or nil,
 		roleStars = roleStars,
 		bestScore = Gen.staffScore(tmp),
 		skills = skills,
@@ -8826,7 +9624,7 @@ end
 
 return Views
 ]]></ProtectedString></Properties></Item></Item></Item>
-<Item class="StarterPlayer" referent="RBX00000031"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX00000030"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="Folder" referent="RBX0000002A"><Properties><string name="Name">Client</string></Properties><Item class="LocalScript" referent="RBX00000014"><Properties><string name="Name">App</string><ProtectedString name="Source"><![CDATA[-- App: клиент CLUTCH: Esports Manager
+<Item class="StarterPlayer" referent="RBX00000033"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX00000032"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="Folder" referent="RBX0000002C"><Properties><string name="Name">Client</string></Properties><Item class="LocalScript" referent="RBX00000015"><Properties><string name="Name">App</string><ProtectedString name="Source"><![CDATA[-- App: клиент CLUTCH: Esports Manager
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
@@ -9351,7 +10149,7 @@ if init and init.profile then
 end
 App.storeOk = init and init.storeOk
 App.go("Start", { profile = init and init.profile, storeOk = init and init.storeOk }, true)
-]]></ProtectedString><bool name="Disabled">false</bool></Properties></Item><Item class="ModuleScript" referent="RBX00000015"><Properties><string name="Name">Art</string><ProtectedString name="Source"><![CDATA[-- Art: флаги, эмблемы, лица, футболки, логотипы спонсоров, фон
+]]></ProtectedString><bool name="Disabled">false</bool></Properties></Item><Item class="ModuleScript" referent="RBX00000016"><Properties><string name="Name">Art</string><ProtectedString name="Source"><![CDATA[-- Art: флаги, эмблемы, лица, футболки, логотипы спонсоров, фон
 local Art = {}
 
 local function rgb(r, g, b)
@@ -9803,7 +10601,7 @@ function Art.grade(parent, g, pos, size)
 end
 
 return Art
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000016"><Properties><string name="Name">MapRender</string><ProtectedString name="Source"><![CDATA[-- MapRender: отрисовка карты (вид сверху) в Frame с координатами 0..100
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000017"><Properties><string name="Name">MapRender</string><ProtectedString name="Source"><![CDATA[-- MapRender: отрисовка карты (вид сверху) в Frame с координатами 0..100
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Maps = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Maps"))
 
@@ -9891,7 +10689,91 @@ function MapRender.node(mapId, id)
 end
 
 return MapRender
-]]></ProtectedString></Properties></Item><Item class="Folder" referent="RBX00000028"><Properties><string name="Name">Screens</string></Properties><Item class="ModuleScript" referent="RBX00000017"><Properties><string name="Name">Board</string><ProtectedString name="Source"><![CDATA[-- Board: доверие владельца, разбивка оценок, цели, тренеры других команд
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000018"><Properties><string name="Name">QuickProfile</string><ProtectedString name="Source"><![CDATA[-- QuickProfile: всплывающий быстрый профиль игрока (карты, позиции, навыки)
+local QuickProfile = {}
+
+function QuickProfile.open(App, pid)
+	local UI = App.UI
+	local C = UI.C
+	local Util = App.Util
+	local d = App.call("player", { pid = pid })
+	if not d then
+		return
+	end
+	local r = d.row
+	local box, close = UI.modal("Профиль игрока", 900, 470)
+	UI.avatar(box, r.id, UDim2.new(0, 0, 0, 0), 76)
+	UI.flag(box, r.country, UDim2.new(0, 86, 0, 4), 22, 14)
+	UI.text(box, r.nick, UDim2.new(0, 114, 0, 0), UDim2.new(0, 150, 0, 22), { Font = UI.BOLD, TextSize = 17 })
+	UI.text(box, "Возраст: " .. r.age .. " · " .. Util.money(r.value), UDim2.new(0, 86, 0, 26), UDim2.new(0, 180, 0, 16), { TextSize = 11, TextColor3 = C.sub })
+	local function kv(x, y, k, v, col)
+		UI.text(box, k, UDim2.new(0, x, 0, y), UDim2.new(0, 130, 0, 14), { TextSize = 10, TextColor3 = C.sub, Font = UI.BOLD })
+		UI.text(box, v or "-", UDim2.new(0, x, 0, y + 14), UDim2.new(0, 150, 0, 18), { TextSize = 12, TextColor3 = col or C.text })
+	end
+	kv(280, 0, "КОМАНДА", r.team or "Свободный агент")
+	kv(280, 36, "СТАТУС", d.statusName)
+	kv(420, 0, "ЗАРПЛАТА", r.salary and Util.money(r.salary))
+	kv(420, 36, "КОНТРАКТ ДО", r.expiry)
+	UI.text(box, "УМЕНИЕ", UDim2.new(0, 560, 0, 0), UDim2.new(0, 100, 0, 14), { TextSize = 10, TextColor3 = C.sub, Font = UI.BOLD })
+	UI.starRange(box, r.stars, UDim2.new(0, 560, 0, 15), 14)
+	UI.text(box, "ПОТЕНЦИАЛ", UDim2.new(0, 560, 0, 36), UDim2.new(0, 100, 0, 14), { TextSize = 10, TextColor3 = C.sub, Font = UI.BOLD })
+	UI.starRange(box, r.pot, UDim2.new(0, 560, 0, 51), 14, C.starPot)
+	kv(660, 0, "IGL", d.iglPrefName)
+	kv(660, 36, "СНАЙПЕР", d.sniperPrefName)
+	kv(770, 0, "МЕНТАЛИТЕТ", d.prefMentality)
+	local bo = d.burnout or { text = "-" }
+	kv(770, 36, "ФОРМА", bo.text, (bo.id == "fresh") and C.green or ((bo.id == "tired") and C.yellow or C.red))
+
+	-- карты
+	UI.title(box, "Карты и позиции", UDim2.new(0, 0, 0, 86), UDim2.new(0, 300, 0, 16))
+	for i, m in ipairs(d.maps) do
+		local col = (i - 1) % 4
+		local row = math.floor((i - 1) / 4)
+		local t = UI.frame(box, UDim2.new(0, col * 74, 0, 106 + row * 36), UDim2.new(0, 70, 0, 32), C.panel2)
+		UI.corner(t, 3)
+		UI.text(t, m.name, UDim2.new(0, 4, 0, 1), UDim2.new(1, -18, 0, 16), { TextSize = 10, Font = UI.BOLD })
+		UI.bar(t, m.fam / 100, C.blueL, UDim2.new(0, 4, 0, 22), UDim2.new(1, -8, 0, 4))
+		if m.like ~= 0 then
+			UI.text(t, m.like == 1 and "♥" or "✕", UDim2.new(1, -16, 0, 1), UDim2.new(0, 14, 0, 16), { TextSize = 11, TextColor3 = m.like == 1 and C.green or C.red })
+		end
+	end
+	UI.title(box, "Защита", UDim2.new(0, 0, 0, 186), UDim2.new(0, 140, 0, 16))
+	UI.title(box, "Атака", UDim2.new(0, 150, 0, 186), UDim2.new(0, 140, 0, 16))
+	local dy, ay = 206, 206
+	for _, p in ipairs(d.positions) do
+		local x = p.side == "def" and 0 or 150
+		local y = p.side == "def" and dy or ay
+		local dot = UI.frame(box, UDim2.new(0, x, 0, y + 4), UDim2.new(0, 10, 0, 10), p.like == 1 and C.green or (p.like == -1 and C.red or C.dim))
+		UI.corner(dot, 5)
+		UI.text(box, p.name, UDim2.new(0, x + 14, 0, y), UDim2.new(0, 70, 0, 18), { TextSize = 11 })
+		UI.stars(box, p.r, UDim2.new(0, x + 82, 0, y + 3), 11)
+		if p.side == "def" then
+			dy = dy + 24
+		else
+			ay = ay + 24
+		end
+	end
+
+	-- навыки
+	UI.title(box, "Навыки", UDim2.new(0, 310, 0, 86), UDim2.new(0, 300, 0, 16))
+	for gi, g in ipairs(d.skills) do
+		local x = 310 + (gi - 1) * 186
+		UI.text(box, g.name, UDim2.new(0, x, 0, 104), UDim2.new(0, 180, 0, 14), { TextSize = 11, TextColor3 = C.sub, Font = UI.BOLD })
+		for si, s in ipairs(g.skills) do
+			local y = 120 + (si - 1) * 34
+			UI.text(box, s.name, UDim2.new(0, x, 0, y), UDim2.new(0, 180, 0, 13), { TextSize = 10, TextColor3 = C.sub })
+			UI.skillBox(box, s.r, UDim2.new(0, x, 0, y + 13), UDim2.new(0, 170, 0, 18))
+		end
+	end
+	UI.button(box, "Открыть полный профиль", UDim2.new(0, 0, 1, -34), UDim2.new(0, 290, 0, 32), C.blue, function()
+		close()
+		App.openPlayer(pid)
+	end, { TextSize = 13 })
+	return close
+end
+
+return QuickProfile
+]]></ProtectedString></Properties></Item><Item class="Folder" referent="RBX0000002A"><Properties><string name="Name">Screens</string></Properties><Item class="ModuleScript" referent="RBX00000019"><Properties><string name="Name">Board</string><ProtectedString name="Source"><![CDATA[-- Board: доверие владельца, разбивка оценок, цели, тренеры других команд
 return function(App, root)
 	local UI = App.UI
 	local C = UI.C
@@ -9971,7 +10853,7 @@ return function(App, root)
 		App.openTeam(r.id)
 	end })
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000018"><Properties><string name="Name">Facilities</string><ProtectedString name="Source"><![CDATA[-- Facilities: база и академия
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001A"><Properties><string name="Name">Facilities</string><ProtectedString name="Source"><![CDATA[-- Facilities: база и академия
 return function(App, root)
 	local UI = App.UI
 	local C = UI.C
@@ -10037,7 +10919,7 @@ return function(App, root)
 		App.openPlayer(r.id)
 	end })
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000019"><Properties><string name="Name">Finances</string><ProtectedString name="Source"><![CDATA[-- Finances: бюджет (месяц/год), спонсоры со слотами, предложения, форма команды
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001B"><Properties><string name="Name">Finances</string><ProtectedString name="Source"><![CDATA[-- Finances: бюджет (месяц/год), спонсоры со слотами, предложения, форма команды
 return function(App, root, args)
 	local UI = App.UI
 	local C = UI.C
@@ -10196,7 +11078,7 @@ return function(App, root, args)
 	UI.text(sp, "спереди", UDim2.new(0, 150, 1, -24), UDim2.new(0, 180, 0, 16), { TextSize = 11, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Center })
 	UI.text(sp, "сзади", UDim2.new(0, 370, 1, -24), UDim2.new(0, 180, 0, 16), { TextSize = 11, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Center })
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001A"><Properties><string name="Name">Home</string><ProtectedString name="Source"><![CDATA[-- Home: входящие (письма с отправителем, категорией, обязательным ответом), сводка команды
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001C"><Properties><string name="Name">Home</string><ProtectedString name="Source"><![CDATA[-- Home: входящие (письма с отправителем, категорией, обязательным ответом), сводка команды
 return function(App, root, args)
 	local UI = App.UI
 	local C = UI.C
@@ -10381,7 +11263,7 @@ return function(App, root, args)
 		UI.text(row, r.date, UDim2.new(1, -54, 0, 0), UDim2.new(0, 50, 1, 0), { TextSize = 11, TextColor3 = C.dim, TextXAlignment = Enum.TextXAlignment.Right })
 	end
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001B"><Properties><string name="Name">Match</string><ProtectedString name="Source"><![CDATA[-- Match: просмотр матча в реальном времени (вид сверху)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001D"><Properties><string name="Name">Match</string><ProtectedString name="Source"><![CDATA[-- Match: просмотр матча в реальном времени (вид сверху)
 local RunService = game:GetService("RunService")
 
 return function(App, root)
@@ -11047,7 +11929,7 @@ return function(App, root)
 		task.spawn(requestRound)
 	end
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001C"><Properties><string name="Name">Negotiation</string><ProtectedString name="Source"><![CDATA[-- Negotiation: переговоры по контракту
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001E"><Properties><string name="Name">Negotiation</string><ProtectedString name="Source"><![CDATA[-- Negotiation: переговоры по контракту
 return function(App, root, args)
 	local UI = App.UI
 	local C = UI.C
@@ -11195,7 +12077,7 @@ return function(App, root, args)
 		UI.text(rightC, p.status, UDim2.new(0, 150, 0, y), UDim2.new(0, 96, 0, 22), { TextSize = 12, TextColor3 = p.status == "Звезда" and C.yellow or C.sub })
 	end
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001D"><Properties><string name="Name">Org</string><ProtectedString name="Source"><![CDATA[-- Org: организация (своя или чужая)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001F"><Properties><string name="Name">Org</string><ProtectedString name="Source"><![CDATA[-- Org: организация (своя или чужая)
 return function(App, root, args)
 	local UI = App.UI
 	local C = UI.C
@@ -11294,7 +12176,7 @@ return function(App, root, args)
 		UI.text(recC, r.date, UDim2.new(1, -58, 0, y), UDim2.new(0, 50, 0, 26), { TextSize = 11, TextColor3 = C.dim, TextXAlignment = Enum.TextXAlignment.Right })
 	end
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001E"><Properties><string name="Name">Player</string><ProtectedString name="Source"><![CDATA[-- Player: профиль игрока
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000020"><Properties><string name="Name">Player</string><ProtectedString name="Source"><![CDATA[-- Player: профиль игрока
 return function(App, root, args)
 	local UI = App.UI
 	local C = UI.C
@@ -11332,6 +12214,7 @@ return function(App, root, args)
 	UI.starRange(head, r.pot, UDim2.new(0, 630, 0, 72), 16, C.starPot)
 	info(740, 10, "РЕПУТАЦИЯ", r.rep)
 	info(740, 54, "НАСТРОЕНИЕ / ЭНЕРГИЯ", r.mood .. " / " .. r.energy, (r.mood > 50 and r.energy > 50) and C.green or C.yellow)
+	UI.text(head, "Менталитет: " .. tostring(d.prefMentality) .. "   ·   Форма: " .. (d.burnout and d.burnout.text or "-") .. "   ·   Лучшие позиции: " .. (d.bestPos and (d.bestPos.defName .. " / " .. d.bestPos.attName) or "-"), UDim2.new(0, 330, 0, 90), UDim2.new(0, 690, 0, 16), { TextSize = 11, TextColor3 = C.sub })
 	info(890, 10, "IGL", d.iglPrefName)
 	info(890, 54, "СНАЙПЕР", d.sniperPrefName)
 
@@ -11520,125 +12403,180 @@ return function(App, root, args)
 		end
 	end
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001F"><Properties><string name="Name">Practice</string><ProtectedString name="Source"><![CDATA[-- Practice: тренировки
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000021"><Properties><string name="Name">Practice</string><ProtectedString name="Source"><![CDATA[-- Practice: недельное расписание, пресеты, интенсивность, качество практики, маппул
 return function(App, root)
 	local UI = App.UI
 	local C = UI.C
-	local Config = require(App.Shared:WaitForChild("Config"))
 	local d = App.call("practice")
 	if not d then
 		return
 	end
-	local focus = {}
-	for k, v in pairs(d.focus) do
-		focus[k] = v
-	end
-	local maps = {}
-	for _, m in ipairs(d.maps) do
-		maps[#maps + 1] = m
+	local FOCUS = {
+		mechanics = { "🔫", "Механика", Color3.fromRGB(46, 104, 170) },
+		mental = { "🧠", "Ментал", Color3.fromRGB(110, 80, 170) },
+		maps = { "🗺️", "Маппул", Color3.fromRGB(40, 140, 120) },
+		cohesion = { "🤝", "Сыгранность", Color3.fromRGB(190, 120, 40) },
+		rest = { "🌿", "Отдых", Color3.fromRGB(60, 80, 70) },
+	}
+	local ORDER = { "mechanics", "mental", "maps", "cohesion", "rest" }
+	local sched = d.schedule
+
+	local function save(extra)
+		local args = extra or {}
+		App.call("setPractice", args, true)
 	end
 
-	local function save()
-		App.call("setPractice", { intensity = d.intensity, focus = focus, maps = maps }, true)
+	-- верхняя панель
+	local top = UI.panel(root, UDim2.new(0, 10, 0, 6), UDim2.new(0, 770, 0, 76))
+	UI.title(top, "Пресеты расписания", UDim2.new(0, 10, 0, 4))
+	for i, p in ipairs(d.presets) do
+		UI.button(top, p.name, UDim2.new(0, 10 + (i - 1) * 124, 0, 24), UDim2.new(0, 120, 0, 28), C.panel2, function()
+			save({ preset = p.id })
+			App.reload()
+		end, { TextSize = 12 })
 	end
+	UI.text(top, d.auto and ("Авто-режим: каждый понедельник расписание подбирается по состоянию игроков" .. (d.autoPreset and (" (сейчас: " .. d.autoPreset .. ")") or "")) or "Нажмите на ячейку, чтобы сменить занятие", UDim2.new(0, 10, 0, 56), UDim2.new(1, -20, 0, 16), { TextSize = 10, TextColor3 = C.sub })
 
-	local _, intC = UI.panel(root, UDim2.new(0, 10, 0, 6), UDim2.new(0, 620, 0, 100), "Интенсивность")
-	local INT = { { "Low", "Низкая", "Больше отдыха, медленнее рост" }, { "Normal", "Обычная", "Баланс роста и усталости" }, { "High", "Высокая", "Быстрый рост, игроки устают" } }
+	local side = UI.panel(root, UDim2.new(0, 790, 0, 6), UDim2.new(0, 480, 0, 76))
+	UI.title(side, "Интенсивность", UDim2.new(0, 10, 0, 4))
+	local INT = { { "Low", "Низкая" }, { "Normal", "Средняя" }, { "High", "Высокая" } }
+	local idx = d.intensity == "Low" and 1 or (d.intensity == "High" and 3 or 2)
+	UI.bar(side, (idx - 1) / 2, C.blue, UDim2.new(0, 14, 0, 30), UDim2.new(0, 200, 0, 6))
 	for i, it in ipairs(INT) do
-		local b = UI.button(intC, "", UDim2.new(0, 12 + (i - 1) * 200, 0, 0), UDim2.new(0, 192, 0, 60), d.intensity == it[1] and C.blue or C.panel2, function()
-			d.intensity = it[1]
-			save()
+		local knob = UI.button(side, "", UDim2.new(0, 14 + (i - 1) * 100 - 8, 0, 25), UDim2.new(0, 16, 0, 16), i == idx and C.text or C.panel2, function()
+			save({ intensity = it[1] })
 			App.reload()
 		end)
-		UI.text(b, it[2], UDim2.new(0, 10, 0, 6), UDim2.new(1, -20, 0, 22), { Font = UI.BOLD })
-		UI.text(b, it[3], UDim2.new(0, 10, 0, 30), UDim2.new(1, -20, 0, 20), { TextSize = 11, TextColor3 = C.sub })
+		UI.corner(knob, 8)
+		UI.text(side, it[2], UDim2.new(0, 14 + (i - 1) * 100 - 30, 0, 44), UDim2.new(0, 60, 0, 14), { TextSize = 10, TextColor3 = i == idx and C.text or C.sub, TextXAlignment = Enum.TextXAlignment.Center })
 	end
+	UI.title(side, "Автоматизировать тренировки", UDim2.new(0, 260, 0, 4), UDim2.new(0, 210, 0, 16))
+	local tog = UI.button(side, "", UDim2.new(0, 260, 0, 26), UDim2.new(0, 46, 0, 22), d.auto and C.green or C.panel2, function()
+		save({ auto = not d.auto })
+		App.reload()
+	end)
+	UI.corner(tog, 11)
+	local knob = UI.frame(tog, UDim2.new(0, d.auto and 26 or 2, 0, 2), UDim2.new(0, 18, 0, 18), C.text)
+	UI.corner(knob, 9)
+	UI.text(side, d.auto and "Включено" or "Выключено", UDim2.new(0, 314, 0, 26), UDim2.new(0, 150, 0, 22), { TextSize = 12, TextColor3 = d.auto and C.green or C.sub })
 
-	local _, focC = UI.panel(root, UDim2.new(0, 10, 0, 112), UDim2.new(0, 620, 0, 300), "Распределение времени")
-	local total = 0
-	for _, p in ipairs(Config.PRACTICE) do
-		total = total + (focus[p.id] or 0)
+	-- сетка расписания
+	local grid = UI.panel(root, UDim2.new(0, 10, 0, 88), UDim2.new(0, 770, 0, 210))
+	local SESS = { { "Сессия 1", "10:00 – 13:00" }, { "Сессия 2", "13:00 – 16:00" }, { "Сессия 3", "16:00 – 19:00" } }
+	local cw = 92
+	for i, day in ipairs(d.days) do
+		local x = 108 + (i - 1) * (cw + 2)
+		UI.text(grid, day.name, UDim2.new(0, x, 0, 4), UDim2.new(0, cw, 0, 14), { TextSize = 9, Font = UI.BOLD, TextColor3 = day.today and C.yellow or C.sub })
+		UI.text(grid, day.date, UDim2.new(0, x, 0, 18), UDim2.new(0, cw, 0, 12), { TextSize = 9, TextColor3 = C.dim })
 	end
-	for i, p in ipairs(Config.PRACTICE) do
-		local y = (i - 1) * 52
-		UI.text(focC, p.name, UDim2.new(0, 14, 0, y), UDim2.new(0, 160, 0, 22), { Font = UI.BOLD })
-		UI.text(focC, p.desc, UDim2.new(0, 14, 0, y + 22), UDim2.new(0, 300, 0, 18), { TextSize = 11, TextColor3 = C.sub })
-		local v = focus[p.id] or 0
-		for k = 1, 3 do
-			local seg = UI.frame(focC, UDim2.new(0, 330 + (k - 1) * 56, 0, y + 8), UDim2.new(0, 52, 0, 18), k <= v and C.green or C.bg2)
-			UI.corner(seg, 3)
+	for s = 1, 3 do
+		local y = 34 + (s - 1) * 58
+		UI.text(grid, SESS[s][1], UDim2.new(0, 10, 0, y + 10), UDim2.new(0, 96, 0, 16), { TextSize = 12, Font = UI.BOLD })
+		UI.text(grid, SESS[s][2], UDim2.new(0, 10, 0, y + 28), UDim2.new(0, 96, 0, 14), { TextSize = 10, TextColor3 = C.sub })
+		for dday = 1, 7 do
+			local x = 108 + (dday - 1) * (cw + 2)
+			local cur = sched[dday][s]
+			local f = FOCUS[cur] or FOCUS.rest
+			local cell = UI.button(grid, "", UDim2.new(0, x, 0, y), UDim2.new(0, cw, 0, 54), f[3], function()
+				local i = table.find(ORDER, cur) or 5
+				sched[dday][s] = ORDER[(i % #ORDER) + 1]
+				save({ schedule = sched })
+				App.reload()
+			end)
+			UI.text(cell, f[1], UDim2.new(0, 0, 0, 6), UDim2.new(1, 0, 0, 22), { TextSize = 16, TextXAlignment = Enum.TextXAlignment.Center })
+			UI.text(cell, f[2], UDim2.new(0, 0, 0, 30), UDim2.new(1, 0, 0, 18), { TextSize = 11, TextXAlignment = Enum.TextXAlignment.Center })
 		end
-		UI.button(focC, "−", UDim2.new(0, 510, 0, y + 4), UDim2.new(0, 30, 0, 26), C.panel2, function()
-			focus[p.id] = math.max(0, v - 1)
-			save()
-			App.reload()
-		end)
-		UI.button(focC, "+", UDim2.new(0, 544, 0, y + 4), UDim2.new(0, 30, 0, 26), C.panel2, function()
-			focus[p.id] = math.min(3, v + 1)
-			save()
-			App.reload()
-		end)
-		local pct = total > 0 and math.floor(v / total * 100 + 0.5) or 0
-		UI.text(focC, pct .. "%", UDim2.new(0, 578, 0, y + 4), UDim2.new(0, 40, 0, 26), { TextSize = 12, TextColor3 = C.sub })
 	end
 
-	local _, mapC = UI.panel(root, UDim2.new(0, 10, 0, 418), UDim2.new(0, 620, 1, -424), "Карты для отработки (до 3)")
-	for i, m in ipairs(d.allMaps) do
-		local on = table.find(maps, m.id) ~= nil
-		UI.button(mapC, (on and "✓ " or "") .. m.name, UDim2.new(0, 12 + (i - 1) * 86, 0, 4), UDim2.new(0, 82, 0, 40), on and C.green or C.panel2, function()
-			local idx = table.find(maps, m.id)
-			if idx then
-				table.remove(maps, idx)
-			elseif #maps < 3 then
-				table.insert(maps, m.id)
+	-- качество практики
+	local qp = UI.panel(root, UDim2.new(0, 10, 0, 304), UDim2.new(0, 770, 1, -310))
+	UI.title(qp, "Качество практики", UDim2.new(0, 10, 0, 4))
+	local AREAS = { { "mechanics", "🔫 Механика" }, { "mental", "🧠 Ментал" }, { "maps", "🗺️ Маппул" }, { "cohesion", "🤝 Сыгранность" } }
+	for i, a in ipairs(AREAS) do
+		UI.text(qp, a[2], UDim2.new(0, 240 + (i - 1) * 130, 0, 22), UDim2.new(0, 126, 0, 16), { TextSize = 11, Font = UI.BOLD, TextColor3 = C.sub })
+	end
+	local function fmt(v)
+		if v == nil then
+			return "—"
+		end
+		return (v >= 0 and "+" or "") .. string.format("%.1f", v) .. "%"
+	end
+	local y = 42
+	for _, r in ipairs(d.quality.rows) do
+		if r.kind == "staff" then
+			UI.avatar(qp, r.id, UDim2.new(0, 10, 0, y), 24)
+		elseif r.kind == "manager" then
+			UI.text(qp, "👔", UDim2.new(0, 10, 0, y), UDim2.new(0, 24, 0, 24), { TextSize = 16 })
+		else
+			UI.text(qp, "🏗️", UDim2.new(0, 10, 0, y), UDim2.new(0, 24, 0, 24), { TextSize = 16 })
+		end
+		UI.text(qp, string.upper(r.roleName), UDim2.new(0, 40, 0, y), UDim2.new(0, 190, 0, 12), { TextSize = 9, TextColor3 = C.sub })
+		UI.text(qp, r.nick, UDim2.new(0, 40, 0, y + 11), UDim2.new(0, 190, 0, 14), { TextSize = 12 })
+		for i, a in ipairs(AREAS) do
+			local v = r.values[a[1]]
+			UI.text(qp, fmt(v), UDim2.new(0, 240 + (i - 1) * 130, 0, y + 4), UDim2.new(0, 126, 0, 18), { TextSize = 12, TextColor3 = v == nil and C.dim or (v >= 0 and C.green or C.red) })
+		end
+		y = y + 30
+	end
+	UI.frame(qp, UDim2.new(0, 10, 0, y), UDim2.new(1, -20, 0, 1), C.line)
+	UI.text(qp, "ИТОГО", UDim2.new(0, 40, 0, y + 6), UDim2.new(0, 190, 0, 18), { TextSize = 12, Font = UI.BOLD })
+	for i, a in ipairs(AREAS) do
+		local v = d.quality.totals[a[1]]
+		UI.text(qp, fmt(v), UDim2.new(0, 240 + (i - 1) * 130, 0, y + 6), UDim2.new(0, 126, 0, 18), { TextSize = 13, Font = UI.BOLD, TextColor3 = v >= 0 and C.green or C.red })
+	end
+
+	-- карты
+	local mp = UI.panel(root, UDim2.new(0, 790, 0, 88), UDim2.new(0, 480, 0, 330))
+	UI.text(mp, "КАРТЫ (ДО 3 НА ОТРАБОТКУ)", UDim2.new(0, 10, 0, 4), UDim2.new(0, 200, 0, 14), { TextSize = 9, Font = UI.BOLD, TextColor3 = C.sub })
+	UI.text(mp, "КОМФОРТ", UDim2.new(0, 150, 0, 4), UDim2.new(0, 100, 0, 14), { TextSize = 9, Font = UI.BOLD, TextColor3 = C.sub })
+	UI.text(mp, "ЗА НЕДЕЛЮ", UDim2.new(0, 330, 0, 4), UDim2.new(0, 70, 0, 14), { TextSize = 9, Font = UI.BOLD, TextColor3 = C.sub })
+	UI.text(mp, "ПОБЕДЫ", UDim2.new(0, 410, 0, 4), UDim2.new(0, 60, 0, 14), { TextSize = 9, Font = UI.BOLD, TextColor3 = C.sub })
+	local focus = {}
+	for _, id in ipairs(d.focusMaps or {}) do
+		focus[#focus + 1] = id
+	end
+	for i, mi in ipairs(d.maps) do
+		local yy = 22 + (i - 1) * 43
+		local tile = UI.button(mp, "", UDim2.new(0, 10, 0, yy), UDim2.new(0, 130, 0, 38), mi.focus and C.blue or C.panel2, function()
+			local ix = table.find(focus, mi.id)
+			if ix then
+				table.remove(focus, ix)
+			elseif #focus < 3 then
+				table.insert(focus, mi.id)
 			else
 				UI.toast("Можно выбрать не больше 3 карт", C.red)
 				return
 			end
-			save()
+			save({ maps = focus })
 			App.reload()
-		end, { TextSize = 12 })
+		end)
+		UI.text(tile, mi.name, UDim2.new(0, 8, 0, 2), UDim2.new(1, -16, 0, 18), { TextSize = 12, Font = UI.BOLD, TextColor3 = mi.focus and C.text or C.sub })
+		UI.text(tile, mi.w .. " / " .. mi.l, UDim2.new(0, 8, 0, 20), UDim2.new(1, -16, 0, 14), { TextSize = 10, TextColor3 = C.sub })
+		UI.bar(mp, mi.comfort / 100, mi.focus and C.blueL or C.dim, UDim2.new(0, 150, 0, yy + 15), UDim2.new(0, 170, 0, 8))
+		UI.text(mp, (mi.delta >= 0 and "+" or "") .. string.format("%.2f", mi.delta), UDim2.new(0, 330, 0, yy + 10), UDim2.new(0, 70, 0, 18), { TextSize = 12, TextColor3 = mi.delta > 0 and C.green or (mi.delta < 0 and C.red or C.sub) })
+		UI.text(mp, mi.winrate and (mi.winrate .. "%") or "—", UDim2.new(0, 410, 0, yy + 10), UDim2.new(0, 60, 0, 18), { TextSize = 12, TextColor3 = C.sub })
 	end
-	UI.text(mapC, "Знание отрабатываемых карт растёт, остальные понемногу забываются.", UDim2.new(0, 12, 0, 52), UDim2.new(1, -24, 0, 20), { TextSize = 11, TextColor3 = C.sub })
 
 	-- игроки
-	local _, plC = UI.panel(root, UDim2.new(0, 640, 0, 6), UDim2.new(0, 630, 0, 406), "Состояние игроков")
-	UI.table(plC, UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, -6), {
-		{ name = "Игрок", w = 150, key = "nick" },
-		{ name = "Возраст", w = 70, key = "age", align = "c" },
-		{ name = "Умение", w = 90, render = function(cell, r)
-			UI.stars(cell, r.stars, UDim2.new(0, 0, 0, 6), 14)
-		end },
-		{ name = "Потенциал", w = 90, render = function(cell, r)
-			UI.stars(cell, r.pot, UDim2.new(0, 0, 0, 6), 14, C.starPot)
-		end },
-		{ name = "Энергия", w = 100, render = function(cell, r)
-			UI.bar(cell, r.energy / 100, r.energy > 60 and C.green or (r.energy > 30 and C.yellow or C.red), UDim2.new(0, 0, 0, 10), UDim2.new(1, -30, 0, 6))
-			UI.text(cell, tostring(r.energy), UDim2.new(1, -26, 0, 0), UDim2.new(0, 26, 1, 0), { TextSize = 11 })
-		end },
-		{ name = "Настроение", w = 100, render = function(cell, r)
-			UI.bar(cell, r.mood / 100, r.mood > 60 and C.green or (r.mood > 35 and C.yellow or C.red), UDim2.new(0, 0, 0, 10), UDim2.new(1, -30, 0, 6))
-			UI.text(cell, tostring(r.mood), UDim2.new(1, -26, 0, 0), UDim2.new(0, 26, 1, 0), { TextSize = 11 })
-		end },
-	}, d.players, { onClick = function(r)
-		App.openPlayer(r.id)
-	end })
-
-	local _, facC = UI.panel(root, UDim2.new(0, 640, 0, 418), UDim2.new(0, 630, 1, -424), "Бонусы базы")
-	local items = {
-		{ "Оптоволокно (механика)", d.facilities.fiber, 5 },
-		{ "Кофемашина (ментал)", d.facilities.coffee, 4 },
-		{ "Вентиляция (маппул)", d.facilities.ventilation, 5 },
-		{ "Комната отдыха (сыгранность)", d.facilities.recreation, 5 },
-	}
-	for i, it in ipairs(items) do
-		local y = (i - 1) * 24
-		UI.text(facC, it[1], UDim2.new(0, 14, 0, y), UDim2.new(0, 300, 0, 22), { TextSize = 13 })
-		UI.text(facC, "+" .. (it[2] * it[3]) .. "%", UDim2.new(0, 320, 0, y), UDim2.new(0, 80, 0, 22), { TextSize = 13, Font = UI.BOLD, TextColor3 = C.green })
+	local pp = UI.panel(root, UDim2.new(0, 790, 0, 424), UDim2.new(0, 480, 1, -430))
+	UI.text(pp, "ИГРОК", UDim2.new(0, 10, 0, 4), UDim2.new(0, 100, 0, 14), { TextSize = 9, Font = UI.BOLD, TextColor3 = C.sub })
+	UI.text(pp, "ФОРМА", UDim2.new(0, 170, 0, 4), UDim2.new(0, 100, 0, 14), { TextSize = 9, Font = UI.BOLD, TextColor3 = C.sub })
+	UI.text(pp, "ЭНЕРГИЯ", UDim2.new(0, 270, 0, 4), UDim2.new(0, 100, 0, 14), { TextSize = 9, Font = UI.BOLD, TextColor3 = C.sub })
+	UI.text(pp, "ТРЕНД", UDim2.new(0, 410, 0, 4), UDim2.new(0, 60, 0, 14), { TextSize = 9, Font = UI.BOLD, TextColor3 = C.sub })
+	local BURN = { fresh = C.green, tired = C.yellow, exhausted = C.orange, burnout = C.red }
+	for i, p in ipairs(d.players) do
+		local yy = 22 + (i - 1) * 22
+		if yy > 150 then
+			break
+		end
+		UI.avatar(pp, p.id, UDim2.new(0, 10, 0, yy), 18)
+		UI.text(pp, p.nick, UDim2.new(0, 34, 0, yy), UDim2.new(0, 130, 0, 18), { TextSize = 12 })
+		UI.text(pp, p.burnout.text, UDim2.new(0, 170, 0, yy), UDim2.new(0, 90, 0, 18), { TextSize = 12, TextColor3 = BURN[p.burnout.id] or C.sub })
+		UI.bar(pp, p.energy / 100, BURN[p.burnout.id] or C.green, UDim2.new(0, 270, 0, yy + 6), UDim2.new(0, 120, 0, 6))
+		UI.text(pp, p.trend > 0 and "▲" or (p.trend < 0 and "▼" or "▶"), UDim2.new(0, 410, 0, yy), UDim2.new(0, 30, 0, 18), { TextSize = 13, TextColor3 = p.trend > 0 and C.green or (p.trend < 0 and C.red or C.yellow) })
 	end
-	UI.text(facC, "Сыгранность: " .. d.cohesion .. " / " .. d.chem.cap, UDim2.new(0, 420, 0, 0), UDim2.new(0, 200, 0, 22), { Font = UI.BOLD })
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000020"><Properties><string name="Name">PreMatch</string><ProtectedString name="Source"><![CDATA[-- PreMatch: подготовка к матчу и вето карт
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000022"><Properties><string name="Name">PreMatch</string><ProtectedString name="Source"><![CDATA[-- PreMatch: подготовка к матчу и вето карт
 return function(App, root)
 	local UI = App.UI
 	local C = UI.C
@@ -11793,7 +12731,7 @@ return function(App, root)
 	end)
 	UI.text(tC, "Тактику можно поменять до начала каждой карты.", UDim2.new(0, 12, 0, 90), UDim2.new(1, -24, 0, 40), { TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextSize = 12, TextColor3 = C.sub })
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000021"><Properties><string name="Name">Rankings</string><ProtectedString name="Source"><![CDATA[-- Rankings: мировой рейтинг команд и глобальный рейтинг менеджеров
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000023"><Properties><string name="Name">Rankings</string><ProtectedString name="Source"><![CDATA[-- Rankings: мировой рейтинг команд и глобальный рейтинг менеджеров
 return function(App, root, args)
 	local UI = App.UI
 	local C = UI.C
@@ -11866,7 +12804,7 @@ return function(App, root, args)
 		UI.text(me, "Очки начисляются за места на турнирах, трофеи, победы и выполненные цели сезона. Множитель зависит от стартовых навыков менеджера: чем они ниже, тем больше очков.", UDim2.new(0, 14, 0, 84), UDim2.new(1, -28, 0, 90), { TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextSize = 12, TextColor3 = C.sub, TextYAlignment = Enum.TextYAlignment.Top })
 	end
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000022"><Properties><string name="Name">Scouting</string><ProtectedString name="Source"><![CDATA[-- Scouting: поиск игроков
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000024"><Properties><string name="Name">Scouting</string><ProtectedString name="Source"><![CDATA[-- Scouting: поиск игроков
 return function(App, root, args)
 	local UI = App.UI
 	local C = UI.C
@@ -11974,151 +12912,247 @@ return function(App, root, args)
 	end
 	UI.text(asC, "Наймите скаута, чтобы получить больше слотов и ускорить изучение игроков. Изученные игроки показывают точные навыки и потенциал.", UDim2.new(0, 10, 0, d.slots * 40 + 10), UDim2.new(1, -20, 0, 90), { TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextSize = 12, TextColor3 = C.sub, TextYAlignment = Enum.TextYAlignment.Top })
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000023"><Properties><string name="Name">Squad</string><ProtectedString name="Source"><![CDATA[-- Squad: состав команды
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000025"><Properties><string name="Name">Squad</string><ProtectedString name="Source"><![CDATA[-- Squad: состав, роли команды, язык, сыгранность, проблемы и трансферы
 return function(App, root)
 	local UI = App.UI
 	local C = UI.C
 	local Util = App.Util
-	local data = App.call("squad")
-	if not data then
+	local QuickProfile = require(script.Parent.Parent:WaitForChild("QuickProfile"))
+	local d = App.call("squad")
+	if not d then
 		return
 	end
 
-	local _, rosterC = UI.panel(root, UDim2.new(0, 10, 0, 6), UDim2.new(0, 900, 0, 330), "Состав (первые 5 — основа, " .. #data.players .. "/" .. data.maxRoster .. ")")
 	local STATUS = { Star = "Звезда", Regular = "Основной", Rotation = "Ротация" }
-	UI.table(rosterC, UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, -6), {
-		{ name = "", w = 54, render = function(cell, r)
-			local up = UI.button(cell, "▲", UDim2.new(0, 0, 0, 3), UDim2.new(0, 22, 0, 22), C.panel2, function()
-				if r.idx > 1 and App.call("swapRoster", { i = r.idx, j = r.idx - 1 }) then
+	local BURN_COL = { fresh = C.green, tired = C.yellow, exhausted = C.orange, burnout = C.red }
+	local function opDot(cell, v, text)
+		local col = v > 0 and C.green or (v < 0 and C.red or C.dim)
+		local dot = UI.frame(cell, UDim2.new(0, 12, 0, 9), UDim2.new(0, 12, 0, 12), col)
+		UI.corner(dot, 6)
+	end
+
+	-- таблица состава
+	local left = UI.panel(root, UDim2.new(0, 10, 0, 6), UDim2.new(0, 930, 0, 290))
+	UI.table(left, UDim2.new(0, 6, 0, 4), UDim2.new(1, -12, 1, -8), {
+		{ name = "", w = 44, render = function(cell, r)
+			local up = UI.button(cell, "▲", UDim2.new(0, 0, 0, 5), UDim2.new(0, 19, 0, 20), C.panel2, function()
+				if App.call("swapRoster", { i = r.idx, j = r.idx - 1 }) then
 					App.reload()
 				end
-			end, { TextSize = 10 })
-			local dn = UI.button(cell, "▼", UDim2.new(0, 25, 0, 3), UDim2.new(0, 22, 0, 22), C.panel2, function()
-				if r.idx < #data.players and App.call("swapRoster", { i = r.idx, j = r.idx + 1 }) then
+			end, { TextSize = 9 })
+			local dn = UI.button(cell, "▼", UDim2.new(0, 21, 0, 5), UDim2.new(0, 19, 0, 20), C.panel2, function()
+				if App.call("swapRoster", { i = r.idx, j = r.idx + 1 }) then
 					App.reload()
 				end
-			end, { TextSize = 10 })
+			end, { TextSize = 9 })
 			up.Visible = r.idx > 1
-			dn.Visible = r.idx < #data.players
+			dn.Visible = r.idx < #d.players
 		end },
-		{ name = "Игрок", w = 150, render = function(cell, r)
-			UI.frame(cell, UDim2.new(0, 0, 0, 4), UDim2.new(0, 3, 0, 20), r.starter and C.green or C.dim)
-			UI.avatar(cell, r.id, UDim2.new(0, 7, 0, 2), 24)
-			UI.text(cell, r.nick, UDim2.new(0, 36, 0, 0), UDim2.new(1, -66, 1, 0), { Font = UI.BOLD, TextSize = 13 })
-			UI.flag(cell, r.country, UDim2.new(1, -28, 0, 7), 22, 14)
+		{ name = "Игрок", w = 132, render = function(cell, r)
+			UI.frame(cell, UDim2.new(0, 0, 0, 5), UDim2.new(0, 3, 0, 20), r.starter and C.green or C.dim)
+			UI.avatar(cell, r.id, UDim2.new(0, 7, 0, 2), 26)
+			UI.text(cell, r.nick, UDim2.new(0, 38, 0, 0), UDim2.new(1, -38, 1, 0), { Font = UI.BOLD, TextSize = 13 })
 		end },
-		{ name = "Роль", w = 72, render = function(cell, r)
-			local x = 0
-			if r.igl then
-				local b = UI.frame(cell, UDim2.new(0, x, 0, 6), UDim2.new(0, 32, 0, 16), C.yellow)
-				UI.corner(b, 3)
-				UI.text(b, "IGL", UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.bg, TextXAlignment = Enum.TextXAlignment.Center })
-				x = x + 36
-			end
-			if r.sniper then
-				local b = UI.frame(cell, UDim2.new(0, x, 0, 6), UDim2.new(0, 34, 0, 16), C.teal)
-				UI.corner(b, 3)
-				UI.text(b, "AWP", UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 10, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center })
-			end
+		{ name = "Нац.", w = 30, render = function(cell, r)
+			UI.flag(cell, r.country, UDim2.new(0, 0, 0, 8), 22, 14)
 		end },
-		{ name = "Возр.", w = 44, key = "age", align = "c" },
-		{ name = "Умение", w = 80, render = function(cell, r)
-			UI.starRange(cell, r.stars, UDim2.new(0, 0, 0, 6), 14)
+		{ name = "Возр.", w = 34, key = "age", align = "c" },
+		{ name = "Умение", w = 74, render = function(cell, r)
+			UI.starRange(cell, r.stars, UDim2.new(0, 0, 0, 8), 13)
 		end },
-		{ name = "Потенциал", w = 80, render = function(cell, r)
-			UI.starRange(cell, r.pot, UDim2.new(0, 0, 0, 6), 14, C.starPot)
+		{ name = "Потенциал", w = 74, render = function(cell, r)
+			UI.starRange(cell, r.pot, UDim2.new(0, 0, 0, 8), 13, C.starPot)
 		end },
-		{ name = "Статус", w = 72, key = function(r)
+		{ name = "Поз.", w = 46, render = function(cell, r)
+			local a = UI.frame(cell, UDim2.new(0, 0, 0, 7), UDim2.new(0, 18, 0, 16), C.blue)
+			UI.corner(a, 8)
+			UI.text(a, r.bestDef or "?", UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 10, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center })
+			local b = UI.frame(cell, UDim2.new(0, 21, 0, 7), UDim2.new(0, 18, 0, 16), C.orange)
+			UI.corner(b, 8)
+			UI.text(b, r.bestAtt or "?", UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 10, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center })
+		end },
+		{ name = "Статус", w = 66, key = function(r)
 			return STATUS[r.status] or "-"
 		end },
-		{ name = "Энергия", w = 60, render = function(cell, r)
-			UI.bar(cell, r.energy / 100, r.energy > 60 and C.green or (r.energy > 30 and C.yellow or C.red), UDim2.new(0, 0, 0, 10), UDim2.new(1, -8, 0, 6))
-		end },
-		{ name = "Настр.", w = 56, render = function(cell, r)
-			UI.bar(cell, r.mood / 100, r.mood > 60 and C.green or (r.mood > 35 and C.yellow or C.red), UDim2.new(0, 0, 0, 10), UDim2.new(1, -8, 0, 6))
-		end },
-		{ name = "Рейт.", w = 46, key = function(r)
-			return r.rating and string.format("%.2f", r.rating) or "-"
-		end, align = "c" },
-		{ name = "Зарплата", w = 80, key = function(r)
+		{ name = "Зарплата", w = 62, key = function(r)
 			return Util.shortMoney(r.salary or 0)
 		end, align = "r" },
-		{ name = "Контракт", w = 96, key = "expiry", align = "r" },
-	}, data.players, { rowHeight = 28, onClick = function(r)
-		App.openPlayer(r.id)
+		{ name = "Контракт", w = 80, key = "expiry", align = "r" },
+		{ name = "Роли", w = 52, render = function(cell, r)
+			local x = 4
+			local ICON = { igl = { "C", C.yellow }, igl2 = { "C2", C.yellow:Lerp(C.panel, 0.4) }, sniper = { "S", C.teal }, sniper2 = { "S2", C.teal:Lerp(C.panel, 0.4) } }
+			for _, role in ipairs(r.roles or {}) do
+				local ic = ICON[role]
+				local b = UI.frame(cell, UDim2.new(0, x, 0, 7), UDim2.new(0, 20, 0, 16), ic[2])
+				UI.corner(b, 8)
+				UI.text(b, ic[1], UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 9, Font = UI.BOLD, TextColor3 = C.bg, TextXAlignment = Enum.TextXAlignment.Center })
+				x = x + 22
+			end
+		end },
+		{ name = "Форма", w = 66, key = function(r)
+			return r.burnout and r.burnout.text or "-"
+		end, color = function(r)
+			return BURN_COL[r.burnout and r.burnout.id] or C.sub
+		end },
+		{ name = "Настр.", w = 36, render = function(cell, r)
+			local col = r.mood > 60 and C.green or (r.mood > 35 and C.yellow or C.red)
+			local dot = UI.frame(cell, UDim2.new(0, 8, 0, 8), UDim2.new(0, 14, 0, 14), col)
+			UI.corner(dot, 7)
+		end },
+		{ name = "Карты", w = 40, render = function(cell, r)
+			opDot(cell, r.opMapsV or 0)
+		end },
+		{ name = "Поз.", w = 40, render = function(cell, r)
+			opDot(cell, r.opPosV or 0)
+		end },
+		{ name = "Роли", w = 40, render = function(cell, r)
+			opDot(cell, r.opRolesV or 0)
+		end },
+	}, d.players, { rowHeight = 30, onClick = function(r)
+		QuickProfile.open(App, r.id)
 	end })
 
-	-- Сыгранность
-	local _, chemC = UI.panel(root, UDim2.new(0, 920, 0, 6), UDim2.new(0, 350, 0, 330), "Сыгранность")
-	UI.text(chemC, data.cohesion .. " / " .. data.chem.cap, UDim2.new(0, 14, 0, 0), UDim2.new(1, -28, 0, 34), { Font = UI.BOLD, TextSize = 28, TextColor3 = data.cohesion >= 60 and C.green or C.yellow })
-	UI.bar(chemC, data.cohesion / 100, C.green, UDim2.new(0, 14, 0, 40), UDim2.new(1, -28, 0, 8))
-	UI.frame(chemC, UDim2.new(0, 14 + math.floor(322 * data.chem.cap / 100), 0, 36), UDim2.new(0, 2, 0, 16), C.yellow)
-	UI.text(chemC, "Предел сыгранности зависит от общих языков, характеров и лидерства капитана. Растёт от тренировок «Сыгранность» и комнаты отдыха.", UDim2.new(0, 14, 0, 58), UDim2.new(1, -28, 0, 60), { TextWrapped = true, TextSize = 12, TextColor3 = C.sub, TextTruncate = Enum.TextTruncate.None, TextYAlignment = Enum.TextYAlignment.Top })
-	UI.text(chemC, "Языковая совместимость: " .. data.chem.lang .. "%", UDim2.new(0, 14, 0, 124), UDim2.new(1, -28, 0, 20), { TextColor3 = data.chem.lang >= 60 and C.green or C.orange })
-	UI.text(chemC, "Конфликты характеров:", UDim2.new(0, 14, 0, 150), UDim2.new(1, -28, 0, 20))
-	if #data.chem.conflicts == 0 then
-		UI.text(chemC, "нет", UDim2.new(0, 14, 0, 172), UDim2.new(1, -28, 0, 20), { TextColor3 = C.green })
+	-- трансферы и проблемы
+	local _, trC = UI.panel(root, UDim2.new(0, 10, 0, 302), UDim2.new(0, 930, 0, 120), "Трансферы в процессе")
+	if #d.transfers == 0 then
+		UI.text(trC, "Сейчас нет входящих или исходящих трансферов", UDim2.new(0, 14, 0, 0), UDim2.new(1, -28, 0, 22), { TextSize = 12, TextColor3 = C.sub })
 	end
-	for i, c in ipairs(data.chem.conflicts) do
-		if i > 5 then
-			break
-		end
-		UI.text(chemC, "⚡ " .. c[1] .. " — " .. c[2], UDim2.new(0, 14, 0, 150 + i * 22), UDim2.new(1, -28, 0, 20), { TextColor3 = C.red, TextSize = 13 })
+	local tl = UI.scroll(trC, UDim2.new(0, 8, 0, 0), UDim2.new(1, -16, 1, -6), 1)
+	for i, t in ipairs(d.transfers) do
+		local row = UI.frame(tl, nil, UDim2.new(1, -8, 0, 24), (i % 2 == 0) and C.rowAlt or C.row)
+		row.LayoutOrder = i
+		UI.text(row, t.nick, UDim2.new(0, 8, 0, 0), UDim2.new(0, 150, 1, 0), { TextSize = 12, Font = UI.BOLD })
+		UI.text(row, t.kind, UDim2.new(0, 170, 0, 0), UDim2.new(0, 300, 1, 0), { TextSize = 12 })
+		UI.text(row, t.info, UDim2.new(1, -220, 0, 0), UDim2.new(0, 210, 1, 0), { TextSize = 12, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Right })
 	end
-
-	-- Персонал
-	local _, stC = UI.panel(root, UDim2.new(0, 10, 0, 344), UDim2.new(0, 560, 1, -350), "Персонал")
-	for i, s in ipairs(data.staff) do
-		local y = (i - 1) * 32
-		UI.text(stC, s.roleName, UDim2.new(0, 14, 0, y), UDim2.new(0, 180, 0, 28), { TextColor3 = C.sub, TextSize = 13 })
-		if s.name then
-			UI.text(stC, s.name, UDim2.new(0, 200, 0, y), UDim2.new(0, 170, 0, 28), { Font = UI.BOLD, TextSize = 13 })
-			UI.stars(stC, s.stars, UDim2.new(0, 380, 0, y + 7), 14)
-		else
-			UI.text(stC, "Вакансия", UDim2.new(0, 200, 0, y), UDim2.new(0, 170, 0, 28), { TextColor3 = C.dim, TextSize = 13 })
+	local _, isC = UI.panel(root, UDim2.new(0, 10, 0, 428), UDim2.new(0, 930, 1, -434), "Проблемы состава")
+	if #d.issues == 0 then
+		UI.text(isC, "Проблем в составе нет", UDim2.new(0, 14, 0, 0), UDim2.new(1, -28, 0, 22), { TextSize = 12, TextColor3 = C.green })
+	end
+	local il = UI.scroll(isC, UDim2.new(0, 8, 0, 0), UDim2.new(1, -16, 1, -6), 1)
+	for i, it in ipairs(d.issues) do
+		local row = UI.frame(il, nil, UDim2.new(1, -8, 0, 24), (i % 2 == 0) and C.rowAlt or C.row)
+		row.LayoutOrder = i
+		UI.frame(row, UDim2.new(0, 0, 0, 0), UDim2.new(0, 3, 1, 0), it.sev >= 3 and C.red or (it.sev == 2 and C.orange or C.yellow))
+		UI.text(row, it.nick, UDim2.new(0, 10, 0, 0), UDim2.new(0, 170, 1, 0), { TextSize = 12, Font = UI.BOLD })
+		UI.text(row, it.text, UDim2.new(0, 190, 0, 0), UDim2.new(0, 500, 1, 0), { TextSize = 12 })
+		if it.expiry then
+			UI.text(row, it.expiry, UDim2.new(1, -170, 0, 0), UDim2.new(0, 160, 1, 0), { TextSize = 12, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Right })
 		end
 	end
-	UI.button(stC, "Персонал →", UDim2.new(1, -130, 1, -36), UDim2.new(0, 116, 0, 28), C.blue, function()
-		App.go("Staff")
-	end)
 
-	-- Академия
-	local _, acC = UI.panel(root, UDim2.new(0, 580, 0, 344), UDim2.new(0, 690, 1, -350), "Академия")
-	if #data.academy == 0 then
-		UI.text(acC, "В академии нет игроков. Постройте академию в разделе «База» — набор проходит 1 марта.", UDim2.new(0, 14, 0, 4), UDim2.new(1, -28, 0, 40), { TextWrapped = true, TextColor3 = C.sub, TextSize = 13, TextTruncate = Enum.TextTruncate.None })
-	else
-		UI.table(acC, UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, -6), {
-			{ name = "Игрок", w = 180, render = function(cell, r)
-				UI.flag(cell, r.country, UDim2.new(0, 0, 0, 5))
-				UI.text(cell, r.nick, UDim2.new(0, 32, 0, 0), UDim2.new(1, -32, 1, 0), { Font = UI.BOLD, TextSize = 13 })
-			end },
-			{ name = "Возр.", w = 50, key = "age", align = "c" },
-			{ name = "Умение", w = 90, render = function(cell, r)
-				UI.starRange(cell, r.stars, UDim2.new(0, 0, 0, 5), 14)
-			end },
-			{ name = "Потенциал", w = 90, render = function(cell, r)
-				UI.starRange(cell, r.pot, UDim2.new(0, 0, 0, 5), 14, C.starPot)
-			end },
-			{ name = "", w = 200, render = function(cell, r)
-				UI.button(cell, "В основу", UDim2.new(0, 0, 0, 2), UDim2.new(0, 90, 0, 22), C.green, function()
-					if App.act("academyPromote", { pid = r.id }, "Игрок переведён в основной состав") then
+	-- правая панель
+	local right = UI.panel(root, UDim2.new(0, 950, 0, 6), UDim2.new(0, 320, 1, -12))
+	UI.text(right, "ЗВЁЗДЫ В СОСТАВЕ", UDim2.new(0, 0, 0, 8), UDim2.new(1, 0, 0, 14), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Center })
+	UI.bar(right, d.stars / d.maxStars, C.green, UDim2.new(0, 40, 0, 26), UDim2.new(1, -80, 0, 8))
+	for i = 0, d.maxStars do
+		UI.text(right, tostring(i), UDim2.new(0, 40 + (240 * i / d.maxStars) - 6, 0, 36), UDim2.new(0, 12, 0, 14), { TextSize = 10, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Center })
+	end
+
+	local ROLE_INFO = {
+		{ "igl", "Капитан (IGL)", "leadership", "Лидерство", "iglPref" },
+		{ "igl2", "Второй капитан", "leadership", "Лидерство", "iglPref" },
+		{ "sniper", "Снайпер", "snipers", "Снайперки", "sniperPref" },
+		{ "sniper2", "Второй снайпер", "snipers", "Снайперки", "sniperPref" },
+	}
+	local PREF = { primary = { "Основная", C.green }, secondary = { "Вторичная", C.yellow }, none = { "Нет", C.sub } }
+	local function openRole(info)
+		local box, close = UI.modal(info[2], 520, 360)
+		UI.text(box, "ИГРОК", UDim2.new(0, 0, 0, 0), UDim2.new(0, 160, 0, 16), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.sub })
+		UI.text(box, "ЖЕЛАЕМАЯ РОЛЬ", UDim2.new(0, 190, 0, 0), UDim2.new(0, 120, 0, 16), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.sub })
+		UI.text(box, string.upper(info[4]), UDim2.new(0, 310, 0, 0), UDim2.new(0, 80, 0, 16), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.sub })
+		local y = 20
+		for _, r in ipairs(d.players) do
+			if r.starter then
+				local row = UI.frame(box, UDim2.new(0, 0, 0, y), UDim2.new(1, 0, 0, 38), C.panel2)
+				UI.corner(row, 3)
+				UI.avatar(row, r.id, UDim2.new(0, 6, 0, 4), 30)
+				UI.text(row, r.nick, UDim2.new(0, 44, 0, 0), UDim2.new(0, 140, 1, 0), { TextSize = 13 })
+				local pref = PREF[r[info[5]]] or PREF.none
+				UI.text(row, pref[1], UDim2.new(0, 190, 0, 0), UDim2.new(0, 110, 1, 0), { TextSize = 12, TextColor3 = pref[2] })
+				UI.text(row, tostring(r[info[3]]), UDim2.new(0, 310, 0, 0), UDim2.new(0, 60, 1, 0), { TextSize = 13, Font = UI.BOLD })
+				local current = d.roles[info[1]] and d.roles[info[1]].id == r.id
+				UI.button(row, current and "✓ Выбран" or "Выбрать", UDim2.new(1, -96, 0, 5), UDim2.new(0, 88, 0, 28), current and C.greenD or C.blue, function()
+					if App.act("setRole", { pid = r.id, role = info[1] }, nil, true) then
+						close()
 						App.reload()
 					end
 				end, { TextSize = 12 })
-				UI.button(cell, "Отчислить", UDim2.new(0, 96, 0, 2), UDim2.new(0, 90, 0, 22), C.red, function()
-					UI.confirm("Отчислить " .. r.nick .. " из академии?", function()
-						if App.act("academyRelease", { pid = r.id }) then
-							App.reload()
-						end
-					end)
-				end, { TextSize = 12 })
-			end },
-		}, data.academy, { onClick = function(r)
-			App.openPlayer(r.id)
-		end })
+				y = y + 42
+			end
+		end
+		if info[1] == "igl2" or info[1] == "sniper2" then
+			UI.button(box, "Очистить", UDim2.new(0, 0, 1, -34), UDim2.new(0.48, 0, 0, 32), C.panel2, function()
+				App.call("clearRole", { role = info[1] })
+				close()
+				App.reload()
+			end)
+		end
+		UI.button(box, "Готово", UDim2.new(0.52, 0, 1, -34), UDim2.new(0.48, 0, 0, 32), C.green, close)
+	end
+
+	UI.text(right, "РОЛИ КОМАНДЫ", UDim2.new(0, 0, 0, 60), UDim2.new(1, 0, 0, 14), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Center })
+	for i, info in ipairs(ROLE_INFO) do
+		local y = 80 + (i - 1) * 44
+		local who = d.roles[info[1]]
+		if who then
+			UI.avatar(right, who.id, UDim2.new(0, 12, 0, y + 2), 34)
+		else
+			local e = UI.frame(right, UDim2.new(0, 12, 0, y + 2), UDim2.new(0, 34, 0, 34), C.panel2)
+			UI.corner(e, 17)
+		end
+		UI.text(right, string.upper(info[2]), UDim2.new(0, 54, 0, y + 2), UDim2.new(0, 170, 0, 14), { TextSize = 10, TextColor3 = C.sub, Font = UI.BOLD })
+		UI.text(right, who and who.nick or "—", UDim2.new(0, 54, 0, y + 17), UDim2.new(0, 170, 0, 18), { TextSize = 13, Font = UI.BOLD })
+		UI.button(right, "Выбрать", UDim2.new(1, -86, 0, y + 6), UDim2.new(0, 74, 0, 28), C.blue, function()
+			openRole(info)
+		end, { TextSize = 12 })
+	end
+
+	-- сыгранность и язык
+	local cy = 262
+	UI.text(right, "СЫГРАННОСТЬ", UDim2.new(0, 0, 0, cy), UDim2.new(1, 0, 0, 14), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Center })
+	local coh = d.cohesion
+	local cohText = coh >= 75 and "Отличная" or (coh >= 55 and "Хорошая" or (coh >= 35 and "Средняя" or "Слабая"))
+	UI.text(right, cohText, UDim2.new(0, 12, 0, cy + 18), UDim2.new(0, 80, 0, 16), { TextSize = 12, TextColor3 = coh >= 55 and C.green or C.yellow })
+	UI.bar(right, coh / 100, coh >= 55 and C.green or C.yellow, UDim2.new(0, 92, 0, cy + 22), UDim2.new(0, 150, 0, 8))
+	UI.text(right, coh .. " / " .. d.chem.cap, UDim2.new(0, 248, 0, cy + 18), UDim2.new(0, 60, 0, 16), { TextSize = 11, TextColor3 = C.sub })
+	UI.text(right, "ЯЗЫК КОМАНДЫ", UDim2.new(0, 12, 0, cy + 44), UDim2.new(0, 140, 0, 14), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.sub })
+	UI.text(right, d.language.name .. (d.languageAuto and " (авто)" or ""), UDim2.new(0, 12, 0, cy + 58), UDim2.new(0, 160, 0, 18), { TextSize = 13, Font = UI.BOLD })
+	UI.text(right, "СР. БЕГЛОСТЬ", UDim2.new(0, 180, 0, cy + 44), UDim2.new(0, 130, 0, 14), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.sub })
+	UI.text(right, d.language.fluency .. "%", UDim2.new(0, 180, 0, cy + 58), UDim2.new(0, 120, 0, 18), { TextSize = 13, TextColor3 = d.language.fluency >= 70 and C.green or C.yellow })
+	UI.button(right, "Выбрать язык", UDim2.new(0, 12, 0, cy + 84), UDim2.new(1, -24, 0, 28), C.blue, function()
+		local box, close = UI.modal("Язык команды", 420, 380)
+		local list = UI.scroll(box, UDim2.new(), UDim2.new(1, 0, 1, -40), 3)
+		local opts = { { code = "auto", name = "Автоматически (лучший общий)", fluency = nil } }
+		for _, l in ipairs(d.languages) do
+			opts[#opts + 1] = l
+		end
+		for i, l in ipairs(opts) do
+			local b = UI.make("TextButton", { Size = UDim2.new(1, -8, 0, 34), BackgroundColor3 = C.panel2, BorderSizePixel = 0, Text = "", LayoutOrder = i, Parent = list })
+			UI.corner(b, 3)
+			UI.text(b, l.name, UDim2.new(0, 10, 0, 0), UDim2.new(0.6, 0, 1, 0), { TextSize = 13 })
+			if l.fluency then
+				UI.text(b, l.fluency .. "% · говорят " .. l.speakers .. "/5", UDim2.new(0.55, 0, 0, 0), UDim2.new(0.45, -10, 1, 0), { TextSize = 11, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Right })
+			end
+			b.MouseButton1Click:Connect(function()
+				App.call("setLanguage", { code = l.code })
+				close()
+				App.reload()
+			end)
+		end
+		UI.button(box, "Закрыть", UDim2.new(0.5, -70, 1, -34), UDim2.new(0, 140, 0, 32), C.panel2, close)
+	end, { TextSize = 12 })
+	local fy = cy + 124
+	for i, f in ipairs(d.factors) do
+		if fy > 560 then
+			break
+		end
+		UI.text(right, f.good and "👍" or "👎", UDim2.new(0, 12, 0, fy), UDim2.new(0, 20, 0, 18), { TextSize = 13 })
+		local t = UI.text(right, f.text, UDim2.new(0, 36, 0, fy), UDim2.new(1, -48, 0, 34), { TextSize = 11, TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = f.good and C.text or C.orange })
+		fy = fy + 36
 	end
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000024"><Properties><string name="Name">Staff</string><ProtectedString name="Source"><![CDATA[-- Staff: персонал
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000026"><Properties><string name="Name">Staff</string><ProtectedString name="Source"><![CDATA[-- Staff: текущий персонал, сравнение с лигой, свободные специалисты
 return function(App, root)
 	local UI = App.UI
 	local C = UI.C
@@ -12128,57 +13162,137 @@ return function(App, root)
 		return
 	end
 
-	local _, curC = UI.panel(root, UDim2.new(0, 10, 0, 6), UDim2.new(0, 520, 1, -12), "Текущий персонал")
-	for i, e in ipairs(d.current) do
-		local y = (i - 1) * 92
-		local card = UI.frame(curC, UDim2.new(0, 10, 0, y), UDim2.new(1, -20, 0, 84), C.panel2)
-		UI.corner(card, 4)
-		UI.text(card, e.roleName, UDim2.new(0, 12, 0, 6), UDim2.new(0, 200, 0, 18), { TextSize = 12, TextColor3 = C.sub, Font = UI.BOLD })
-		if e.staff then
-			local s = e.staff
-			UI.avatar(card, s.id, UDim2.new(0, 12, 0, 26), 46)
-			UI.flag(card, s.country, UDim2.new(0, 64, 0, 32), 22, 14)
-			UI.text(card, s.nick, UDim2.new(0, 92, 0, 26), UDim2.new(0, 110, 0, 24), { Font = UI.BOLD, TextSize = 15 })
-			UI.stars(card, s.stars, UDim2.new(0, 64, 0, 54), 14)
-			UI.text(card, Util.money(s.salary) .. "/год · до " .. (s.expiry or "-"), UDim2.new(0, 200, 0, 28), UDim2.new(0, 190, 0, 20), { TextSize = 12, TextColor3 = C.sub })
-			local sk = {}
-			for _, x in ipairs(s.skills) do
-				sk[#sk + 1] = (x.name:match("^%S+") or x.name) .. " " .. x.v
-			end
-			UI.text(card, table.concat(sk, " · "), UDim2.new(0, 200, 0, 50), UDim2.new(1, -310, 0, 28), { TextSize = 10, TextColor3 = C.dim, TextWrapped = true, TextTruncate = Enum.TextTruncate.None })
-			UI.button(card, "Уволить", UDim2.new(1, -96, 0, 28), UDim2.new(0, 84, 0, 28), C.red, function()
-				UI.confirm("Уволить " .. s.nick .. "? Компенсация — 3 месячные зарплаты.", function()
-					if App.act("fireStaff", { sid = s.id }, "Сотрудник уволен") then
-						App.refreshHeader()
-						App.reload()
-					end
-				end, "Уволить")
-			end, { TextSize = 12 })
-		else
-			UI.text(card, "Вакансия — выберите специалиста справа", UDim2.new(0, 12, 0, 32), UDim2.new(1, -24, 0, 22), { TextColor3 = C.dim })
-		end
+	-- таблица текущего персонала
+	local left = UI.panel(root, UDim2.new(0, 10, 0, 6), UDim2.new(0, 850, 0, 256))
+	local rows = {}
+	for _, e in ipairs(d.current) do
+		rows[#rows + 1] = { role = e.role, roleName = e.roleName, s = e.staff }
 	end
+	UI.table(left, UDim2.new(0, 6, 0, 4), UDim2.new(1, -12, 1, -8), {
+		{ name = "Сотрудник", w = 150, render = function(cell, r)
+			if r.s then
+				UI.avatar(cell, r.s.id, UDim2.new(0, 0, 0, 2), 26)
+				UI.text(cell, r.s.nick, UDim2.new(0, 32, 0, 0), UDim2.new(1, -32, 1, 0), { TextSize = 13, Font = UI.BOLD })
+			else
+				UI.text(cell, "Вакансия", UDim2.new(0, 32, 0, 0), UDim2.new(1, -32, 1, 0), { TextSize = 12, TextColor3 = C.dim })
+			end
+		end },
+		{ name = "Нац.", w = 34, render = function(cell, r)
+			if r.s then
+				UI.flag(cell, r.s.country, UDim2.new(0, 0, 0, 8), 22, 14)
+			end
+		end },
+		{ name = "Возр.", w = 40, key = function(r)
+			return r.s and r.s.age or "-"
+		end, align = "c" },
+		{ name = "Умение", w = 80, render = function(cell, r)
+			if r.s then
+				UI.stars(cell, r.s.stars, UDim2.new(0, 0, 0, 8), 13)
+			end
+		end },
+		{ name = "Потенциал", w = 80, render = function(cell, r)
+			if r.s then
+				UI.stars(cell, r.s.pot, UDim2.new(0, 0, 0, 8), 13, C.starPot)
+			end
+		end },
+		{ name = "Предпочитает", w = 120, key = function(r)
+			return r.s and r.s.bestRoleName or "-"
+		end, color = function(r)
+			return (r.s and r.s.bestRole == r.role) and C.green or C.sub
+		end },
+		{ name = "Зарплата", w = 60, key = function(r)
+			return r.s and Util.shortMoney(r.s.salary) or "-"
+		end, align = "r" },
+		{ name = "Контракт", w = 84, key = function(r)
+			return r.s and r.s.expiry or "-"
+		end, align = "r" },
+		{ name = "Должность", w = 120, key = "roleName" },
+		{ name = "", w = 70, render = function(cell, r)
+			if r.s then
+				UI.button(cell, "Уволить", UDim2.new(0, 0, 0, 4), UDim2.new(0, 64, 0, 22), C.red, function()
+					UI.confirm("Уволить " .. r.s.nick .. "? Компенсация — 3 месячные зарплаты.", function()
+						if App.act("fireStaff", { sid = r.s.id }, "Сотрудник уволен") then
+							App.refreshHeader()
+							App.reload()
+						end
+					end, "Уволить")
+				end, { TextSize = 11 })
+			end
+		end },
+	}, rows, { rowHeight = 32 })
 
-	local _, freeC = UI.panel(root, UDim2.new(0, 540, 0, 6), UDim2.new(0, 730, 1, -12), "Свободные специалисты")
+	-- сравнение с лигой
+	local cp = UI.panel(root, UDim2.new(0, 10, 0, 268), UDim2.new(0, 850, 1, -274))
+	UI.title(cp, "Сравнение персонала с лигой", UDim2.new(0, 12, 0, 6), UDim2.new(0, 260, 0, 16))
+	local legend = UI.frame(cp, UDim2.new(0, 280, 0, 12), UDim2.new(0, 22, 0, 3), C.yellow)
+	UI.text(cp, "средний уровень лиги", UDim2.new(0, 308, 0, 5), UDim2.new(0, 200, 0, 16), { TextSize = 11, TextColor3 = C.sub })
+	local chartTop, chartH = 40, 220
+	UI.frame(cp, UDim2.new(0, 20, 0, chartTop), UDim2.new(1, -40, 0, 2), C.line)
+	UI.frame(cp, UDim2.new(0, 20, 0, chartTop + chartH), UDim2.new(1, -40, 0, 2), C.line)
+	local n = #d.compare
+	local slot = math.floor((850 - 40) / n)
+	local popup = nil
+	for i, c in ipairs(d.compare) do
+		local cx = 20 + (i - 1) * slot + math.floor(slot / 2)
+		local bg = UI.frame(cp, UDim2.new(0, cx - 14, 0, chartTop + 2), UDim2.new(0, 28, 0, chartH - 2), C.panel2)
+		local h = math.floor(chartH * math.clamp(c.own / 100, 0, 1))
+		local col = c.own >= c.avg and C.teal or C.orange
+		local bar = UI.button(cp, "", UDim2.new(0, cx - 14, 0, chartTop + chartH - h), UDim2.new(0, 28, 0, math.max(2, h)), col, function()
+			if popup then
+				popup:Destroy()
+			end
+			popup = UI.frame(cp, UDim2.new(0, math.clamp(cx + 20, 10, 850 - 240), 0, chartTop + 20), UDim2.new(0, 220, 0, 150), C.bg2)
+			popup.ZIndex = 10
+			UI.corner(popup, 4)
+			UI.stroke(popup, C.line)
+			UI.text(popup, string.upper(c.roleName), UDim2.new(0, 10, 0, 6), UDim2.new(1, -40, 0, 16), { TextSize = 11, Font = UI.BOLD, ZIndex = 11 })
+			local x = UI.button(popup, "✕", UDim2.new(1, -26, 0, 4), UDim2.new(0, 20, 0, 20), C.panel2, function()
+				popup:Destroy()
+				popup = nil
+			end, { TextSize = 10 })
+			x.ZIndex = 11
+			local function line(y, label, entry)
+				UI.text(popup, label, UDim2.new(0, 10, 0, y), UDim2.new(1, -20, 0, 14), { TextSize = 10, TextColor3 = C.sub, ZIndex = 11 })
+				if entry then
+					local e = UI.teamBadge(popup, entry.team, UDim2.new(0, 10, 0, y + 16), 22)
+					e.ZIndex = 11
+					UI.text(popup, entry.team.name .. " (" .. entry.v .. ")", UDim2.new(0, 38, 0, y + 16), UDim2.new(1, -46, 0, 22), { TextSize = 12, ZIndex = 11 })
+				else
+					UI.text(popup, "—", UDim2.new(0, 10, 0, y + 16), UDim2.new(1, -20, 0, 22), { TextSize = 12, ZIndex = 11 })
+				end
+			end
+			line(28, "ЛУЧШИЙ", c.best)
+			line(70, "ХУДШИЙ", c.worst)
+			UI.text(popup, "Ваш: " .. c.own .. "  ·  среднее: " .. c.avg, UDim2.new(0, 10, 0, 118), UDim2.new(1, -20, 0, 18), { TextSize = 12, TextColor3 = col, ZIndex = 11 })
+		end)
+		local avgY = chartTop + chartH - math.floor(chartH * math.clamp(c.avg / 100, 0, 1))
+		local avgLine = UI.frame(cp, UDim2.new(0, cx - 22, 0, avgY - 1), UDim2.new(0, 44, 0, 3), C.yellow)
+		avgLine.ZIndex = 3
+		UI.text(cp, c.roleName, UDim2.new(0, cx - slot / 2, 0, chartTop + chartH + 6), UDim2.new(0, slot, 0, 16), { TextSize = 11, TextXAlignment = Enum.TextXAlignment.Center })
+		UI.text(cp, tostring(c.own), UDim2.new(0, cx - 30, 0, chartTop + chartH + 22), UDim2.new(0, 60, 0, 14), { TextSize = 10, TextColor3 = col, TextXAlignment = Enum.TextXAlignment.Center })
+	end
+	UI.text(cp, "Нажмите на столбец, чтобы увидеть лучшую и худшую команду лиги по этой должности", UDim2.new(0, 12, 1, -22), UDim2.new(1, -24, 0, 16), { TextSize = 10, TextColor3 = C.sub })
+
+	-- свободные специалисты
+	local _, freeC = UI.panel(root, UDim2.new(0, 870, 0, 6), UDim2.new(0, 400, 1, -12), "Свободные специалисты")
 	local roleOpts = {}
 	for _, r in ipairs(d.roles) do
 		roleOpts[#roleOpts + 1] = { id = r.id, name = r.name }
 	end
 	UI.table(freeC, UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, -6), {
-		{ name = "Имя", w = 150, render = function(cell, r)
-			UI.flag(cell, r.country, UDim2.new(0, 0, 0, 5))
-			UI.text(cell, r.nick, UDim2.new(0, 32, 0, 0), UDim2.new(1, -32, 1, 0), { Font = UI.BOLD, TextSize = 13 })
+		{ name = "Специалист", w = 150, render = function(cell, r)
+			UI.avatar(cell, r.id, UDim2.new(0, 0, 0, 2), 24)
+			UI.text(cell, r.nick, UDim2.new(0, 30, 0, 0), UDim2.new(1, -30, 0, 16), { Font = UI.BOLD, TextSize = 12 })
+			UI.text(cell, r.bestRoleName or "", UDim2.new(0, 30, 0, 14), UDim2.new(1, -30, 0, 14), { TextSize = 10, TextColor3 = C.sub })
 		end },
-		{ name = "Возраст", w = 60, key = "age", align = "c" },
-		{ name = "Лучшая роль", w = 160, key = "bestRoleName" },
-		{ name = "Уровень", w = 90, render = function(cell, r)
-			UI.stars(cell, r.stars, UDim2.new(0, 0, 0, 6), 14)
+		{ name = "Уровень", w = 74, render = function(cell, r)
+			UI.stars(cell, r.stars, UDim2.new(0, 0, 0, 8), 12)
 		end },
-		{ name = "Зарплата", w = 90, key = function(r)
+		{ name = "Зарплата", w = 60, key = function(r)
 			return Util.shortMoney(r.salary)
 		end, align = "r" },
-		{ name = "", w = 140, render = function(cell, r)
-			UI.button(cell, "Нанять", UDim2.new(0, 8, 0, 2), UDim2.new(0, 110, 0, 22), C.green, function()
+		{ name = "", w = 86, render = function(cell, r)
+			UI.button(cell, "Нанять", UDim2.new(0, 6, 0, 3), UDim2.new(0, 74, 0, 24), C.green, function()
 				local box, close = UI.modal("Нанять " .. r.nick, 380, 360)
 				UI.text(box, "Выберите должность:", UDim2.new(), UDim2.new(1, 0, 0, 20), { TextColor3 = C.sub })
 				for i, ro in ipairs(roleOpts) do
@@ -12194,9 +13308,9 @@ return function(App, root)
 				end
 			end, { TextSize = 12 })
 		end },
-	}, d.free, { rowHeight = 28 })
+	}, d.free, { rowHeight = 32 })
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000025"><Properties><string name="Name">Start</string><ProtectedString name="Source"><![CDATA[-- Start: главное меню, слоты сохранений, выбор команды, создание организации и менеджера
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000027"><Properties><string name="Name">Start</string><ProtectedString name="Source"><![CDATA[-- Start: главное меню, слоты сохранений, выбор команды, создание организации и менеджера
 return function(App, root, args)
 	local UI = App.UI
 	local C = UI.C
@@ -12739,183 +13853,412 @@ return function(App, root, args)
 
 	showMenu()
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000026"><Properties><string name="Name">Tactics</string><ProtectedString name="Source"><![CDATA[-- Tactics: тактика по картам
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000028"><Properties><string name="Name">Tactics</string><ProtectedString name="Source"><![CDATA[-- Tactics: расстановка по картам, перетаскивание позиций, стратегии, общие настройки
+local UserInputService = game:GetService("UserInputService")
+
 return function(App, root, args)
 	local UI = App.UI
 	local C = UI.C
+	local Art = UI.Art
 	local MapRender = require(script.Parent.Parent:WaitForChild("MapRender"))
 	local Config = require(App.Shared:WaitForChild("Config"))
+	local Maps = require(App.Shared:WaitForChild("Maps"))
 	local d = App.call("tactics", { mapId = args.mapId })
 	if not d then
 		return
 	end
 	local mapId = d.mapId
+	local m = Maps.get(mapId)
+	local showSide = args.showSide or "both"
 
-	-- полоса карт
-	for i, m in ipairs(d.maps) do
-		local b = UI.button(root, "", UDim2.new(0, 10 + (i - 1) * 128, 0, 6), UDim2.new(0, 122, 0, 52), m.id == mapId and C.blue or C.panel, function()
-			App.go("Tactics", { mapId = m.id }, true)
+	---------------------------------------------------------------------
+	-- шапка
+	---------------------------------------------------------------------
+	local head = UI.frame(root, UDim2.new(0, 10, 0, 4), UDim2.new(0, 470, 0, 62))
+	UI.teamBadge(head, d.team, UDim2.new(0, 0, 0, 2), 24)
+	UI.text(head, "СВОЯ КОМАНДА", UDim2.new(0, 30, 0, 0), UDim2.new(0, 110, 0, 12), { TextSize = 9, TextColor3 = C.sub, Font = UI.BOLD })
+	UI.text(head, d.team.name, UDim2.new(0, 30, 0, 12), UDim2.new(0, 110, 0, 16), { TextSize = 12, Font = UI.BOLD })
+	UI.text(head, "КОМФОРТ НА КАРТЕ", UDim2.new(0, 146, 0, 0), UDim2.new(0, 110, 0, 12), { TextSize = 9, TextColor3 = C.sub, Font = UI.BOLD })
+	UI.bar(head, d.ownComfort / 100, C.blue, UDim2.new(0, 146, 0, 16), UDim2.new(0, 100, 0, 8))
+	if d.opp then
+		UI.teamBadge(head, d.opp, UDim2.new(0, 0, 0, 34), 24)
+		UI.text(head, "СЛЕДУЮЩИЙ СОПЕРНИК", UDim2.new(0, 30, 0, 32), UDim2.new(0, 110, 0, 12), { TextSize = 9, TextColor3 = C.sub, Font = UI.BOLD })
+		UI.text(head, d.opp.name, UDim2.new(0, 30, 0, 44), UDim2.new(0, 110, 0, 16), { TextSize = 12, Font = UI.BOLD })
+		UI.bar(head, d.opp.comfort / 100, C.orange, UDim2.new(0, 146, 0, 48), UDim2.new(0, 100, 0, 8))
+	else
+		UI.text(head, "Соперник не определён", UDim2.new(0, 30, 0, 40), UDim2.new(0, 200, 0, 16), { TextSize = 11, TextColor3 = C.dim })
+	end
+	local function sideToggle(x, y, label, side, col)
+		local on = showSide == "both" or showSide == side
+		local b = UI.button(head, label, UDim2.new(0, x, 0, y), UDim2.new(0, 64, 0, 24), on and col or C.panel2, function()
+			App.go("Tactics", { mapId = mapId, showSide = (showSide == side) and "both" or side }, true)
+		end, { TextSize = 11 })
+		UI.stroke(b, col)
+	end
+	sideToggle(256, 2, "Защита", "def", C.blue)
+	sideToggle(326, 2, "Атака", "att", C.orange)
+	UI.button(head, "Защиту → все карты", UDim2.new(0, 256, 0, 34), UDim2.new(0, 104, 0, 24), C.panel2, function()
+		if App.call("copyTactics", { mapId = mapId, side = "def" }) then
+			UI.toast("Расстановка в защите скопирована на все карты", C.greenD)
+		end
+	end, { TextSize = 9 })
+	UI.button(head, "Атаку → все карты", UDim2.new(0, 364, 0, 34), UDim2.new(0, 104, 0, 24), C.panel2, function()
+		if App.call("copyTactics", { mapId = mapId, side = "att" }) then
+			UI.toast("Расстановка в атаке скопирована на все карты", C.greenD)
+		end
+	end, { TextSize = 9 })
+
+	-- плитки карт
+	for i, mi in ipairs(d.maps) do
+		local b = UI.button(root, "", UDim2.new(0, 488 + (i - 1) * 112, 0, 4), UDim2.new(0, 106, 0, 62), mi.id == mapId and C.blue or C.panel, function()
+			App.go("Tactics", { mapId = mi.id, showSide = showSide }, true)
 		end)
-		UI.text(b, m.name, UDim2.new(0, 8, 0, 4), UDim2.new(1, -16, 0, 18), { Font = UI.BOLD, TextSize = 13 })
-		UI.text(b, "Сила " .. m.strength, UDim2.new(0, 8, 0, 22), UDim2.new(1, -16, 0, 14), { TextSize = 11, TextColor3 = C.sub })
-		UI.bar(b, m.comfort / 100, m.comfort >= 60 and C.green or C.yellow, UDim2.new(0, 8, 0, 40), UDim2.new(1, -16, 0, 5))
-		if m.focus then
-			UI.text(b, "★", UDim2.new(1, -20, 0, 2), UDim2.new(0, 16, 0, 16), { TextColor3 = C.yellow, TextSize = 12 })
+		UI.text(b, mi.name, UDim2.new(0, 6, 0, 4), UDim2.new(1, -12, 0, 16), { Font = UI.BOLD, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center })
+		local wl = UI.frame(b, UDim2.new(1, -38, 0, 24), UDim2.new(0, 34, 0, 14))
+		UI.text(wl, tostring(mi.w), UDim2.new(), UDim2.new(0.5, 0, 1, 0), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.green, TextXAlignment = Enum.TextXAlignment.Center })
+		UI.text(wl, tostring(mi.l), UDim2.new(0.5, 0, 0, 0), UDim2.new(0.5, 0, 1, 0), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.red, TextXAlignment = Enum.TextXAlignment.Center })
+		UI.text(b, "Сила " .. mi.strength, UDim2.new(0, 6, 0, 24), UDim2.new(1, -44, 0, 14), { TextSize = 10, TextColor3 = C.sub })
+		UI.bar(b, mi.comfort / 100, mi.comfort >= 60 and C.green or C.yellow, UDim2.new(0, 6, 0, 46), UDim2.new(1, -12, 0, 6))
+		if mi.focus then
+			UI.text(b, "★", UDim2.new(0, 4, 0, 2), UDim2.new(0, 14, 0, 14), { TextColor3 = C.yellow, TextSize = 11 })
 		end
 	end
-	UI.button(root, "Авто-расстановка", UDim2.new(0, 910, 0, 6), UDim2.new(0, 170, 0, 24), C.panel2, function()
-		if App.call("autoTactics", { mapId = mapId }) then
-			App.reload()
-		end
-	end, { TextSize = 12 })
-	UI.button(root, "Защиту → на все карты", UDim2.new(0, 1090, 0, 6), UDim2.new(0, 180, 0, 24), C.panel2, function()
-		if App.call("copyTactics", { mapId = mapId, side = "def" }) then
-			UI.toast("Расстановка в защите скопирована", C.greenD)
-		end
-	end, { TextSize = 12 })
-	UI.button(root, "Сравнить с соперником", UDim2.new(0, 910, 0, 34), UDim2.new(0, 170, 0, 24), C.panel2, function()
-		if d.opp then
-			UI.toast(d.mapName .. ": вы " .. d.ownStrength .. " — " .. d.opp.name .. " " .. d.opp.strength, C.panel2)
-		else
-			UI.toast("Нет ближайшего соперника", C.panel2)
-		end
-	end, { TextSize = 12 })
-	UI.button(root, "Атаку → на все карты", UDim2.new(0, 1090, 0, 34), UDim2.new(0, 180, 0, 24), C.panel2, function()
-		if App.call("copyTactics", { mapId = mapId, side = "att" }) then
-			UI.toast("Расстановка в атаке скопирована", C.greenD)
-		end
-	end, { TextSize = 12 })
 
+	---------------------------------------------------------------------
+	-- таблицы сторон
+	---------------------------------------------------------------------
 	local playerOpts = {}
 	for _, p in ipairs(d.players) do
 		playerOpts[#playerOpts + 1] = { id = p.id, name = p.nick }
 	end
-
-	local function sideTable(parent, rows, side, color)
-		UI.text(parent, "ИГРОК", UDim2.new(0, 10, 0, 0), UDim2.new(0, 120, 0, 16), { TextSize = 10, TextColor3 = C.sub, Font = UI.BOLD })
-		UI.text(parent, "ПОЗИЦИЯ", UDim2.new(0, 146, 0, 0), UDim2.new(0, 100, 0, 16), { TextSize = 10, TextColor3 = C.sub, Font = UI.BOLD })
-		UI.text(parent, "НА ПОЗИЦИИ", UDim2.new(0, 246, 0, 0), UDim2.new(0, 90, 0, 16), { TextSize = 10, TextColor3 = C.sub, Font = UI.BOLD })
-		UI.text(parent, "МНЕНИЕ", UDim2.new(0, 330, 0, 0), UDim2.new(0, 70, 0, 16), { TextSize = 10, TextColor3 = C.sub, Font = UI.BOLD })
+	local rowY = {}
+	local function sideTable(x, rows, side, color, title)
+		local strip = UI.frame(root, UDim2.new(0, x, 0, 74), UDim2.new(0, 400, 0, 30), color)
+		UI.corner(strip, 3)
+		UI.text(strip, title, UDim2.new(0, 10, 0, 2), UDim2.new(1, -20, 0, 12), { TextSize = 9, Font = UI.BOLD, TextColor3 = Color3.new(1, 1, 1) })
+		UI.text(strip, d.mapName, UDim2.new(0, 10, 0, 13), UDim2.new(1, -20, 0, 16), { TextSize = 13, Font = UI.BOLD })
+		local p = UI.frame(root, UDim2.new(0, x, 0, 106), UDim2.new(0, 400, 0, 224), C.panel)
+		UI.corner(p, 3)
+		local hdr = { { "ИГРОК", 8 }, { "НА ПОЗИЦИИ", 132 }, { "ПОЗИЦИЯ", 214 }, { "МНЕНИЕ", 316 } }
+		for _, h in ipairs(hdr) do
+			UI.text(p, h[1], UDim2.new(0, h[2], 0, 4), UDim2.new(0, 100, 0, 14), { TextSize = 9, TextColor3 = C.sub, Font = UI.BOLD })
+		end
+		rowY[side] = {}
 		for i, r in ipairs(rows) do
-			local y = 20 + (i - 1) * 36
-			UI.dropdown(parent, playerOpts, r.pid, function(pid)
+			local y = 22 + (i - 1) * 40
+			rowY[side][r.slot] = 106 + y + 15
+			UI.dropdown(p, playerOpts, r.pid, function(pid)
 				if App.call("setSlot", { mapId = mapId, side = side, slot = r.slot, pid = pid }) then
 					App.reload()
 				end
-			end, UDim2.new(0, 8, 0, y), UDim2.new(0, 132, 0, 28))
-			local tag = UI.frame(parent, UDim2.new(0, 146, 0, y + 3), UDim2.new(0, 92, 0, 22), color)
-			UI.corner(tag, 3)
-			UI.text(tag, r.name, UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center, Font = UI.BOLD })
-			UI.stars(parent, r.rating or 0, UDim2.new(0, 246, 0, y + 7), 15)
+			end, UDim2.new(0, 6, 0, y), UDim2.new(0, 120, 0, 30), { TextSize = 12 })
+			UI.stars(p, r.rating or 0, UDim2.new(0, 132, 0, y + 8), 14)
+			local dot = UI.frame(p, UDim2.new(0, 214, 0, y + 10), UDim2.new(0, 10, 0, 10), r.like == 1 and C.green or (r.like == -1 and C.red or C.dim))
+			UI.corner(dot, 5)
+			UI.text(p, r.name, UDim2.new(0, 228, 0, y), UDim2.new(0, 86, 0, 30), { TextSize = 12 })
 			local function op(v)
 				if v == 1 then
 					return "Нравится", C.green
 				elseif v == -1 then
-					return "Не нравится", C.red
+					return "Не нрав.", C.red
 				end
 				return "Нейтр.", C.sub
 			end
 			local t1, c1 = op(r.like)
-			UI.text(parent, t1, UDim2.new(0, 330, 0, y), UDim2.new(0, 80, 0, 16), { TextSize = 11, TextColor3 = c1 })
 			local t2, c2 = op(r.mapLike)
-			UI.text(parent, "карта: " .. t2:lower(), UDim2.new(0, 330, 0, y + 15), UDim2.new(0, 90, 0, 14), { TextSize = 10, TextColor3 = c2 })
+			UI.text(p, "поз.: " .. t1, UDim2.new(0, 316, 0, y + 1), UDim2.new(0, 84, 0, 14), { TextSize = 10, TextColor3 = c1 })
+			UI.text(p, "карта: " .. t2, UDim2.new(0, 316, 0, y + 15), UDim2.new(0, 84, 0, 14), { TextSize = 10, TextColor3 = c2 })
 		end
+		return p
+	end
+	sideTable(10, d.def, "def", C.blue, "В ЗАЩИТЕ")
+	sideTable(870, d.att, "att", C.orange, "В АТАКЕ")
+
+	-- зоны обороны и кнопки под таблицей защиты
+	local zp = UI.frame(root, UDim2.new(0, 10, 0, 336), UDim2.new(0, 400, 0, 80))
+	local ZCOL = { C.red, C.yellow, C.green }
+	for i, z in ipairs({ { "A", "ЗАЩИТА A" }, { "M", "ЗАЩИТА МИДА" }, { "B", "ЗАЩИТА B" } }) do
+		local x = (i - 1) * 134
+		local info = d.zones[z[1]]
+		UI.text(zp, z[2], UDim2.new(0, x, 0, 0), UDim2.new(0, 130, 0, 14), { TextSize = 9, TextColor3 = C.sub, Font = UI.BOLD })
+		local sh = UI.frame(zp, UDim2.new(0, x, 0, 18), UDim2.new(0, 18, 0, 20), ZCOL[info.level])
+		UI.corner(sh, 6)
+		UI.text(zp, info.text, UDim2.new(0, x + 24, 0, 18), UDim2.new(0, 100, 0, 20), { TextSize = 12, Font = UI.BOLD })
 	end
 
-	local _, defC = UI.panel(root, UDim2.new(0, 10, 0, 64), UDim2.new(0, 420, 0, 228), "В защите — " .. d.mapName)
-	sideTable(defC, d.def, "def", C.blue)
-	local _, attC = UI.panel(root, UDim2.new(0, 850, 0, 64), UDim2.new(0, 420, 0, 228), "В атаке — " .. d.mapName)
-	sideTable(attC, d.att, "att", C.orange)
-
-	-- миникарта
-	local mapFrame = UI.frame(root, UDim2.new(0, 440, 0, 64), UDim2.new(0, 400, 0, 400), C.bg)
+	---------------------------------------------------------------------
+	-- карта с перетаскиваемыми позициями
+	---------------------------------------------------------------------
+	local MAPPX = 440
+	local mapX, mapY = 420, 74
+	local mapFrame = UI.frame(root, UDim2.new(0, mapX, 0, mapY), UDim2.new(0, MAPPX, 0, MAPPX), C.bg)
 	UI.corner(mapFrame, 4)
-	local m = MapRender.draw(mapFrame, mapId, { labels = true, labelSize = 9, siteSize = 40 })
-	local function pin(nodeId, text, color, dx, dy)
-		local n = m.nodes[nodeId]
-		if not n then
+	MapRender.draw(mapFrame, mapId, { labels = true, labelSize = 9, siteSize = 44 })
+	local lines = UI.frame(root, UDim2.new(), UDim2.new(1, 0, 1, 0))
+	lines.ZIndex = 6
+	-- точки привязки
+	for _, n in ipairs(m.nodeList) do
+		local dot = UI.frame(mapFrame, UDim2.new(n.x / 100, -3, n.y / 100, -3), UDim2.new(0, 6, 0, 6), Color3.new(1, 1, 1))
+		dot.BackgroundTransparency = 0.6
+		dot.ZIndex = 8
+		UI.corner(dot, 3)
+	end
+
+	local function line(x1, y1, x2, y2, col)
+		local dx, dy = x2 - x1, y2 - y1
+		local len = math.sqrt(dx * dx + dy * dy)
+		local f = UI.frame(lines, UDim2.new(0, (x1 + x2) / 2, 0, (y1 + y2) / 2), UDim2.new(0, len, 0, 2), col)
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.Rotation = math.deg(math.atan2(dy, dx))
+		f.BackgroundTransparency = 0.35
+		f.ZIndex = 6
+	end
+
+	local defaultAtt = {}
+	do
+		local site = d.sitePref == "B" and "B" or "A"
+		local other = site == "A" and "B" or "A"
+		local viaMid = d.sitePref == "Mid"
+		local spread = d.attack.spread or "Balanced"
+		defaultAtt.Entry1 = site .. "App"
+		defaultAtt.Entry2 = viaMid and "MidT" or (site .. "App")
+		defaultAtt.Support = viaMid and "MidT" or (site .. "App")
+		defaultAtt.Lurker = spread == "Grouped" and (site .. "App") or (other .. "App")
+		defaultAtt.Closer = spread == "Spread" and (other .. "App") or "MidT"
+	end
+
+	local dragging = nil
+	local function makePin(side, r, nodeId, color, offset, custom)
+		local n = m.nodes[nodeId] or m.nodes.MidCT
+		local px, py = n.x / 100 * MAPPX, n.y / 100 * MAPPX + offset
+		local pin = UI.button(mapFrame, (r.nick or "?"), UDim2.new(0, px - 44, 0, py - 10), UDim2.new(0, 88, 0, 20), color, nil, { TextSize = 10, Font = UI.BOLD, AutoButtonColor = false })
+		pin.ZIndex = 12
+		if custom then
+			UI.stroke(pin, Color3.new(1, 1, 1), 1.5)
+		end
+		-- линия к строке таблицы
+		local ry = rowY[side][r.slot]
+		if ry then
+			if side == "def" then
+				line(410, ry, mapX + px - 44, mapY + py, color)
+			else
+				line(870, ry, mapX + px + 44, mapY + py, color)
+			end
+		end
+		pin.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				dragging = { pin = pin, side = side, slot = r.slot, startPos = input.Position, moved = false }
+			end
+		end)
+		return pin
+	end
+
+	local conns = {}
+	conns[#conns + 1] = UserInputService.InputChanged:Connect(function(input)
+		if not dragging or not dragging.pin.Parent then
 			return
 		end
-		local f = UI.frame(mapFrame, UDim2.new(n.x / 100, -44 + (dx or 0), n.y / 100, -10 + (dy or 0)), UDim2.new(0, 88, 0, 20), color)
-		f.ZIndex = 10
-		UI.corner(f, 3)
-		UI.text(f, text, UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 10, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 11 })
-	end
-	local defSpots = { AAnchor = "A", ARotator = nil, Mid = nil, BRotator = nil, BAnchor = "B" }
-	local mapDef = require(App.Shared:WaitForChild("Maps")).get(mapId).def
-	for _, r in ipairs(d.def) do
-		pin(mapDef[r.slot] or defSpots[r.slot] or "MidCT", (r.nick or "?"), C.blue, 0, -12)
-	end
-	local site = d.sitePref == "B" and "B" or "A"
-	local other = site == "A" and "B" or "A"
-	local attSpots = { Entry1 = site .. "App", Entry2 = site .. "App", Support = site .. "App", Lurker = other .. "App", Closer = "MidT" }
-	local attOffsets = { Entry1 = -12, Entry2 = 10, Support = 32 }
-	for _, r in ipairs(d.att) do
-		pin(attSpots[r.slot], r.nick or "?", C.orange, 0, attOffsets[r.slot] or 0)
-	end
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			local scale = mapFrame.AbsoluteSize.X / MAPPX
+			local lx = (input.Position.X - mapFrame.AbsolutePosition.X) / scale
+			local ly = (input.Position.Y - mapFrame.AbsolutePosition.Y) / scale
+			dragging.pin.Position = UDim2.new(0, lx - 44, 0, ly - 10)
+			dragging.lx, dragging.ly = lx, ly
+			dragging.moved = true
+		end
+	end)
+	conns[#conns + 1] = UserInputService.InputEnded:Connect(function(input)
+		if not dragging then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			local dr = dragging
+			dragging = nil
+			if dr.moved and dr.lx and dr.pin.Parent then
+				local mx, my = dr.lx / MAPPX * 100, dr.ly / MAPPX * 100
+				local node = Maps.nearestNode(m, mx, my)
+				if node then
+					App.call("setSpot", { mapId = mapId, side = dr.side, slot = dr.slot, node = node.id })
+					App.reload()
+				end
+			end
+		end
+	end)
+	-- отключение при уходе с экрана
+	mapFrame.AncestryChanged:Connect(function()
+		if not mapFrame.Parent then
+			for _, c in ipairs(conns) do
+				c:Disconnect()
+			end
+		end
+	end)
 
-	-- роли и настройки
-	local _, rolesC = UI.panel(root, UDim2.new(0, 10, 0, 298), UDim2.new(0, 420, 0, 166), "Роли и план на карте")
-	UI.text(rolesC, "Капитан (IGL)", UDim2.new(0, 12, 0, 2), UDim2.new(0, 130, 0, 26), { TextSize = 13 })
-	UI.dropdown(rolesC, playerOpts, d.igl, function(pid)
-		App.call("setRole", { pid = pid, role = "igl" })
-		App.reload()
-	end, UDim2.new(0, 150, 0, 2), UDim2.new(0, 160, 0, 26))
-	UI.text(rolesC, "Снайпер", UDim2.new(0, 12, 0, 36), UDim2.new(0, 130, 0, 26), { TextSize = 13 })
-	UI.dropdown(rolesC, playerOpts, d.sniper, function(pid)
-		App.call("setRole", { pid = pid, role = "sniper" })
-		App.reload()
-	end, UDim2.new(0, 150, 0, 36), UDim2.new(0, 160, 0, 26))
-	UI.text(rolesC, "Атака на карте", UDim2.new(0, 12, 0, 70), UDim2.new(0, 130, 0, 26), { TextSize = 13 })
+	local used = {}
+	local function offsetFor(nodeId)
+		used[nodeId] = (used[nodeId] or 0) + 1
+		return (used[nodeId] - 1) * 22 - 10
+	end
+	if showSide ~= "att" then
+		for _, r in ipairs(d.def) do
+			local custom = d.defSpots[r.slot]
+			local nodeId = custom or m.def[r.slot]
+			makePin("def", r, nodeId, C.blue, offsetFor(nodeId), custom ~= nil)
+		end
+	end
+	if showSide ~= "def" then
+		for _, r in ipairs(d.att) do
+			local custom = d.attSpots[r.slot]
+			local nodeId = custom or defaultAtt[r.slot]
+			makePin("att", r, nodeId, C.orange, offsetFor(nodeId), custom ~= nil)
+		end
+	end
+	UI.text(root, "Перетащите метку игрока на карте, чтобы задать его точку (белая рамка — своя точка)", UDim2.new(0, mapX, 0, mapY + MAPPX + 2), UDim2.new(0, MAPPX, 0, 14), { TextSize = 10, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Center })
+
+	---------------------------------------------------------------------
+	-- давление, стратегии
+	---------------------------------------------------------------------
+	local pr = UI.frame(root, UDim2.new(0, 870, 0, 336), UDim2.new(0, 400, 0, 80))
 	for i, sp in ipairs(Config.SITE_PREF) do
-		UI.button(rolesC, Config.SITE_PREF_NAME[sp], UDim2.new(0, 150 + (i - 1) * 86, 0, 70), UDim2.new(0, 82, 0, 26), d.sitePref == sp and C.orange or C.panel2, function()
+		local on = d.sitePref == sp
+		UI.button(pr, (on and "◉ " or "○ ") .. Config.SITE_PREF_NAME[sp], UDim2.new(0, (i - 1) * 100, 0, 0), UDim2.new(0, 96, 0, 28), on and C.orange or C.orange:Lerp(C.panel, 0.65), function()
 			App.call("setSitePref", { mapId = mapId, value = sp })
 			App.reload()
-		end, { TextSize = 12 })
+		end, { TextSize = 11 })
 	end
-	local iglP, snP
-	for _, p in ipairs(d.players) do
-		if p.id == d.igl then
-			iglP = p
-		end
-		if p.id == d.sniper then
-			snP = p
-		end
-	end
-	UI.text(rolesC, string.format("Лидерство IGL: %s · Снайперка снайпера: %s", iglP and iglP.leadership or "-", snP and snP.snipers or "-"), UDim2.new(0, 12, 0, 106), UDim2.new(1, -24, 0, 20), { TextSize = 12, TextColor3 = C.sub })
 
-	local _, setC = UI.panel(root, UDim2.new(0, 850, 0, 298), UDim2.new(0, 420, 0, 166), "Общие настройки (все карты)")
-	local function freq(list, names)
+	local function stratsModal(side)
+		local box, close = UI.modal("Стратегии на карте " .. d.mapName, 980, 540)
+		local mf = UI.frame(box, UDim2.new(), UDim2.new(0, 440, 0, 440), C.bg)
+		MapRender.draw(mf, mapId, { labels = true, labelSize = 9, siteSize = 48 })
+		local rightP = UI.frame(box, UDim2.new(0, 460, 0, 0), UDim2.new(0, 488, 1, 0))
+		local cur = side
+		local draft = { site = "A", style = "exec", setup = "default", weight = 2 }
+		local render
+		render = function()
+			UI.clear(rightP)
+			UI.button(rightP, "В ЗАЩИТЕ", UDim2.new(0, 0, 0, 0), UDim2.new(0.5, -4, 0, 32), cur == "ct" and C.blue or C.panel2, function()
+				cur = "ct"
+				render()
+			end)
+			UI.button(rightP, "В АТАКЕ", UDim2.new(0.5, 4, 0, 0), UDim2.new(0.5, -4, 0, 32), cur == "t" and C.orange or C.panel2, function()
+				cur = "t"
+				render()
+			end)
+			UI.title(rightP, "Текущие стратегии", UDim2.new(0, 0, 0, 44))
+			local list = (cur == "t") and d.strats.t or d.strats.ct
+			local styleName, setupName, weightName = {}, {}, {}
+			for _, s in ipairs(Config.STRAT_T_STYLES) do
+				styleName[s[1]] = s[2]
+			end
+			for _, s in ipairs(Config.STRAT_CT_SETUPS) do
+				setupName[s[1]] = s[2]
+			end
+			for _, s in ipairs(Config.STRAT_WEIGHTS) do
+				weightName[s[1]] = s[2]
+			end
+			if #list == 0 then
+				UI.text(rightP, "Стратегий нет — капитан играет по общим настройкам.", UDim2.new(0, 0, 0, 64), UDim2.new(1, 0, 0, 20), { TextSize = 12, TextColor3 = C.sub })
+			end
+			for i, st in ipairs(list) do
+				local y = 64 + (i - 1) * 32
+				local row = UI.frame(rightP, UDim2.new(0, 0, 0, y), UDim2.new(1, 0, 0, 28), C.panel2)
+				UI.corner(row, 3)
+				local txt = cur == "t" and (styleName[st.style] .. " на " .. st.site) or setupName[st.setup]
+				UI.text(row, i .. ". " .. txt, UDim2.new(0, 10, 0, 0), UDim2.new(0, 250, 1, 0), { TextSize = 13 })
+				UI.text(row, weightName[st.weight] or "", UDim2.new(0, 270, 0, 0), UDim2.new(0, 100, 1, 0), { TextSize = 12, TextColor3 = C.sub })
+				UI.button(row, "✕", UDim2.new(1, -30, 0, 3), UDim2.new(0, 24, 0, 22), C.red, function()
+					if App.call("removeStrat", { mapId = mapId, side = cur, index = i }) then
+						table.remove(list, i)
+						render()
+					end
+				end, { TextSize = 11 })
+			end
+			local fy = 268
+			UI.title(rightP, "Новая стратегия", UDim2.new(0, 0, 0, fy))
+			local function choice(y, opts, key)
+				local w = math.floor(488 / #opts) - 4
+				for i, o in ipairs(opts) do
+					UI.button(rightP, o[2], UDim2.new(0, (i - 1) * (w + 4), 0, y), UDim2.new(0, w, 0, 28), draft[key] == o[1] and C.blue or C.panel2, function()
+						draft[key] = o[1]
+						render()
+					end, { TextSize = 11 })
+				end
+			end
+			if cur == "t" then
+				choice(fy + 20, { { "A", "Плент A" }, { "B", "Плент B" } }, "site")
+				choice(fy + 54, Config.STRAT_T_STYLES, "style")
+			else
+				choice(fy + 20, Config.STRAT_CT_SETUPS, "setup")
+			end
+			choice(fy + 88, Config.STRAT_WEIGHTS, "weight")
+			UI.button(rightP, "Добавить стратегию", UDim2.new(0, 0, 0, fy + 126), UDim2.new(1, 0, 0, 34), C.green, function()
+				local ok = App.act("addStrat", { mapId = mapId, side = cur, site = draft.site, style = draft.style, setup = draft.setup, weight = draft.weight }, "Стратегия добавлена", true)
+				if ok then
+					if cur == "t" then
+						table.insert(d.strats.t, { site = draft.site, style = draft.style, weight = draft.weight })
+					else
+						table.insert(d.strats.ct, { setup = draft.setup, weight = draft.weight })
+					end
+					render()
+				end
+			end, { Font = UI.BOLD })
+			UI.text(rightP, "В 75% раундов с режимом «На усмотрение капитана» команда выбирает одну из этих стратегий с учётом частоты.", UDim2.new(0, 0, 1, -40), UDim2.new(1, 0, 0, 36), { TextSize = 11, TextColor3 = C.sub, TextWrapped = true, TextTruncate = Enum.TextTruncate.None })
+		end
+		render()
+	end
+	UI.button(pr, "⚙ Стратегии атаки (" .. #d.strats.t .. ")", UDim2.new(0, 0, 0, 36), UDim2.new(0, 196, 0, 28), C.orange:Lerp(C.panel, 0.4), function()
+		stratsModal("t")
+	end, { TextSize = 11 })
+	UI.button(pr, "↺ Сбросить точки", UDim2.new(0, 200, 0, 36), UDim2.new(0, 96, 0, 28), C.panel2, function()
+		App.call("resetSpots", { mapId = mapId })
+		App.reload()
+	end, { TextSize = 10 })
+	UI.button(pr, "Авто", UDim2.new(0, 300, 0, 36), UDim2.new(0, 96, 0, 28), C.panel2, function()
+		if App.call("autoTactics", { mapId = mapId }) then
+			App.reload()
+		end
+	end, { TextSize = 11 })
+	UI.button(zp, "⚙ Стратегии защиты (" .. #d.strats.ct .. ")", UDim2.new(0, 0, 0, 48), UDim2.new(0, 196, 0, 28), C.blue:Lerp(C.panel, 0.3), function()
+		stratsModal("ct")
+	end, { TextSize = 11 })
+
+	---------------------------------------------------------------------
+	-- нижняя полоса: общие настройки
+	---------------------------------------------------------------------
+	local bot = UI.frame(root, UDim2.new(0, 10, 0, 532), UDim2.new(1, -20, 0, 64), C.panel)
+	UI.corner(bot, 3)
+	local hb = UI.frame(bot, UDim2.new(0, 0, 0, 0), UDim2.new(0.36, 0, 0, 16), C.blue)
+	UI.text(hb, "ВСЕ КАРТЫ | В ЗАЩИТЕ", UDim2.new(0, 8, 0, 0), UDim2.new(1, -16, 1, 0), { TextSize = 9, Font = UI.BOLD })
+	local hm = UI.frame(bot, UDim2.new(0.36, 0, 0, 0), UDim2.new(0.28, 0, 0, 16), C.panel2)
+	UI.text(hm, "МЕНТАЛИТЕТ", UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 9, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center })
+	local ha = UI.frame(bot, UDim2.new(0.64, 0, 0, 0), UDim2.new(0.36, 0, 0, 16), C.orange)
+	UI.text(ha, "ВСЕ КАРТЫ | В АТАКЕ", UDim2.new(0, 8, 0, 0), UDim2.new(1, -16, 1, 0), { TextSize = 9, Font = UI.BOLD })
+	local function opts(list, names)
 		local r = {}
 		for _, id in ipairs(list) do
 			r[#r + 1] = { id = id, name = names[id] }
 		end
 		return r
 	end
-	local settings = {
-		{ "Менталитет", freq(Config.MENTALITY, Config.MENTALITY_NAME), d.mentality, "mentality" },
-		{ "Темп атаки", freq(Config.PACE, Config.PACE_NAME), d.attack.pace, "pace" },
-		{ "Форс-бай в атаке", freq(Config.FREQ, Config.FREQ_NAME), d.attack.forceBuy, "attForce" },
-		{ "Пуши в защите", freq(Config.FREQ, Config.FREQ_NAME), d.defense.pushing, "pushing" },
-		{ "Стаки в защите", freq(Config.FREQ, Config.FREQ_NAME), d.defense.stack, "stack" },
-		{ "Форс-бай в защите", freq(Config.FREQ, Config.FREQ_NAME), d.defense.forceBuy, "defForce" },
-	}
-	for i, s in ipairs(settings) do
-		local col = (i - 1) % 2
-		local row = math.floor((i - 1) / 2)
-		local x = 12 + col * 202
-		local y = row * 44
-		UI.text(setC, s[1], UDim2.new(0, x, 0, y), UDim2.new(0, 190, 0, 16), { TextSize = 11, TextColor3 = C.sub })
-		UI.dropdown(setC, s[2], s[3], function(v)
-			App.call("setTactic", { key = s[4], value = v })
-		end, UDim2.new(0, x, 0, y + 16), UDim2.new(0, 190, 0, 24), { TextSize = 12 })
+	local function setting(x, label, list, names, cur, key, col)
+		UI.text(bot, label, UDim2.new(0, x, 0, 18), UDim2.new(0, 140, 0, 14), { TextSize = 9, TextColor3 = C.sub, Font = UI.BOLD })
+		UI.dropdown(bot, opts(list, names), cur, function(v)
+			App.call("setTactic", { key = key, value = v })
+			if key == "spread" then
+				App.reload()
+			end
+		end, UDim2.new(0, x, 0, 33), UDim2.new(0, 140, 0, 24), { TextSize = 11, BackgroundColor3 = col })
 	end
-
-	-- подсказка
-	local _, hintC = UI.panel(root, UDim2.new(0, 10, 0, 470), UDim2.new(1, -20, 1, -476))
-	UI.text(hintC, "Подсказка: рейтинг на позиции (звёзды) и отношение игрока к позиции и карте влияют на исход дуэлей. Якоря держат плент, ротаторы и мид первыми реагируют на информацию. В атаке энтри открывают раунд, саппорт несёт бомбу, люркер отрезает ротации, клоузер дожимает раунды.", UDim2.new(0, 14, 0, 6), UDim2.new(1, -28, 1, -12), { TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextSize = 12, TextColor3 = C.sub, TextYAlignment = Enum.TextYAlignment.Top })
+	local blueD, orangeD = C.blue:Lerp(C.panel, 0.4), C.orange:Lerp(C.panel, 0.45)
+	setting(8, "ПУШИ", Config.FREQ, Config.FREQ_NAME, d.defense.pushing, "pushing", blueD)
+	setting(156, "СТАКИ", Config.FREQ, Config.FREQ_NAME, d.defense.stack, "stack", blueD)
+	setting(304, "ФОРС-БАЙ", Config.FREQ, Config.FREQ_NAME, d.defense.forceBuy, "defForce", blueD)
+	setting(540, "СТИЛЬ КОМАНДЫ", Config.MENTALITY, Config.MENTALITY_NAME, d.mentality, "mentality", C.panel2)
+	setting(808, "ТЕМП", Config.PACE, Config.PACE_NAME, d.attack.pace, "pace", orangeD)
+	setting(956, "РАЗБРОС", Config.SPREAD, Config.SPREAD_NAME, d.attack.spread or "Balanced", "spread", orangeD)
+	setting(1104, "ФОРС-БАЙ", Config.FREQ, Config.FREQ_NAME, d.attack.forceBuy, "attForce", orangeD)
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000027"><Properties><string name="Name">Tournaments</string><ProtectedString name="Source"><![CDATA[-- Tournaments: таблица турниров с регистрацией, затратами и деталями
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000029"><Properties><string name="Name">Tournaments</string><ProtectedString name="Source"><![CDATA[-- Tournaments: таблица турниров с регистрацией, затратами и деталями
 return function(App, root, args)
 	local UI = App.UI
 	local C = UI.C
@@ -13100,7 +14443,7 @@ return function(App, root, args)
 		showDetail(t.id)
 	end, empty = "Нет турниров по этому фильтру" })
 end
-]]></ProtectedString></Properties></Item></Item><Item class="ModuleScript" referent="RBX00000029"><Properties><string name="Name">UI</string><ProtectedString name="Source"><![CDATA[-- UI: компоненты интерфейса (тёмная тема менеджера)
+]]></ProtectedString></Properties></Item></Item><Item class="ModuleScript" referent="RBX0000002B"><Properties><string name="Name">UI</string><ProtectedString name="Source"><![CDATA[-- UI: компоненты интерфейса (тёмная тема менеджера)
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -13626,5 +14969,5 @@ end
 
 return UI
 ]]></ProtectedString></Properties></Item></Item></Item></Item>
-<Item class="StarterGui" referent="RBX00000032"><Properties><string name="Name">StarterGui</string></Properties></Item>
+<Item class="StarterGui" referent="RBX00000034"><Properties><string name="Name">StarterGui</string></Properties></Item>
 </roblox>

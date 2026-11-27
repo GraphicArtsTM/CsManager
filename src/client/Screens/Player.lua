@@ -36,6 +36,7 @@ return function(App, root, args)
 	UI.starRange(head, r.pot, UDim2.new(0, 630, 0, 72), 16, C.starPot)
 	info(740, 10, "РЕПУТАЦИЯ", r.rep)
 	info(740, 54, "НАСТРОЕНИЕ / ЭНЕРГИЯ", r.mood .. " / " .. r.energy, (r.mood > 50 and r.energy > 50) and C.green or C.yellow)
+	UI.text(head, "Менталитет: " .. tostring(d.prefMentality) .. "   ·   Форма: " .. (d.burnout and d.burnout.text or "-") .. "   ·   Лучшие позиции: " .. (d.bestPos and (d.bestPos.defName .. " / " .. d.bestPos.attName) or "-"), UDim2.new(0, 330, 0, 90), UDim2.new(0, 690, 0, 16), { TextSize = 11, TextColor3 = C.sub })
 	info(890, 10, "IGL", d.iglPrefName)
 	info(890, 54, "СНАЙПЕР", d.sniperPrefName)
 

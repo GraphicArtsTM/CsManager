@@ -9,6 +9,7 @@ local News = require(script.Parent.News)
 local Tournaments = require(script.Parent.Tournaments)
 local Names = require(script.Parent.Names)
 local Board = require(script.Parent.Board)
+local Squad = require(script.Parent.Squad)
 
 local Career = {}
 
@@ -82,9 +83,17 @@ function Career.chemistry(save, team)
 		end
 	end
 	local lang = pairs_ > 0 and langSum / pairs_ or 0
+	-- выбранный язык команды: средняя беглость состава
+	if team.language then
+		lang = Squad.teamLanguage(save, team).fluency
+	end
 	local iglId = team.tactics and team.tactics.igl
 	local igl = iglId and save.players[iglId]
 	local lead = igl and igl.skills.leadership or 8
+	local igl2 = team.tactics and team.tactics.igl2 and save.players[team.tactics.igl2]
+	if igl2 then
+		lead = lead + math.max(0, igl2.skills.leadership - 8) * 0.25
+	end
 	local penalty = 5
 	if team.id == save.userTeamId then
 		penalty = Util.clamp(5 - (Career.mskill(save, "discipline") - 10) * 0.25, 2, 8)
@@ -141,25 +150,26 @@ function Career.facilityMul(team, id)
 	return 1 + (team.facilities[id] or 0) * f.per
 end
 
-local function trainPlayer(save, rng, team, p, practice, shares, coachMul, isMatchDay)
+-- mul = { youth, mechanics, mental, maps } — множители качества практики
+local function trainPlayer(save, rng, team, p, practice, shares, mul, isMatchDay)
 	local inten = INTENSITY[practice.intensity] or 1
 	if isMatchDay then
 		inten = inten * 0.4
 	end
 	local gap = Util.clamp(((p.pot or 10) - Gen.abilityScore(p)) / 4, 0, 1.5)
-	local base = 0.075 * ageMul(p.age) * inten * (0.35 + gap) * coachMul
+	local base = 0.075 * ageMul(p.age) * inten * (0.35 + gap) * (mul.youth or 1)
 	-- усталость снижает эффективность
 	local energyMul = Util.clamp((p.energy or 80) / 80, 0.3, 1.1)
 	base = base * energyMul
-	growSkills(rng, p, MECH, base * shares.mechanics * Career.facilityMul(team, "fiber") * 3)
-	growSkills(rng, p, MENTAL, base * shares.mental * Career.facilityMul(team, "coffee") * 3)
+	growSkills(rng, p, MECH, base * shares.mechanics * (mul.mechanics or 1) * 3)
+	growSkills(rng, p, MENTAL, base * shares.mental * (mul.mental or 1) * 3)
 	decline(rng, p, 0.0035)
 	-- карты
 	local focus = practice.maps or {}
 	for _, mid in ipairs(Maps.IDS) do
 		local f = p.fam[mid] or 50
 		if Util.find(focus, mid) then
-			f = f + 0.9 * shares.maps * #Maps.IDS / math.max(1, #focus) * 0.35 * inten * Career.facilityMul(team, "ventilation")
+			f = f + 0.9 * shares.maps * #Maps.IDS / math.max(1, #focus) * 0.35 * inten * (mul.maps or 1)
 		else
 			f = f - 0.03
 		end
@@ -172,6 +182,83 @@ local function trainPlayer(save, rng, team, p, practice, shares, coachMul, isMat
 	local recover = 3.2 + shares.rest * 7 + (pc and (pc.skills.mental - 8) * 0.08 or 0)
 	p.energy = Util.clamp((p.energy or 80) - drain + recover, 3, 100)
 	p.mood = Util.clamp((p.mood or 60) + shares.rest * 0.8 - (p.energy < 30 and 0.6 or 0) + ((60 - p.mood) * 0.01), 3, 100)
+end
+
+-- расписание по умолчанию
+function Career.ensureSchedule(practice)
+	if not practice.schedule or #practice.schedule ~= 7 then
+		practice.schedule = Util.deepCopy(Config.PRACTICE_PRESET_BY_ID.balanced.week)
+	end
+	return practice.schedule
+end
+
+-- доли занятий в конкретный день недели
+function Career.dayShares(practice, wd)
+	local sched = Career.ensureSchedule(practice)
+	local day = sched[wd] or {}
+	local shares = { mechanics = 0, mental = 0, maps = 0, cohesion = 0, rest = 0 }
+	for _, s in ipairs(day) do
+		if shares[s] ~= nil then
+			shares[s] = shares[s] + 1 / math.max(1, #day)
+		end
+	end
+	return shares
+end
+
+-- качество практики: вклад персонала, менеджера и базы (в процентах)
+function Career.practiceQuality(save, team)
+	local areas = { "mechanics", "mental", "maps", "cohesion" }
+	local rows = {}
+	local totals = { mechanics = 0, mental = 0, maps = 0, cohesion = 0 }
+	local function add(row)
+		for _, a in ipairs(areas) do
+			if row.values[a] then
+				row.values[a] = Util.round(row.values[a], 0.1)
+				totals[a] = totals[a] + row.values[a]
+			end
+		end
+		rows[#rows + 1] = row
+	end
+	local function staffRow(role, skill, affects, k)
+		local sid = team.staff[role]
+		local s = sid and save.staff[sid]
+		if not s then
+			return
+		end
+		local v = (s.skills[skill] - 5) * k
+		local vals = {}
+		for _, a in ipairs(affects) do
+			vals[a] = v
+		end
+		add({ kind = "staff", id = s.id, nick = s.nick, roleName = Config.STAFF_ROLE_BY_ID[role].name, values = vals })
+	end
+	staffRow("HeadCoach", "tactical", areas, 1.2)
+	staffRow("AssistantCoach", "mental", { "mechanics", "mental", "cohesion" }, 0.8)
+	staffRow("Analyst", "tactical", { "mechanics", "maps" }, 0.8)
+	staffRow("PerformanceCoach", "mental", { "mental", "cohesion" }, 0.8)
+	add({
+		kind = "manager",
+		nick = (save.manager and save.manager.name) or "Менеджер",
+		roleName = "Менеджер",
+		values = {
+			mechanics = (Career.mskill(save, "tactical") - 10) * 0.6,
+			maps = (Career.mskill(save, "tactical") - 10) * 0.6,
+			mental = (Career.mskill(save, "mental") - 10) * 0.6,
+			cohesion = (Career.mskill(save, "discipline") - 10) * 0.6,
+		},
+	})
+	local f = team.facilities
+	add({
+		kind = "facilities",
+		nick = "База",
+		roleName = "Инфраструктура",
+		values = { mechanics = (f.fiber or 0) * 5, mental = (f.coffee or 0) * 4, maps = (f.ventilation or 0) * 5, cohesion = (f.recreation or 0) * 5 },
+	})
+	local mul = {}
+	for _, a in ipairs(areas) do
+		mul[a] = Util.clamp(0.75 + totals[a] / 100, 0.5, 1.8)
+	end
+	return { rows = rows, totals = totals, mul = mul }
 end
 
 local function practiceShares(practice)
@@ -194,31 +281,31 @@ local function dailyUserTraining(save, rng, isMatchDay)
 		return
 	end
 	local practice = save.practice
-	local shares = practiceShares(practice)
-	local coachId = team.staff.HeadCoach
-	local coach = coachId and save.staff[coachId]
-	local ac = team.staff.AssistantCoach and save.staff[team.staff.AssistantCoach]
-	local coachMul = 0.8 + (coach and coach.skills.tactical * 0.012 or 0) + (ac and ac.skills.mental * 0.01 or 0)
+	local wd = Calendar.toDate(save.day).wd
+	local shares = Career.dayShares(practice, wd)
+	local q = Career.practiceQuality(save, team)
 	local youthMul = 1 + (Career.mskill(save, "youngsters") - 10) * 0.03
 	local moodBonus = (Career.mskill(save, "mental") - 10) * 0.03
 	for _, pid in ipairs(team.roster) do
 		local p = save.players[pid]
-		trainPlayer(save, rng, team, p, practice, shares, coachMul * (p.age <= 21 and youthMul or 1), isMatchDay)
+		local mul = { mechanics = q.mul.mechanics, mental = q.mul.mental, maps = q.mul.maps, youth = (p.age <= 21) and youthMul or 1 }
+		trainPlayer(save, rng, team, p, practice, shares, mul, isMatchDay)
 		p.mood = Util.clamp(p.mood + moodBonus, 3, 100)
 	end
+	Squad.dailyMood(save, team)
 	-- академия
 	local head = team.staff.AcademyHead and save.staff[team.staff.AcademyHead]
 	local acMul = 0.7 + (head and head.skills.youngsters * 0.03 or 0) + (team.facilities.academy or 0) * 0.1
 	for _, pid in ipairs(team.academy or {}) do
 		local p = save.players[pid]
 		if p then
-			trainPlayer(save, rng, team, p, { intensity = "Normal", focus = { mechanics = 2, mental = 1, maps = 1, rest = 1 }, maps = practice.maps }, { mechanics = 0.4, mental = 0.2, maps = 0.2, cohesion = 0, rest = 0.2 }, acMul, false)
+			trainPlayer(save, rng, team, p, { intensity = "Normal", maps = practice.maps }, { mechanics = 0.4, mental = 0.2, maps = 0.2, cohesion = 0, rest = 0.2 }, { youth = acMul, mechanics = 1, mental = 1, maps = 1 }, false)
 		end
 	end
 	-- сыгранность
 	local chem = Career.chemistry(save, team)
 	local inten = INTENSITY[practice.intensity] or 1
-	local delta = 0.55 * shares.cohesion * Career.facilityMul(team, "recreation") * inten + 0.05
+	local delta = 0.55 * shares.cohesion * q.mul.cohesion * inten + 0.05
 	if team.cohesion > chem.cap then
 		delta = -0.3
 	end
@@ -884,6 +971,7 @@ function Career.newCareer(seed, opts)
 	save.userTeamId = team.id
 	team.isUser = true
 	save.practice = Career.defaultPractice(save)
+	Career.ensureSchedule(save.practice)
 	save.board = { security = 65 }
 	-- профиль менеджера
 	local mgr = opts.manager or {}
@@ -917,6 +1005,7 @@ function Career.newCareer(seed, opts)
 		Gen.ensureMapTactics(save, team, mid)
 	end
 	team.cohesion = math.min(team.cohesion, Career.chemistry(save, team).cap)
+	Career.weeklyPractice(save)
 	local r2 = rngOf(save)
 	sponsorOffers(save, r2)
 	storeRng(save, r2)
@@ -924,6 +1013,39 @@ function Career.newCareer(seed, opts)
 	News.add(save, "Добро пожаловать в " .. team.name .. "!", "Здравствуйте, " .. save.manager.name .. "!\n\nЯ " .. Board.ownerName(save) .. ", владелец " .. team.name .. ". Перейдём сразу к делу: изучите состав и тактику, посмотрите турниры, в которых мы участвуем, и закройте вакансии в персонале. Не забудьте про финансы и скаутинг.\n\nЯ возлагаю на вас большие надежды. Работайте хорошо — и всё будет отлично. Иначе вас уволят, без обид!", { kind = "board", sender = Board.ownerName(save) })
 	Board.makeOffer(save)
 	return save
+end
+
+-- понедельник: авто-расписание и снимки для недельной динамики
+function Career.weeklyPractice(save)
+	local team = Career.userTeam(save)
+	local pr = save.practice
+	if not team or not pr then
+		return
+	end
+	if pr.auto then
+		local e, n = 0, 0
+		for _, pid in ipairs(team.roster) do
+			e = e + (save.players[pid].energy or 80)
+			n = n + 1
+		end
+		local avg = n > 0 and e / n or 80
+		local preset = avg < 55 and "recovery" or (team.cohesion < 50 and "cohesion" or "balanced")
+		pr.schedule = Util.deepCopy(Config.PRACTICE_PRESET_BY_ID[preset].week)
+		pr.autoPreset = preset
+	end
+	pr.famSnap = {}
+	local lineup = Gen.lineup(save, team)
+	for _, mid in ipairs(Maps.IDS) do
+		local s = 0
+		for _, p in ipairs(lineup) do
+			s = s + (p.fam[mid] or 0)
+		end
+		pr.famSnap[mid] = #lineup > 0 and Util.round(s / #lineup, 0.01) or 0
+	end
+	pr.abSnap = {}
+	for _, pid in ipairs(team.roster) do
+		pr.abSnap[pid] = Util.round(Gen.abilityScore(save.players[pid]), 0.01)
+	end
 end
 
 ---------------------------------------------------------------------
@@ -939,6 +1061,7 @@ function Career.advanceDay(save)
 	dailyScouting(save)
 	if d.wd == 1 then
 		weeklyAiTransfers(save, rng)
+		Career.weeklyPractice(save)
 	end
 	-- истёкшие ставки
 	if save.bids then

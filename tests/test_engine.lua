@@ -42,3 +42,18 @@ for k, v in pairs(reasons) do print(k, v) end
 local st = Engine.newMatch({ mapId = "harbor", seed = 5, teams = { mkTeam(0, 13, "CT", rng), mkTeam(10, 13, "T", rng) } })
 Engine.simulateRest(st)
 for ti=1,2 do for _, s in ipairs(Engine.playerStats(st)[ti]) do print(ti, s.nick, s.k, s.d, s.a, s.adr, s.rating) end end
+
+-- стратегии, свои точки, давление через мид, разброс, второй снайпер
+local ta = mkTeam(0, 13, "T", rng)
+ta.sniper2 = 2
+ta.igl2 = 5
+ta.tactics = Engine.defaultTactics()
+ta.tactics.attack.sitePref = "Mid"
+ta.tactics.attack.spread = "Spread"
+ta.tactics.strats = { t = { { site = "B", style = "rush", weight = 4 }, { site = "A", style = "fake", weight = 1 } }, ct = { { setup = "stackA", weight = 2 } } }
+ta.tactics.attSpots = { Lurker = "MidCT" }
+ta.tactics.defSpots = { Mid = "BCon" }
+local tb = mkTeam(10, 13, "CT", rng)
+local st2 = Engine.newMatch({ mapId = "metro", seed = 77, teams = { ta, tb } })
+Engine.simulateRest(st2)
+print("strats match", st2.score[1], st2.score[2], "rounds", st2.round)

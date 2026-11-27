@@ -68,13 +68,39 @@ end
 Mock.click("Тактика")
 Mock.click("Оазис")
 Mock.click("Давить B")
-Mock.click("Авто-расстановка")
+Mock.click("Авто")
 check("тактика: действия")
+
+-- перетаскивание точки игрока на карте
+local pin
+for _, b in ipairs(Mock.findButtons("", true)) do
+	local sz = rawget(b, "_props").Size
+	if sz and sz.xo == 88 and sz.yo == 20 then
+		pin = b
+		break
+	end
+end
+assert(pin, "нет меток игроков на карте")
+local MB1 = Enum.UserInputType.MouseButton1
+rawget(pin, "_props").InputBegan:Fire({ UserInputType = MB1, Position = Vector2.new(10, 10) })
+Mock.uis.InputChanged:Fire({ UserInputType = Enum.UserInputType.MouseMovement, Position = Vector2.new(60, 40) })
+Mock.uis.InputEnded:Fire({ UserInputType = MB1, Position = Vector2.new(60, 40) })
+check("тактика: перетаскивание точки")
+assert(Mock.hasText("Сбросить точки"), "нет кнопки сброса точек")
+Mock.click("Давить мид")
+Mock.click("Стратегии атаки")
+Mock.click("Добавить стратегию")
+check("тактика: стратегия добавлена")
+Mock.click("В ЗАЩИТЕ", -1)
+Mock.click("Стак A", -1)
+Mock.click("Добавить стратегию")
+check("тактика: стратегия защиты")
 
 -- тренировки
 Mock.click("Тренировки")
-Mock.click("Высокая")
-Mock.click("+", 1)
+Mock.click("Восстановление")
+Mock.click("Отдых")
+Mock.click("Гавань")
 check("тренировки: действия")
 
 -- профиль игрока из состава
@@ -82,12 +108,14 @@ Mock.click("Состав")
 local playerRows = Mock.findButtons("ADR", true)
 local squadRows = {}
 for _, b in ipairs(Mock.findButtons("", true)) do
-	if rawget(b, "_props").Size and rawget(b, "_props").Size.yo == 28 and rawget(b, "_props").Text == "" then
+	if rawget(b, "_props").Size and rawget(b, "_props").Size.yo == 30 and rawget(b, "_props").Size.xs == 1 and rawget(b, "_props").Text == "" then
 		squadRows[#squadRows + 1] = b
 	end
 end
 assert(#squadRows > 0, "нет строк состава")
 rawget(squadRows[1], "_props").MouseButton1Click:Fire()
+check("быстрый профиль")
+Mock.click("Открыть полный профиль")
 check("профиль игрока")
 Mock.click("Продлить контракт")
 check("переговоры")
@@ -95,6 +123,27 @@ Mock.click("Предложить")
 check("переговоры: предложение")
 Mock.click("Отозвать")
 check("переговоры: отзыв")
+
+-- роли и язык команды
+Mock.click("Состав")
+Mock.click("Выбрать", 2)
+Mock.click("Выбрать", -1)
+check("роль: второй капитан")
+Mock.click("Выбрать язык")
+Mock.click("Автоматически", -1)
+check("язык команды")
+
+-- персонал: сравнение с лигой
+Mock.click("Персонал")
+for _, b in ipairs(Mock.findButtons("", true)) do
+	local sz = rawget(b, "_props").Size
+	if sz and sz.xo == 28 and sz.yo > 2 then
+		rawget(b, "_props").MouseButton1Click:Fire()
+		break
+	end
+end
+assert(Mock.hasText("ЛУЧШИЙ"), "нет всплывающего сравнения персонала")
+check("персонал: сравнение")
 
 -- скаутинг и профиль чужого игрока
 Mock.click("Скаутинг")

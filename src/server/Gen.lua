@@ -400,6 +400,9 @@ function Gen.ensureMapTactics(save, team, mapId)
 			def = Gen.bestAssignment(lineup, Config.DEF_SLOTS, mapId),
 			att = Gen.bestAssignment(lineup, Config.ATT_SLOTS, mapId),
 			sitePref = (mt and mt.sitePref) or "Balanced",
+			defSpots = mt and mt.defSpots or nil,
+			attSpots = mt and mt.attSpots or nil,
+			strats = mt and mt.strats or nil,
 		}
 		t.maps[mapId] = mt
 	end
@@ -407,6 +410,12 @@ function Gen.ensureMapTactics(save, team, mapId)
 	local function inLineup(pid)
 		local i = pid and Util.find(team.roster, pid)
 		return i and i <= 5
+	end
+	if t.igl2 and (not inLineup(t.igl2) or t.igl2 == t.igl) then
+		t.igl2 = nil
+	end
+	if t.sniper2 and (not inLineup(t.sniper2) or t.sniper2 == t.sniper) then
+		t.sniper2 = nil
 	end
 	if not inLineup(t.igl) then
 		local best, bv = nil, -1

@@ -39,6 +39,8 @@
 - **Transfers** — интерес игрока, требования, переговоры, выкупы, отчисление, персонал.
 - **LiveMatch** — матч пользователя: вето, старт карты, раунды с указаниями, итог серии.
 - **Views** — сборка данных для экранов (только чтение).
+- **Squad** — язык команды, форма, мнения игроков, лучшие позиции, проблемы, факторы
+  сыгранности, трансферы в процессе, ежедневное влияние мнений на настроение.
 - **News** — входящие (`add`, `pending`, `unread`). **Ledger** — годовой журнал. **Names** —
   ники, названия, эмблемы, спонсоры.
 
@@ -53,6 +55,7 @@
   модальные окна, `confirm`, `alert`, `toast`, поля ввода.
 - **Art** — флаги, эмблемы, лица (`avatar(params|seed)`), футболки, логотипы, значки.
 - **MapRender** — отрисовка карты в Frame.
+- **QuickProfile** — всплывающий быстрый профиль игрока.
 - **Screens/** — Start (меню, слоты, выбор команды, создание организации и менеджера),
   Home, Board, Squad, Player, Negotiation, Tactics, Practice, Staff, Scouting, Finances,
   Org, Facilities, Tournaments, Rankings, PreMatch, Match.
@@ -65,7 +68,10 @@ manager   = { name, nation, avatar{skin,hair,hairColor,eyes,nose,mouth,beard,shi
               skills{tactical,mental,motivation,discipline,youngsters,judgingAbility,judgingPotential},
               preset, scoreMul, score, trophies, seasons, joinedDay, fired }
 teams     = { [tid] = { name, short, emblem, color, country, region, quality, rep, roster[pid],
-              staff{role→sid}, balance, ownerMonthly, fans, facilities{id→lvl}, tactics{…, maps{mapId→{def,att,sitePref}}, igl, sniper},
+              staff{role→sid}, balance, ownerMonthly, fans, facilities{id→lvl}, language, mapStats{map→{w,l}},
+              tactics{mentality, defense, attack{pace,forceBuy,spread}, igl, igl2, sniper, sniper2,
+                      maps{mapId→{def,att,sitePref(A|Mid|B|Balanced), defSpots{slot→node}, attSpots{slot→node},
+                                  strats{t[{site,style,weight}], ct[{setup,weight}]}}}},
               cohesion, results[{day,pts}], points, rank, recent[], trophies[], sponsors[], academy[], rankHistory[] } }
 players   = { [pid] = { nick, country, age, langs{code→0..100}, skills{18}, pot, personality{5},
               iglPref, sniperPref, posR{pos→1..5}, posLike, fam{map→0..100}, mapLike, mood, energy,
@@ -76,7 +82,7 @@ tours     = { [trid] = { name, short, kind(league|cup|major|qual), tier, region,
               invites{tid→pending|accepted|declined}, band{lo,hi}, deadline, qualOf/qualId, prize, ptsMul, bo } }
 tourOrder, rankingOrder, inbox[{id,day,title,body,kind,sender,action,mustRespond,read,done}]
 board     = { security, offer{regular,high}, goals{…}, prev, history[] }
-practice, known{pid→0..100}, shortlist, scouting[], negotiations{}, buyouts{}, bids[],
+practice{intensity, schedule[7][3], maps[], auto, autoPreset, famSnap{map}, abSnap{pid}}, known{pid→0..100}, shortlist, scouting[], negotiations{}, buyouts{}, bids[],
 sponsorOffers[], finHistory[], ledger{year→{prize,…}}, userResults[], leagueSeasons{}, majors{}
 ```
 
@@ -94,8 +100,9 @@ DataStore `ClutchCareer_v1`: `p_<userId>` — профиль (слоты, нас
   `board`, `negotiation`
 - **Время и почта:** `continue` (→ `ok|news|match|respond|fired`), `readNews`, `invite`,
   `bid`, `commitGoals`
-- **Тактика/состав:** `setSlot`, `setSitePref`, `setTactic`, `setRole`, `copyTactics`,
-  `autoTactics`, `swapRoster`, `setPractice`
+- **Тактика/состав:** `setSlot`, `setSitePref`, `setTactic`, `setRole`, `clearRole`,
+  `setLanguage`, `setSpot`, `resetSpots`, `addStrat`, `removeStrat`, `copyTactics`,
+  `autoTactics`, `swapRoster`, `setPractice` (schedule/preset/auto/intensity/maps)
 - **Персонал/скаутинг/трансферы:** `hireStaff`, `fireStaff`, `scout`, `cancelScout`,
   `shortlist`, `negStart`, `negSuggest`, `negConfirm`, `negWithdraw`, `buyout`, `release`, `setStatus`
 - **Финансы/база:** `sponsorAccept`, `sponsorDecline`, `upgrade`, `downgrade`,

@@ -264,8 +264,13 @@ Config.PACE = { "Slow", "Balanced", "Fast" }
 Config.PACE_NAME = { Slow = "Медленный", Balanced = "Сбалансированный", Fast = "Быстрый" }
 Config.MENTALITY = { "Defensive", "Balanced", "Aggressive" }
 Config.MENTALITY_NAME = { Defensive = "Осторожный", Balanced = "Сбалансированный", Aggressive = "Агрессивный" }
-Config.SITE_PREF = { "A", "Balanced", "B" }
-Config.SITE_PREF_NAME = { A = "Давить A", Balanced = "Баланс", B = "Давить B" }
+Config.SITE_PREF = { "A", "Mid", "B", "Balanced" }
+Config.SITE_PREF_NAME = { A = "Давить A", Mid = "Давить мид", B = "Давить B", Balanced = "Баланс" }
+Config.SPREAD = { "Grouped", "Balanced", "Spread" }
+Config.SPREAD_NAME = { Grouped = "Кучно", Balanced = "Обычно", Spread = "Разреженно" }
+Config.STRAT_T_STYLES = { { "exec", "Выход" }, { "rush", "Раш" }, { "fake", "Финт" }, { "slow", "Медленно" } }
+Config.STRAT_CT_SETUPS = { { "default", "Стандарт" }, { "stackA", "Стак A" }, { "stackB", "Стак B" }, { "push", "Агрессивный пуш" }, { "retake", "Отдать и ретейкать" } }
+Config.STRAT_WEIGHTS = { { 1, "Редко" }, { 2, "Иногда" }, { 4, "Часто" } }
 
 -- Быстрые указания на раунд
 Config.T_CALLS = {
@@ -343,6 +348,23 @@ Config.PRACTICE = {
 	{ id = "cohesion", name = "Сыгранность", desc = "Командное взаимодействие" },
 	{ id = "rest", name = "Отдых", desc = "Восстановление энергии и настроения" },
 }
+
+-- недельные пресеты расписания (пн..вс × 3 сессии)
+local B3 = function(a, b, c)
+	return { a, b, c }
+end
+Config.PRACTICE_PRESETS = {
+	{ id = "balanced", name = "Сбалансировано", week = { B3("mechanics", "mental", "rest"), B3("maps", "cohesion", "rest"), B3("mechanics", "mental", "rest"), B3("maps", "mechanics", "rest"), B3("mental", "maps", "rest"), B3("rest", "rest", "rest"), B3("rest", "rest", "rest") } },
+	{ id = "mechanics", name = "Механика", week = { B3("mechanics", "mechanics", "rest"), B3("mechanics", "maps", "rest"), B3("mechanics", "mechanics", "rest"), B3("mechanics", "mental", "rest"), B3("mechanics", "cohesion", "rest"), B3("rest", "rest", "rest"), B3("rest", "rest", "rest") } },
+	{ id = "mental", name = "Ментал", week = { B3("mental", "mental", "rest"), B3("mental", "maps", "rest"), B3("mental", "cohesion", "rest"), B3("mental", "mechanics", "rest"), B3("mental", "mental", "rest"), B3("rest", "rest", "rest"), B3("rest", "rest", "rest") } },
+	{ id = "maps", name = "Маппул", week = { B3("maps", "maps", "rest"), B3("maps", "mechanics", "rest"), B3("maps", "maps", "rest"), B3("maps", "cohesion", "rest"), B3("maps", "mental", "rest"), B3("rest", "rest", "rest"), B3("rest", "rest", "rest") } },
+	{ id = "cohesion", name = "Сыгранность", week = { B3("cohesion", "cohesion", "rest"), B3("cohesion", "maps", "rest"), B3("cohesion", "mechanics", "rest"), B3("cohesion", "mental", "rest"), B3("cohesion", "cohesion", "rest"), B3("rest", "rest", "rest"), B3("rest", "rest", "rest") } },
+	{ id = "recovery", name = "Восстановление", week = { B3("mechanics", "rest", "rest"), B3("maps", "rest", "rest"), B3("rest", "rest", "rest"), B3("mental", "rest", "rest"), B3("cohesion", "rest", "rest"), B3("rest", "rest", "rest"), B3("rest", "rest", "rest") } },
+}
+Config.PRACTICE_PRESET_BY_ID = {}
+for _, pr in ipairs(Config.PRACTICE_PRESETS) do
+	Config.PRACTICE_PRESET_BY_ID[pr.id] = pr
+end
 
 ---------------------------------------------------------------------
 -- Репутация

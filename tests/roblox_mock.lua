@@ -116,8 +116,13 @@ typeof = function(v)
 end
 
 -- Enum: любые пути
+local enumCache = {}
 local function enumProxy(path)
-	return setmetatable({ __path = path }, {
+	if enumCache[path] then
+		return enumCache[path]
+	end
+	local e
+	e = setmetatable({ __path = path }, {
 		__index = function(t, k)
 			return enumProxy(path .. "." .. k)
 		end,
@@ -125,6 +130,8 @@ local function enumProxy(path)
 			return path
 		end,
 	})
+	enumCache[path] = e
+	return e
 end
 Enum = enumProxy("Enum")
 
@@ -165,6 +172,12 @@ local EVENT_NAMES = {
 	Completed = true,
 	PlayerRemoving = true,
 	PlayerAdded = true,
+	InputBegan = true,
+	InputEnded = true,
+	InputChanged = true,
+	AncestryChanged = true,
+	MouseEnter = true,
+	MouseLeave = true,
 }
 
 local InstanceMT = { __class = true }
@@ -452,12 +465,14 @@ local services = {
 	TweenService = { Create = function()
 		return { Play = function() end, Completed = { Wait = function() end } }
 	end },
-	UserInputService = { TouchEnabled = false, KeyboardEnabled = true },
+	UserInputService = { TouchEnabled = false, KeyboardEnabled = true, InputChanged = newEvent(), InputEnded = newEvent(), InputBegan = newEvent() },
 	StarterGui = { SetCoreGuiEnabled = function() end },
 	Workspace = { CurrentCamera = { ViewportSize = Vector2.new(1280, 720), GetPropertyChangedSignal = function()
 		return newEvent()
 	end } },
 }
+
+Mock.uis = services.UserInputService
 
 game = {
 	GetService = function(_, name)

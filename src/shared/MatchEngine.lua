@@ -42,6 +42,8 @@ function Engine.newMatch(setup)
 			cohesion = ts.cohesion or 50,
 			igl = ts.igl or 1,
 			sniper = ts.sniper or 0,
+			igl2 = ts.igl2 or 0,
+			sniper2 = ts.sniper2 or 0,
 			lossStreak = 0,
 			winStreak = 0,
 			timeouts = Config.TIMEOUTS,
@@ -232,7 +234,13 @@ local function buyPhase(state, team, call)
 		end
 	end
 	for pi, p in ipairs(team.players) do
-		buyFor(p, team.side, kind, pi == team.sniper, kits)
+		local isSniper = pi == team.sniper
+		-- второй снайпер берёт винтовку, если основной не может
+		if not isSniper and pi == team.sniper2 then
+			local main = team.players[team.sniper]
+			isSniper = (not main) or (main.weapon ~= "sniper" and main.money < W.sniper.cost + E.armor)
+		end
+		buyFor(p, team.side, kind, isSniper, kits)
 		if p.kit then
 			kits = kits + 1
 		end
@@ -424,6 +432,19 @@ local function chooseTPlan(rs, team, callId)
 	elseif callId == "slow" then
 		style = "slow"
 	end
+	-- пользовательские стратегии на карте (с весами)
+	local strats = tac.strats and tac.strats.t
+	if callId == "auto" and strats and #strats > 0 and rng:chance(0.75) then
+		local w = {}
+		for i, st in ipairs(strats) do
+			w[i] = st.weight or 1
+		end
+		local st = rng:weighted(strats, w)
+		site, style = st.site, st.style
+		if style == "fake" then
+			site = st.site
+		end
+	end
 	if not site then
 		local wa = tac.attack.sitePref == "A" and 0.68 or (tac.attack.sitePref == "B" and 0.32 or 0.5)
 		-- адаптация: умный IGL избегает плентов, где проигрывали
@@ -467,7 +488,7 @@ local function chooseTPlan(rs, team, callId)
 		local base = tac.attack.pace == "Fast" and 22 or (tac.attack.pace == "Slow" and 48 or 34)
 		execAt = base + rng:range(-6, 8)
 	end
-	return { site = site, style = style, execAt = execAt }
+	return { site = site, style = style, execAt = execAt, viaMid = tac.attack.sitePref == "Mid", spread = tac.attack.spread or "Balanced" }
 end
 
 local T_TEXT = {
@@ -489,6 +510,27 @@ local function chooseCTPlan(rs, team, callId, oppTeam)
 		plan.push = true
 	elseif callId == "retake" then
 		plan.retake = true
+	end
+	local cts = tac.strats and tac.strats.ct
+	if callId == "auto" and cts and #cts > 0 and rng:chance(0.75) then
+		local w = {}
+		for i, st in ipairs(cts) do
+			w[i] = st.weight or 1
+		end
+		local st = rng:weighted(cts, w)
+		if st.setup == "stackA" then
+			plan.stack = "A"
+		elseif st.setup == "stackB" then
+			plan.stack = "B"
+		elseif st.setup == "push" then
+			plan.push = true
+		elseif st.setup == "retake" then
+			plan.retake = true
+		end
+		return plan
+	end
+	if callId ~= "auto" and callId ~= nil then
+		return plan
 	else
 		local stackP = FREQ_P[tac.defense.stack] or 0.35
 		local pushP = FREQ_P[tac.defense.pushing] or 0.35
@@ -607,6 +649,10 @@ local function buildUnits(rs, state)
 		local cohesionMod = (team.cohesion - 50) / 30
 		local igl = team.players[team.igl] or team.players[1]
 		local iglMod = (igl.skills.leadership + igl.skills.gamesense - 20) / 14
+		local igl2 = team.players[team.igl2]
+		if igl2 and igl2 ~= igl then
+			iglMod = iglMod + math.max(0, igl2.skills.leadership - 10) / 40
+		end
 		local streakMod = math.min(team.winStreak, 4) * 0.18
 		local boost = team.boostRounds > 0 and 0.8 or 0
 		local mentality = team.tactics.mentality == "Aggressive" and 0.15 or 0
@@ -712,14 +758,21 @@ local function setupT(rs, team, ti, plan)
 			end
 			u.task.phase = "setup"
 		else
+			local dest = appSite
 			if role == "Lurker" then
-				goTo(rs, u, appOther)
+				dest = plan.spread == "Grouped" and appSite or appOther
 			elseif role == "Closer" then
-				goTo(rs, u, "MidT")
-			else
-				goTo(rs, u, appSite)
+				dest = plan.spread == "Spread" and appOther or "MidT"
+			elseif plan.viaMid and (role == "Entry2" or role == "Support") then
+				dest = "MidT"
 			end
+			goTo(rs, u, dest)
 			u.task.phase = "setup"
+		end
+		-- пользовательская точка ожидания для роли
+		local spots = team.tactics.attSpots
+		if plan.style ~= "rush" and spots and spots[role] and m.nodes[spots[role]] then
+			goTo(rs, u, spots[role])
 		end
 		if role == "Support" then
 			carrier = u
@@ -740,7 +793,8 @@ local function setupCT(rs, team, ti, plan)
 	local def = m.def
 	for _, u in ipairs(unitsOf(rs, ti)) do
 		local slotId = u.role or "Mid"
-		local spot = def[slotId] or "MidCT"
+		local custom = team.tactics.defSpots and team.tactics.defSpots[slotId]
+		local spot = (custom and m.nodes[custom] and custom) or def[slotId] or "MidCT"
 		u.task = { role = slotId, home = spot }
 		if plan.stack then
 			local s = plan.stack

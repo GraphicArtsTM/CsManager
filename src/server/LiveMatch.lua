@@ -27,7 +27,7 @@ local function teamCtx(save, team, mapId)
 		attOf[pid] = slotId
 	end
 	local players = {}
-	local igl, sniper = 1, 0
+	local igl, sniper, igl2, sniper2 = 1, 0, 0, 0
 	for i = 1, 5 do
 		local p = lineup[i]
 		if p then
@@ -47,6 +47,12 @@ local function teamCtx(save, team, mapId)
 			end
 			if p.id == tac.sniper then
 				sniper = i
+			end
+			if p.id == tac.igl2 then
+				igl2 = i
+			end
+			if p.id == tac.sniper2 then
+				sniper2 = i
 			end
 		else
 			-- замена (стенд-ин)
@@ -81,11 +87,16 @@ local function teamCtx(save, team, mapId)
 		tactics = {
 			mentality = tac.mentality or "Balanced",
 			defense = Util.copy(tac.defense or {}),
-			attack = { pace = (tac.attack or {}).pace or "Balanced", forceBuy = (tac.attack or {}).forceBuy or "Sometimes", sitePref = mt.sitePref or "Balanced" },
+			attack = { pace = (tac.attack or {}).pace or "Balanced", forceBuy = (tac.attack or {}).forceBuy or "Sometimes", sitePref = mt.sitePref or "Balanced", spread = (tac.attack or {}).spread or "Balanced" },
+			defSpots = mt.defSpots,
+			attSpots = mt.attSpots,
+			strats = mt.strats,
 		},
 		cohesion = cohesion,
 		igl = igl,
 		sniper = sniper,
+		igl2 = igl2,
+		sniper2 = sniper2,
 	}
 end
 

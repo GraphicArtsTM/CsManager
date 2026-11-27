@@ -10,6 +10,7 @@ local Career = require(script.Parent.Career)
 local Tournaments = require(script.Parent.Tournaments)
 local Transfers = require(script.Parent.Transfers)
 local Ledger = require(script.Parent.Ledger)
+local Squad = require(script.Parent.Squad)
 
 local Views = {}
 
@@ -238,6 +239,33 @@ function Views.squad(save)
 		end
 	end
 	local chem = Career.chemistry(save, team)
+	-- расширенные поля строк
+	local stars = 0
+	for i, pid in ipairs(team.roster) do
+		local p = save.players[pid]
+		local row = rows[i]
+		local bp = Squad.bestPositions(p)
+		row.bestDef, row.bestAtt = bp.defShort, bp.attShort
+		row.bestDefName, row.bestAttName = bp.defName, bp.attName
+		row.burnout = Squad.burnout(p)
+		local op = Squad.opinions(save, team, p)
+		row.opMaps, row.opMapsV = op.maps, op.mapsV
+		row.opPos, row.opPosV = op.positions, op.positionsV
+		row.opRoles, row.opRolesV = op.roles, op.rolesV
+		row.roles = Squad.roleOf(team, pid)
+		row.leadership = math.floor(p.skills.leadership)
+		row.snipers = math.floor(p.skills.snipers)
+		row.prefMentality = Config.MENTALITY_NAME[Squad.prefMentality(p)]
+		if p.contract and p.contract.status == "Star" then
+			stars = stars + 1
+		end
+	end
+	local t = team.tactics or {}
+	local function roleRef(pid)
+		local p = pid and save.players[pid]
+		return p and { id = p.id, nick = p.nick } or nil
+	end
+	local lang = Squad.teamLanguage(save, team)
 	return {
 		players = rows,
 		staff = staff,
@@ -245,6 +273,15 @@ function Views.squad(save)
 		cohesion = math.floor(team.cohesion),
 		chem = chem,
 		maxRoster = Config.MAX_ROSTER,
+		stars = stars,
+		maxStars = Config.MAX_STARS,
+		roles = { igl = roleRef(t.igl), igl2 = roleRef(t.igl2), sniper = roleRef(t.sniper), sniper2 = roleRef(t.sniper2) },
+		language = lang,
+		languageAuto = team.language == nil,
+		languages = Squad.languages(save, team),
+		factors = Squad.factors(save, team, chem),
+		issues = Squad.issues(save, team, chem),
+		transfers = Squad.transfers(save, team),
 	}
 end
 
@@ -325,6 +362,9 @@ function Views.player(save, pid)
 		status = p.contract and p.contract.status,
 		statusName = p.contract and Config.STATUS_NAME[p.contract.status],
 		iglPrefName = Config.ROLE_PREF_NAME[p.iglPref],
+		prefMentality = Config.MENTALITY_NAME[Squad.prefMentality(p)],
+		burnout = Squad.burnout(p),
+		bestPos = Squad.bestPositions(p),
 		sniperPrefName = Config.ROLE_PREF_NAME[p.sniperPref],
 	}
 end
@@ -364,7 +404,10 @@ function Views.tactics(save, mapId)
 		for _, p in ipairs(lineup) do
 			fam = fam + (p.fam[mid] or 0)
 		end
+		local ms = (team.mapStats or {})[mid] or { w = 0, l = 0 }
 		mapsInfo[#mapsInfo + 1] = {
+			w = ms.w,
+			l = ms.l,
 			id = mid,
 			name = Maps.name(mid),
 			comfort = #lineup > 0 and math.floor(fam / #lineup) or 0,
@@ -383,9 +426,34 @@ function Views.tactics(save, mapId)
 		local oppId = m.a == team.id and m.b or m.a
 		local ot = oppId and save.teams[oppId]
 		if ot then
-			opp = { name = ot.name, strength = math.floor(Gen.teamStrength(save, ot, mapId) * 10) / 10 }
+			local olu = Gen.lineup(save, ot)
+			local ofam = 0
+			for _, p in ipairs(olu) do
+				ofam = ofam + (p.fam[mapId] or 0)
+			end
+			opp = { name = ot.name, short = ot.short, color = ot.color, emblem = ot.emblem, strength = math.floor(Gen.teamStrength(save, ot, mapId) * 10) / 10, comfort = #olu > 0 and math.floor(ofam / #olu) or 0 }
 		end
 	end
+	-- сила обороны зон
+	local function zone(slots)
+		local s, n = 0, 0
+		for _, sid in ipairs(slots) do
+			local p = byId[mt.def[sid]]
+			if p then
+				local pos = sid == "Mid" and "Mid" or ((sid == "AAnchor" or sid == "BAnchor") and "Anchor" or "Rotator")
+				s = s + (p.posR[pos] or 2) * 0.6 + Gen.stars(p) * 0.4 + (p.posLike[pos] or 0) * 0.3
+				n = n + 1
+			end
+		end
+		local v = n > 0 and s / n or 0
+		if v >= 3.8 then
+			return { text = "Сильная", level = 3 }
+		elseif v >= 2.8 then
+			return { text = "Средняя", level = 2 }
+		end
+		return { text = "Слабая", level = 1 }
+	end
+	local zones = { A = zone({ "AAnchor", "ARotator" }), M = zone({ "Mid" }), B = zone({ "BAnchor", "BRotator" }) }
 	return {
 		mapId = mapId,
 		mapName = Maps.name(mapId),
@@ -401,30 +469,83 @@ function Views.tactics(save, mapId)
 		attack = tac.attack,
 		opp = opp,
 		ownStrength = math.floor(Gen.teamStrength(save, team, mapId) * 10) / 10,
+		ownComfort = (function()
+			for _, mi in ipairs(mapsInfo) do
+				if mi.id == mapId then
+					return mi.comfort
+				end
+			end
+			return 0
+		end)(),
+		zones = zones,
+		defSpots = mt.defSpots or {},
+		attSpots = mt.attSpots or {},
+		strats = mt.strats or { t = {}, ct = {} },
+		team = Views.teamRef(save, team.id),
 	}
 end
 
 function Views.practice(save)
 	local team = userTeam(save)
+	local pr = save.practice
+	Career.ensureSchedule(pr)
+	local lineup = Gen.lineup(save, team)
 	local players = {}
 	for _, pid in ipairs(team.roster) do
 		local p = save.players[pid]
-		players[#players + 1] = { id = p.id, nick = p.nick, energy = math.floor(p.energy or 0), mood = math.floor(p.mood or 0), age = p.age, stars = Gen.stars(p), pot = Gen.potStars(p) }
+		local snap = pr.abSnap and pr.abSnap[pid]
+		local cur = Gen.abilityScore(p)
+		local trend = 0
+		if snap then
+			trend = (cur - snap > 0.02) and 1 or ((cur - snap < -0.02) and -1 or 0)
+		end
+		players[#players + 1] = { id = p.id, nick = p.nick, energy = math.floor(p.energy or 0), mood = math.floor(p.mood or 0), age = p.age, stars = Gen.stars(p), pot = Gen.potStars(p), burnout = Squad.burnout(p), trend = trend }
 	end
-	local fac = {}
-	for _, f in ipairs(Config.FACILITIES) do
-		fac[f.id] = team.facilities[f.id] or 0
+	local maps = {}
+	for _, mid in ipairs(Maps.IDS) do
+		local s = 0
+		for _, p in ipairs(lineup) do
+			s = s + (p.fam[mid] or 0)
+		end
+		local comfort = #lineup > 0 and s / #lineup or 0
+		local snap = pr.famSnap and pr.famSnap[mid]
+		local ms = (team.mapStats or {})[mid] or { w = 0, l = 0 }
+		maps[#maps + 1] = {
+			id = mid,
+			name = Maps.name(mid),
+			focus = Util.find(pr.maps or {}, mid) ~= nil,
+			comfort = math.floor(comfort),
+			delta = snap and Util.round(comfort - snap, 0.01) or 0,
+			w = ms.w,
+			l = ms.l,
+			winrate = (ms.w + ms.l) > 0 and math.floor(ms.w / (ms.w + ms.l) * 100) or nil,
+		}
 	end
+	-- даты текущей недели (пн..вс)
+	local today = save.day
+	local wd = Calendar.toDate(today).wd
+	local days = {}
+	for i = 1, 7 do
+		local dday = today - (wd - i)
+		days[i] = { name = Config.WEEKDAYS[i], date = Calendar.formatShort(dday), today = i == wd }
+	end
+	local presets = {}
+	for _, p in ipairs(Config.PRACTICE_PRESETS) do
+		presets[#presets + 1] = { id = p.id, name = p.name }
+	end
+	local q = Career.practiceQuality(save, team)
 	local chem = Career.chemistry(save, team)
 	return {
-		intensity = save.practice.intensity,
-		focus = save.practice.focus,
-		maps = save.practice.maps,
-		allMaps = Util.map(Maps.IDS, function(id)
-			return { id = id, name = Maps.name(id) }
-		end),
+		intensity = pr.intensity,
+		auto = pr.auto == true,
+		autoPreset = pr.autoPreset,
+		schedule = pr.schedule,
+		days = days,
+		presets = presets,
+		quality = q,
+		maps = maps,
+		focusMaps = pr.maps,
 		players = players,
-		facilities = fac,
 		cohesion = math.floor(team.cohesion),
 		chem = chem,
 	}
@@ -450,7 +571,38 @@ function Views.staff(save)
 	table.sort(free, function(a, b)
 		return a.bestScore > b.bestScore
 	end)
-	return { current = current, free = Util.slice(free, 1, 60), roles = Config.STAFF_ROLES }
+	-- сравнение с лигой по каждой роли
+	local compare = {}
+	for _, r in ipairs(Config.STAFF_ROLES) do
+		local sum, n = 0, 0
+		local best, worst = nil, nil
+		for _, tid in ipairs(save.teamOrder) do
+			local t = save.teams[tid]
+			local sid = t.staff[r.id]
+			local s = sid and save.staff[sid]
+			if s then
+				local v = math.floor(Gen.staffScore({ skills = s.skills, role = r.id }) * 5)
+				sum = sum + v
+				n = n + 1
+				if not best or v > best.v then
+					best = { v = v, team = Views.teamRef(save, tid) }
+				end
+				if not worst or v < worst.v then
+					worst = { v = v, team = Views.teamRef(save, tid) }
+				end
+			end
+		end
+		local ownS = team.staff[r.id] and save.staff[team.staff[r.id]]
+		compare[#compare + 1] = {
+			role = r.id,
+			roleName = r.name,
+			own = ownS and math.floor(Gen.staffScore({ skills = ownS.skills, role = r.id }) * 5) or 0,
+			avg = n > 0 and math.floor(sum / n) or 0,
+			best = best,
+			worst = worst,
+		}
+	end
+	return { current = current, free = Util.slice(free, 1, 30), roles = Config.STAFF_ROLES, compare = compare, team = Views.teamRef(save, team.id) }
 end
 
 function Views.staffRow(save, s)
@@ -475,6 +627,8 @@ function Views.staffRow(save, s)
 		bestRole = s.bestRole,
 		bestRoleName = Config.STAFF_ROLE_BY_ID[s.bestRole] and Config.STAFF_ROLE_BY_ID[s.bestRole].name,
 		stars = Gen.staffStars(tmp),
+		pot = Gen.toStars(math.min(20, Gen.staffScore(tmp) + math.max(0, 45 - (s.age or 40)) * 0.08)),
+		roleName = s.role and Config.STAFF_ROLE_BY_ID[s.role] and Config.STAFF_ROLE_BY_ID[s.role].name or nil,
 		roleStars = roleStars,
 		bestScore = Gen.staffScore(tmp),
 		skills = skills,
