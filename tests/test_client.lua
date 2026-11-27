@@ -1,0 +1,213 @@
+-- Смоук-тест: сервер + клиент в эмуляции Roblox, прокликиваем интерфейс
+local Mock = dofile(ROOT .. "/tests/roblox_mock.lua")
+
+local function run(path)
+	local chunk, err = loadfile(ROOT .. "/" .. path)
+	assert(chunk, err)
+	local co = coroutine.create(chunk)
+	local ok, e = coroutine.resume(co)
+	if not ok then
+		error(path .. ": " .. tostring(e))
+	end
+end
+
+local function check(stage)
+	if #Mock.errors > 0 then
+		error("Ошибки на этапе '" .. stage .. "':\n" .. table.concat(Mock.errors, "\n"))
+	end
+	print("OK: " .. stage .. " (элементов UI: " .. Mock.countInstances() .. ")")
+end
+
+run("src/server/Main.server.lua")
+run("src/client/App.client.lua")
+check("запуск")
+
+assert(Mock.hasText("CLUTCH"), "нет титульного экрана")
+Mock.click("Встать у руля команды")
+check("выбор команды")
+Mock.click("Любители")
+Mock.click("Любой уровень")
+-- первая строка таблицы команд
+local rows = Mock.findButtons("Европа")
+assert(#rows > 0, "нет строк команд")
+local ev = rawget(rows[#rows], "_props").MouseButton1Click
+ev:Fire()
+check("предпросмотр команды")
+Mock.click("НАЧАТЬ КАРЬЕРУ")
+check("старт карьеры")
+assert(Mock.hasText("ПРОДОЛЖИТЬ"), "нет кнопки продолжить")
+
+local NAV = { "Турниры", "Состав", "Тактика", "Тренировки", "Персонал", "Скаутинг", "Финансы", "Организация", "База", "Главная" }
+for _, n in ipairs(NAV) do
+	Mock.click(n)
+	check("экран " .. n)
+end
+
+-- тактика: другая карта, смена настроек
+Mock.click("Тактика")
+Mock.click("Оазис")
+Mock.click("Давить B")
+Mock.click("Авто-расстановка")
+check("тактика: действия")
+
+-- тренировки
+Mock.click("Тренировки")
+Mock.click("Высокая")
+Mock.click("+", 1)
+check("тренировки: действия")
+
+-- профиль игрока из состава
+Mock.click("Состав")
+local playerRows = Mock.findButtons("ADR", true)
+local squadRows = {}
+for _, b in ipairs(Mock.findButtons("", true)) do
+	if rawget(b, "_props").Size and rawget(b, "_props").Size.yo == 28 and rawget(b, "_props").Text == "" then
+		squadRows[#squadRows + 1] = b
+	end
+end
+assert(#squadRows > 0, "нет строк состава")
+rawget(squadRows[1], "_props").MouseButton1Click:Fire()
+check("профиль игрока")
+Mock.click("Продлить контракт")
+check("переговоры")
+Mock.click("Предложить")
+check("переговоры: предложение")
+Mock.click("Отозвать")
+check("переговоры: отзыв")
+
+-- скаутинг и профиль чужого игрока
+Mock.click("Скаутинг")
+Mock.click("Свободные агенты")
+check("скаутинг: свободные")
+local scoutRows = {}
+for _, b in ipairs(Mock.findButtons("Свободный агент", true)) do
+	scoutRows[#scoutRows + 1] = b
+end
+if #scoutRows > 0 then
+	rawget(scoutRows[1], "_props").MouseButton1Click:Fire()
+	check("профиль свободного агента")
+	if #Mock.findButtons("Предложить контракт") > 0 then
+		Mock.click("Предложить контракт")
+		check("переговоры со свободным агентом")
+	end
+end
+
+-- финансы, база
+Mock.click("Финансы")
+if #Mock.findButtons("Принять") > 0 then
+	Mock.click("Принять")
+end
+check("финансы: спонсор")
+Mock.click("База")
+check("база")
+
+-- рейтинги через меню
+Mock.click("☰")
+Mock.click("Мировой рейтинг команд")
+check("рейтинг команд")
+Mock.click("Менеджеры Roblox")
+check("рейтинг менеджеров")
+
+-- продвигаем время до матча
+local reachedMatch = false
+for i = 1, 60 do
+	if Mock.hasText("К МАТЧУ") then
+		reachedMatch = true
+		break
+	end
+	-- принимаем приглашения
+	Mock.click("Главная")
+	while #Mock.findButtons("Принять приглашение") > 0 do
+		Mock.click("Принять приглашение")
+	end
+	Mock.click("ПРОДОЛЖИТЬ")
+	check("продолжить #" .. i)
+end
+assert(reachedMatch, "не дошли до матча")
+Mock.click("К МАТЧУ")
+check("предматчевый экран")
+for _ = 1, 8 do
+	if #Mock.findButtons("Авто-вето") == 0 then
+		break
+	end
+	Mock.click("Авто-вето")
+end
+check("вето")
+Mock.click("НАЧАТЬ КАРТУ")
+check("матч: старт карты")
+-- проигрываем несколько раундов
+for r = 1, 6 do
+	Mock.step(0.25, 400)
+	Mock.flushDelays()
+	check("матч: раунд " .. r)
+end
+assert(Mock.hasText("РАУНД"), "нет счётчика раундов")
+Mock.click("Досимулировать")
+Mock.click("Досимулировать", -1)
+check("матч: досимулировать")
+for _ = 1, 3 do
+	if #Mock.findButtons("СЛЕДУЮЩАЯ КАРТА") > 0 then
+		Mock.click("СЛЕДУЮЩАЯ КАРТА")
+		check("следующая карта")
+		Mock.click("НАЧАТЬ КАРТУ")
+		Mock.step(0.25, 200)
+		Mock.flushDelays()
+		Mock.click("Досимулировать")
+		Mock.click("Досимулировать", -1)
+		check("досимулировать следующую")
+	end
+end
+if #Mock.findButtons("ЗАВЕРШИТЬ МАТЧ") == 0 then
+	for _, b in ipairs(Mock.findButtons("", true)) do
+		local t = rawget(b, "_props").Text
+		if t and t ~= "" then io.write("[", t, "] ") end
+	end
+	print()
+	for _, o in ipairs(Mock.playerGui:GetDescendants()) do
+		if rawget(o, "ClassName") == "TextLabel" then
+			local t = rawget(o, "_props").Text
+			if t and (t:find("Карта") or t:find("серии") or t:find("Ошибка")) then print("LABEL", t) end
+		end
+	end
+end
+Mock.click("ЗАВЕРШИТЬ МАТЧ")
+check("итог матча")
+assert(Mock.hasText("Продолжить"), "нет окна итогов")
+Mock.click("Продолжить")
+Mock.click("ПРОДОЛЖИТЬ")
+check("после матча")
+
+-- сохранение
+Mock.click("☰")
+Mock.click("Сохранить игру")
+check("сохранение")
+local saved = false
+for k in pairs(Mock.memStore) do
+	if k:find("ClutchCareer_v1/u_424242", 1, true) then
+		saved = true
+	end
+end
+assert(saved, "сохранение не записано")
+-- новая карьера: своя организация
+Mock.click("☰")
+Mock.click("Новая карьера")
+Mock.click("Начать заново", -1)
+check("сброс карьеры")
+Mock.click("Создать организацию")
+check("экран создания")
+for _, o in ipairs(Mock.playerGui:GetDescendants()) do
+	if rawget(o, "ClassName") == "TextBox" then
+		local ph = rawget(o, "_props").PlaceholderText or ""
+		if ph:find("Northern", 1, true) then
+			o.Text = "Северное Сияние"
+		elseif ph == "NRL" then
+			o.Text = "SVS"
+		end
+	end
+end
+Mock.click("ОСНОВАТЬ")
+check("своя организация")
+assert(Mock.hasText("Северное Сияние"), "название организации не применено")
+Mock.click("Организация")
+check("экран организации (своя)")
+print("ВСЕ ПРОВЕРКИ ПРОЙДЕНЫ")

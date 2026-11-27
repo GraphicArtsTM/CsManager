@@ -1,0 +1,237 @@
+"""Рендер дерева UI из эмулятора Roblox в PNG (приблизительная вёрстка).
+Использование: python3 -I tests/render_harness.py tests/test_screens.lua <папка_вывода>"""
+import os
+import sys
+
+import lupa.lua51 as L
+from PIL import Image, ImageDraw, ImageFont
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import harness  # noqa: E402
+
+OUT = sys.argv[2] if len(sys.argv) > 2 else 'screens'
+FONT_REG = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
+FONT_BOLD = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
+_fonts = {}
+SCALE = 1
+
+
+def font(size, bold):
+    key = (int(size), bold)
+    if key not in _fonts:
+        _fonts[key] = ImageFont.truetype(FONT_BOLD if bold else FONT_REG, max(6, int(size * 0.92)))
+    return _fonts[key]
+
+
+def prop(node, name, default=None):
+    v = node['props'][name] if name in node['props'] else None
+    return default if v is None else v
+
+
+def color(c, default=(163, 162, 165)):
+    if c is None:
+        return default
+    return (int(c['R'] * 255), int(c['G'] * 255), int(c['B'] * 255))
+
+
+def udim2(u):
+    if u is None:
+        return (0, 0, 0, 0)
+    return (u['xs'], u['xo'], u['ys'], u['yo'])
+
+
+def blend(img, rect, rgb, alpha):
+    x1, y1, x2, y2 = [int(round(v)) for v in rect]
+    if x2 <= x1 or y2 <= y1:
+        return
+    overlay = Image.new('RGBA', (x2 - x1, y2 - y1), rgb + (int(255 * alpha),))
+    img.alpha_composite(overlay, (max(0, x1), max(0, y1)) if x1 >= 0 and y1 >= 0 else (0, 0))
+
+
+def wrap(draw, text, f, width):
+    lines = []
+    for para in text.split('\n'):
+        words = para.split(' ')
+        cur = ''
+        for w in words:
+            t = (cur + ' ' + w).strip()
+            if draw.textlength(t, font=f) <= width or not cur:
+                cur = t
+            else:
+                lines.append(cur)
+                cur = w
+        lines.append(cur)
+    return lines
+
+
+def render_node(img, draw, node, rect, clip):
+    cls = node['class']
+    if prop(node, 'Visible', True) is False:
+        return
+    x1, y1, x2, y2 = rect
+    cx1, cy1, cx2, cy2 = clip
+    vis = (max(x1, cx1), max(y1, cy1), min(x2, cx2), min(y2, cy2))
+    if cls in ('Frame', 'TextLabel', 'TextButton', 'TextBox', 'ScrollingFrame', 'ImageLabel'):
+        tr = prop(node, 'BackgroundTransparency', 0)
+        if tr < 1 and vis[2] > vis[0] and vis[3] > vis[1]:
+            rgb = color(prop(node, 'BackgroundColor3'))
+            rot = prop(node, 'Rotation', 0) or 0
+            if abs(rot) > 1 and (y2 - y1) <= 4:
+                import math
+                cxm, cym = (x1 + x2) / 2, (y1 + y2) / 2
+                ln = (x2 - x1) / 2
+                dx, dy = math.cos(math.radians(rot)) * ln, math.sin(math.radians(rot)) * ln
+                draw.line([(cxm - dx, cym - dy), (cxm + dx, cym + dy)], fill=rgb, width=2)
+            else:
+                blend(img, vis, rgb, 1 - tr)
+        text = prop(node, 'Text', '')
+        if cls in ('TextLabel', 'TextButton', 'TextBox') and text:
+            if prop(node, 'RichText', False):
+                import re
+                text = re.sub(r'<[^>]+>', '', text)
+            ttr = prop(node, 'TextTransparency', 0) or 0
+            if ttr < 1:
+                size = prop(node, 'TextSize', 14) or 14
+                bold = 'Bold' in str(prop(node, 'Font', ''))
+                f = font(size, bold)
+                tc = color(prop(node, 'TextColor3'), (27, 42, 53))
+                xa = str(prop(node, 'TextXAlignment', 'Center'))
+                ya = str(prop(node, 'TextYAlignment', 'Center'))
+                if cls == 'TextButton' and prop(node, 'TextXAlignment') is None:
+                    xa = 'Center'
+                w = max(1, x2 - x1)
+                lines = wrap(draw, text, f, w) if prop(node, 'TextWrapped', False) else [text]
+                lh = size * 1.15
+                th = lh * len(lines)
+                if 'Top' in ya:
+                    ty = y1
+                elif 'Bottom' in ya:
+                    ty = y2 - th
+                else:
+                    ty = y1 + (y2 - y1 - th) / 2
+                for i, line in enumerate(lines):
+                    if not prop(node, 'TextWrapped', False):
+                        while line and draw.textlength(line, font=f) > w + 2 and len(line) > 1:
+                            line = line[:-2] + '…'
+                    tw = draw.textlength(line, font=f)
+                    if 'Left' in xa:
+                        tx = x1
+                    elif 'Right' in xa:
+                        tx = x2 - tw
+                    else:
+                        tx = x1 + (w - tw) / 2
+                    yy = ty + i * lh
+                    if yy + lh < cy1 or yy > cy2:
+                        continue
+                    # обрезка по клипу
+                    layer = Image.new('RGBA', img.size, (0, 0, 0, 0))
+                    ImageDraw.Draw(layer).text((tx, yy), line, font=f, fill=tc + (int(255 * (1 - ttr)),))
+                    if cx1 > 0 or cy1 > 0 or cx2 < img.size[0] or cy2 < img.size[1]:
+                        mask = Image.new('L', img.size, 0)
+                        ImageDraw.Draw(mask).rectangle([cx1, cy1, cx2, cy2], fill=255)
+                        layer.putalpha(Image.composite(layer.getchannel('A'), Image.new('L', img.size, 0), mask))
+                    img.alpha_composite(layer)
+    newclip = clip
+    if cls == 'ScrollingFrame' or prop(node, 'ClipsDescendants', False):
+        newclip = vis
+    layout_children(img, draw, node, rect, newclip)
+
+
+def child_rect(child, rect):
+    x1, y1, x2, y2 = rect
+    pw, ph = x2 - x1, y2 - y1
+    xs, xo, ys, yo = udim2(prop(child, 'Size'))
+    w, h = xs * pw + xo, ys * ph + yo
+    pxs, pxo, pys, pyo = udim2(prop(child, 'Position'))
+    ax = ay = 0
+    ap = prop(child, 'AnchorPoint')
+    if ap:
+        ax, ay = ap['X'], ap['Y']
+    x = x1 + pxs * pw + pxo - ax * w
+    y = y1 + pys * ph + pyo - ay * h
+    return (x, y, x + w, y + h)
+
+
+def layout_children(img, draw, node, rect, clip):
+    children = [c for c in node['children'] if c['class'] not in ('UICorner', 'UIStroke', 'UIPadding', 'UIGradient', 'UIScale', 'UITextSizeConstraint')]
+    pad = [c for c in node['children'] if c['class'] == 'UIPadding']
+    if pad:
+        p = pad[0]['props']
+        def off(n):
+            u = p.get(n)
+            return u['Offset'] if u else 0
+        rect = (rect[0] + off('PaddingLeft'), rect[1] + off('PaddingTop'), rect[2] - off('PaddingRight'), rect[3] - off('PaddingBottom'))
+    lay = [c for c in children if c['class'] == 'UIListLayout']
+    items = [c for c in children if c['class'] != 'UIListLayout']
+    if lay:
+        padding = (lay[0]['props'].get('Padding') or {'Offset': 0})['Offset']
+        horizontal = 'Horizontal' in str(lay[0]['props'].get('FillDirection', ''))
+        right = 'Right' in str(lay[0]['props'].get('HorizontalAlignment', ''))
+        items = [c for c in items if prop(c, 'Visible', True) is not False]
+        items.sort(key=lambda c: (prop(c, 'LayoutOrder', 0) or 0, c['idx']))
+        y = rect[1]
+        for c in items:
+            r = child_rect(c, rect)
+            h = r[3] - r[1]
+            w = r[2] - r[0]
+            if prop(c, 'AutomaticSize') and 'X' in str(prop(c, 'AutomaticSize')) and w < 5:
+                w = 220
+            if prop(c, 'AutomaticSize') and 'Y' in str(prop(c, 'AutomaticSize')):
+                t = prop(c, 'Text', '') or ''
+                size = prop(c, 'TextSize', 14) or 14
+                lines = max(1, len(wrap(draw, t, font(size, False), max(1, w))))
+                h = max(h, lines * size * 1.15)
+            x = rect[2] - w if right else rect[0]
+            render_node(img, draw, c, (x, y, x + w, y + h), clip)
+            y += h + padding
+    else:
+        items.sort(key=lambda c: (prop(c, 'ZIndex', 1) or 1, c['idx']))
+        for c in items:
+            render_node(img, draw, c, child_rect(c, rect), clip)
+
+
+def render(tree, path):
+    tree = convert(tree)
+    img = Image.new('RGBA', (1280, 720), (12, 14, 18, 255))
+    draw = ImageDraw.Draw(img)
+    # tree = PlayerGui -> ScreenGui -> [backdrop, stage]
+    for gui in tree['children']:
+        for c in sorted(gui['children'], key=lambda c: c['idx']):
+            if c['class'] in ('Frame',):
+                xs, xo, ys, yo = udim2(prop(c, 'Size'))
+                if xo == 1280 and yo == 720:
+                    render_node(img, draw, c, (0, 0, 1280, 720), (0, 0, 1280, 720))
+                else:
+                    render_node(img, draw, c, (0, 0, 1280, 720), (0, 0, 1280, 720))
+    os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
+    img.convert('RGB').save(path)
+    return path
+
+
+def convert(t):
+    """Lua-таблица -> python dict"""
+    if t is None:
+        return None
+    if L.lua_type(t) != 'table':
+        return t
+    d = {}
+    for k, v in t.items():
+        d[k] = convert(v)
+    if 'children' in d and isinstance(d['children'], dict):
+        d['children'] = [d['children'][i] for i in sorted(d['children'])]
+    elif 'children' in d and d['children'] is None:
+        d['children'] = []
+    return d
+
+
+def main():
+    lua = L.LuaRuntime(unpack_returned_tuples=True)
+    lua.execute(harness.PRELUDE, harness.find)
+    g = lua.globals()
+    g.render_png = lambda tree, name: render(tree, os.path.join(OUT, name))
+    code = open(sys.argv[1], encoding='utf-8').read()
+    lua.execute(code)
+
+
+if __name__ == '__main__':
+    main()
