@@ -70,6 +70,9 @@ local function teamCtx(save, team, mapId)
 	local coach = team.staff.HeadCoach and save.staff[team.staff.HeadCoach]
 	local analyst = team.staff.Analyst and save.staff[team.staff.Analyst]
 	local cohesion = (team.cohesion or 50) + (coach and (coach.skills.tactical - 10) * 0.6 or 0) + (analyst and (analyst.skills.tactical - 10) * 0.4 or 0)
+	if team.id == save.userTeamId and save.manager and save.manager.skills then
+		cohesion = cohesion + (save.manager.skills.tactical - 10) * 0.5
+	end
 	return {
 		id = team.id,
 		name = team.name,

@@ -11,9 +11,7 @@ return function(App, root, args)
 
 	-- шапка
 	local head = UI.panel(root, UDim2.new(0, 10, 0, 6), UDim2.new(1, -20, 0, 112))
-	local av = UI.frame(head, UDim2.new(0, 14, 0, 14), UDim2.new(0, 70, 0, 70), C.panel2)
-	UI.corner(av, 35)
-	UI.text(av, string.upper(r.nick:sub(1, 2)), UDim2.new(), UDim2.new(1, 0, 1, 0), { Font = UI.BOLD, TextSize = 26, TextXAlignment = Enum.TextXAlignment.Center })
+	UI.avatar(head, r.id, UDim2.new(0, 14, 0, 14), 74)
 	UI.flag(head, r.country, UDim2.new(0, 96, 0, 18))
 	UI.text(head, r.nick, UDim2.new(0, 128, 0, 12), UDim2.new(0, 200, 0, 28), { Font = UI.BOLD, TextSize = 22 })
 	UI.text(head, "Возраст: " .. r.age, UDim2.new(0, 96, 0, 44), UDim2.new(0, 200, 0, 18), { TextColor3 = C.sub, TextSize = 13 })

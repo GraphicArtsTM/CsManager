@@ -7,6 +7,7 @@ local Calendar = require(Shared.Calendar)
 local QuickSim = require(Shared.QuickSim)
 local Gen = require(script.Parent.Gen)
 local News = require(script.Parent.News)
+local Ledger = require(script.Parent.Ledger)
 
 local T = {}
 
@@ -45,6 +46,71 @@ end
 
 local function storeRng(save, rng)
 	save.rngState = rng.s
+end
+
+---------------------------------------------------------------------
+-- Площадки, перелёты, взносы, репутация
+---------------------------------------------------------------------
+local QUAL_FEE = { 2500, 1000, 500 }
+
+function T.isOnline(tour)
+	return tour.kind == "league" or tour.kind == "qual" or tour.tier == 4
+end
+
+function T.travelCost(save, tour, teamId)
+	if T.isOnline(tour) then
+		return 0
+	end
+	local team = save.teams[teamId or save.userTeamId]
+	local dist = Config.TRAVEL[team.region][tour.region] or 0
+	local staffN = 0
+	for _ in pairs(team.staff or {}) do
+		staffN = staffN + 1
+	end
+	local base = dist == 0 and 2500 or dist * 6500
+	return Util.round(base * (1 + (#team.roster + staffN) * 0.08), 100)
+end
+
+function T.entryFee(tour)
+	if tour.kind == "qual" then
+		return QUAL_FEE[tour.tier] or 0
+	elseif tour.tier == 4 and tour.kind == "cup" then
+		return 300
+	end
+	return 0
+end
+
+function T.reputation(tour)
+	if tour.kind == "major" then
+		return 5
+	elseif tour.kind == "league" then
+		return Util.clamp(Util.round(3.5 * (tour.ptsMul or 0.5) + 0.5, 0.5), 0.5, 4)
+	elseif tour.kind == "qual" then
+		return ({ 3, 2, 1.5 })[tour.tier] or 1
+	end
+	return ({ 4.5, 3.5, 2.5, 1.5 })[tour.tier] or 1
+end
+
+local function datesOverlap(a, b)
+	return a.startDay <= (b.endDay or b.startDay) and (a.endDay or a.startDay) >= b.startDay
+end
+
+-- турнир, с которым пересекается участие пользователя
+function T.conflictFor(save, tour)
+	local uid = save.userTeamId
+	if tour.kind == "league" then
+		return nil
+	end
+	for _, id in ipairs(save.tourOrder) do
+		local o = save.tours[id]
+		if o ~= tour and o.kind ~= "league" and o.status ~= "finished" then
+			local mine = Util.find(o.teams, uid) ~= nil or o.invites[uid] == "accepted"
+			if mine and datesOverlap(o, tour) then
+				return o
+			end
+		end
+	end
+	return nil
 end
 
 ---------------------------------------------------------------------
@@ -253,11 +319,32 @@ function T.createCups(save, startDay)
 			status = "invite",
 			deadline = startDay - 3,
 		})
+		-- онлайн-квалификация (2 места в основной сетке)
+		if ct.tier <= 3 then
+			local qual = newTour(save, {
+				name = "Квалификация " .. tour.name,
+				short = "Квал. " .. name,
+				kind = "qual",
+				tier = ct.tier,
+				region = host,
+				startDay = startDay - 8,
+				endDay = startDay - 6,
+				prize = 0,
+				ptsMul = ptsMul * 0.08,
+				bo = 1,
+				band = { ct.band[2] + 1, ct.band[2] + 48 },
+				status = "invite",
+				deadline = startDay - 9,
+				qualOf = tour.id,
+			})
+			tour.qualId = qual.id
+		end
 		-- приглашение пользователю
 		local user = save.userTeamId and save.teams[save.userTeamId]
 		if user and user.rank and user.rank >= ct.band[1] and user.rank <= ct.band[2] then
 			tour.invites[user.id] = "pending"
-			News.add(save, "Приглашение: " .. tour.name, "Вашу команду пригласили на турнир «" .. tour.name .. "» (" .. Config.REGION_BY_ID[tour.region].name .. "). Старт: " .. Calendar.format(startDay) .. ". Призовой фонд: " .. Util.money(prize) .. ". Ответьте до " .. Calendar.format(tour.deadline) .. ".", { kind = "invite", action = { type = "invite", tourId = tour.id }, important = true })
+			local venue = T.isOnline(tour) and "онлайн" or ("LAN, " .. Config.REGION_BY_ID[tour.region].name)
+			News.add(save, "Приглашение: " .. tour.name, "Здравствуйте!\n\nПриглашаем вашу команду в основной этап турнира «" .. tour.name .. "» (" .. venue .. ").\nСтарт: " .. Calendar.format(startDay) .. "\nПризовой фонд: " .. Util.money(prize) .. "\nРасходы на перелёт: " .. Util.money(T.travelCost(save, tour)) .. "\n\nОтветьте до " .. Calendar.format(tour.deadline) .. ".", { kind = "invite", sender = name, action = { type = "invite", tourId = tour.id }, important = true })
 		end
 	end
 end
@@ -269,13 +356,34 @@ function T.respondInvite(save, tourId, accept)
 		return false, "Регистрация закрыта"
 	end
 	local uid = save.userTeamId
-	if tour.invites[uid] == nil then
-		-- открытая регистрация только для Open Cup
-		if tour.tier ~= 4 then
-			return false, "Нет приглашения"
+	local user = save.teams[uid]
+	if tour.invites[uid] == nil and accept then
+		if tour.kind == "qual" then
+			local main = save.tours[tour.qualOf]
+			if main and main.invites[uid] ~= nil then
+				return false, "Вы уже приглашены в основной этап этого турнира"
+			end
+			if not user.rank or user.rank < tour.band[1] or user.rank > tour.band[2] then
+				return false, "Квалификация доступна командам с рейтингом #" .. tour.band[1] .. "–#" .. tour.band[2]
+			end
+		elseif tour.tier ~= 4 then
+			return false, "Нет приглашения — попробуйте пройти квалификацию"
+		end
+	end
+	if accept then
+		local c = T.conflictFor(save, tour)
+		if c then
+			return false, "Нельзя записаться: «" .. tour.name .. "» пересекается по датам с «" .. c.name .. "», где вы уже участвуете"
+		end
+		local fee = T.entryFee(tour)
+		if fee > 0 and user.balance < fee then
+			return false, "Недостаточно средств для взноса " .. Util.money(fee)
 		end
 	end
 	tour.invites[uid] = accept and "accepted" or "declined"
+	if accept then
+		News.add(save, "Заявка принята: " .. tour.name, "Мы получили вашу заявку на «" .. tour.name .. "». Окончательный список участников и расписание будут объявлены " .. Calendar.format(tour.deadline) .. ".", { kind = "invite", sender = tour.short or tour.name })
+	end
 	return true
 end
 
@@ -285,7 +393,7 @@ local function finalizeParticipants(save, tour)
 	local busy = {}
 	for _, id in ipairs(save.tourOrder) do
 		local other = save.tours[id]
-		if other ~= tour and (other.kind == "cup" or other.kind == "major") and other.status ~= "invite" and other.status ~= "finished" then
+		if other ~= tour and other.kind ~= "league" and other.status ~= "invite" and other.status ~= "finished" then
 			if other.startDay <= tour.endDay and other.endDay >= tour.startDay then
 				for _, tid in ipairs(other.teams) do
 					busy[tid] = true
@@ -321,6 +429,20 @@ local function finalizeParticipants(save, tour)
 		end
 	end
 	local chosen = {}
+	-- прошедшие квалификацию
+	local qual = tour.qualId and save.tours[tour.qualId]
+	local qualified = {}
+	if qual then
+		for tid, place in pairs(qual.placements) do
+			if place <= 2 and not busy[tid] then
+				qualified[#qualified + 1] = save.teams[tid]
+			end
+		end
+	end
+	local mainSlots = 16 - #qualified
+	if tour.kind == "qual" then
+		mainSlots = 8
+	end
 	if tour.tier == 4 then
 		-- случайный отбор из открытой регистрации (пользователь гарантирован)
 		local pool = {}
@@ -340,20 +462,44 @@ local function finalizeParticipants(save, tour)
 		end
 	else
 		for _, c in ipairs(candidates) do
-			if #chosen >= 16 then
+			if #chosen >= mainSlots then
 				break
 			end
+			-- пользователь в квалификации гарантирован
 			chosen[#chosen + 1] = c
 		end
+		if tour.kind == "qual" and tour.invites[uid] == "accepted" and not busy[uid] then
+			local has = false
+			for _, c in ipairs(chosen) do
+				if c.id == uid then
+					has = true
+				end
+			end
+			if not has then
+				chosen[#chosen] = save.teams[uid]
+			end
+		end
+		for _, q in ipairs(qualified) do
+			local has = false
+			for _, c in ipairs(chosen) do
+				if c.id == q.id then
+					has = true
+				end
+			end
+			if not has then
+				chosen[#chosen + 1] = q
+			end
+		end
 	end
+	local target = tour.kind == "qual" and 8 or 16
 	-- если не хватает, добираем ближайших по рейтингу
-	if #chosen < 16 then
+	if #chosen < target then
 		local have = {}
 		for _, c in ipairs(chosen) do
 			have[c.id] = true
 		end
 		for _, id in ipairs(save.rankingOrder) do
-			if #chosen >= 16 then
+			if #chosen >= target then
 				break
 			end
 			local team = save.teams[id]
@@ -372,7 +518,14 @@ local function finalizeParticipants(save, tour)
 	end)
 	tour.status = "upcoming"
 	if uid and Util.find(tour.teams, uid) then
-		News.add(save, "Участие подтверждено: " .. tour.name, "Ваша команда сыграет на турнире «" .. tour.name .. "». Первый матч " .. Calendar.format(tour.startDay) .. ".", { kind = "invite" })
+		local fee = T.entryFee(tour)
+		if fee > 0 then
+			save.teams[uid].balance = save.teams[uid].balance - fee
+			Ledger.add(save, "fees", fee)
+		end
+		News.add(save, "Подтверждение участия: " .. tour.name, "Здравствуйте!\n\nПодтверждаем участие вашей команды в «" .. tour.name .. "». Первый матч — " .. Calendar.format(tour.startDay) .. "." .. (fee > 0 and ("\nВзнос за участие: " .. Util.money(fee) .. ".") or ""), { kind = "invite", sender = tour.short or tour.name })
+	elseif uid and tour.invites[uid] == "accepted" then
+		News.add(save, "Мест нет: " .. tour.name, "К сожалению, вашей команде не хватило места в «" .. tour.name .. "».", { kind = "invite", sender = tour.short or tour.name })
 	end
 	storeRng(save, rng)
 end
@@ -390,11 +543,25 @@ local function startCup(save, tour)
 		for _, s in ipairs(SEED_ORDER) do
 			order[#order + 1] = tour.teams[s]
 		end
+	elseif n == 8 then
+		for _, s in ipairs({ 1, 8, 4, 5, 2, 7, 3, 6 }) do
+			order[#order + 1] = tour.teams[s]
+		end
 	else
 		order = Util.copy(tour.teams)
 	end
+	local firstLabel = ({ [8] = "1/8 финала", [4] = "Четвертьфинал", [2] = "Полуфинал", [1] = "Финал" })[math.floor(#order / 2)] or "Плей-офф"
 	for i = 1, #order - 1, 2 do
-		addMatch(save, tour, tour.startDay, order[i], order[i + 1], tour.bo, 1, STAGE_NAMES[1])
+		addMatch(save, tour, tour.startDay, order[i], order[i + 1], tour.bo, 1, firstLabel)
+	end
+	if T.isOnline(tour) then
+		return
+	end
+	if save.userTeamId and Util.find(tour.teams, save.userTeamId) then
+		local cost = T.travelCost(save, tour)
+		save.teams[save.userTeamId].balance = save.teams[save.userTeamId].balance - cost
+		Ledger.add(save, "travel", cost)
+		tour.travelPaid = cost
 	end
 	-- перелёт: усталость
 	for _, tid in ipairs(tour.teams) do
@@ -411,7 +578,7 @@ local function startCup(save, tour)
 				p.energy = Util.clamp((p.energy or 80) - loss, 5, 100)
 			end
 			if tid == save.userTeamId then
-				News.add(save, "Перелёт на " .. tour.name, "Команда прибыла в регион «" .. Config.REGION_BY_ID[tour.region].name .. "». Длительный перелёт снизил энергию игроков.", { kind = "info" })
+				News.add(save, "Перелёт на " .. tour.name, "Команда прибыла в регион «" .. Config.REGION_BY_ID[tour.region].name .. "». Длительный перелёт снизил энергию игроков. Расходы: " .. Util.money(tour.travelPaid or 0) .. ".", { kind = "info" })
 			end
 		end
 	end
@@ -496,9 +663,13 @@ function T.recordResult(save, tour, m, winnerId, maps)
 			table.remove(team.recent)
 		end
 		-- настроение
+		local mot = 1
+		if side[1] == save.userTeamId and save.manager and save.manager.skills then
+			mot = 1 + (save.manager.skills.motivation - 10) * 0.04
+		end
 		for _, pid in ipairs(team.roster) do
 			local p = save.players[pid]
-			local delta = (side[1] == winnerId) and 2.5 or -2.5
+			local delta = (side[1] == winnerId) and 2.5 * mot or -2.5 / mot
 			p.mood = Util.clamp((p.mood or 60) + delta, 5, 100)
 		end
 		team.fans = math.max(100, math.floor((team.fans or 500) * ((side[1] == winnerId) and 1.01 or 0.997)))
@@ -548,7 +719,7 @@ local function award(save, tour, teamId, place)
 	end
 	team.balance = (team.balance or 0) + prize
 	team.results[#team.results + 1] = { day = save.day, pts = pts, src = tour.name }
-	if place == 1 then
+	if place == 1 and tour.kind ~= "qual" then
 		team.trophies[#team.trophies + 1] = { day = save.day, name = tour.name }
 		for i = 1, math.min(5, #team.roster) do
 			local p = save.players[team.roster[i]]
@@ -556,7 +727,21 @@ local function award(save, tour, teamId, place)
 		end
 	end
 	if teamId == save.userTeamId then
-		save.manager.score = (save.manager.score or 0) + pts + (place == 1 and math.floor(pts * 0.5) or 0)
+		save.userResults = save.userResults or {}
+		table.insert(save.userResults, 1, { day = save.day, tourId = tour.id, kind = tour.kind, tier = tour.tier, place = place, name = tour.name })
+		while #save.userResults > 40 do
+			table.remove(save.userResults)
+		end
+		Ledger.add(save, "prize", prize)
+		if tour.kind == "qual" then
+			if place <= 2 then
+				News.add(save, "Квалификация пройдена!", "Ваша команда прошла квалификацию и сыграет в основном этапе турнира «" .. (save.tours[tour.qualOf] and save.tours[tour.qualOf].name or "") .. "».", { kind = "match", important = true })
+			else
+				News.add(save, "Квалификация не пройдена", "В этот раз пробиться в основной этап не удалось.", { kind = "match" })
+			end
+			return
+		end
+		save.manager.score = (save.manager.score or 0) + math.floor((pts + (place == 1 and math.floor(pts * 0.5) or 0)) * (save.manager.scoreMul or 1))
 		if place == 1 then
 			save.manager.trophies = (save.manager.trophies or 0) + 1
 		end
@@ -724,7 +909,7 @@ function T.daily(save)
 	end
 	-- кубки: каждые 21 день, объявление за 14 дней
 	save.nextCupDay = save.nextCupDay or nextWeekday(10, 5)
-	while save.nextCupDay - 14 <= day do
+	while save.nextCupDay - 16 <= day do
 		storeRng(save, rng)
 		T.createCups(save, save.nextCupDay)
 		rng = rngOf(save)

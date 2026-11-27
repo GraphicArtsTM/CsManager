@@ -7,12 +7,15 @@ local Workspace = game:GetService("Workspace")
 local player = Players.LocalPlayer
 local Client = script.Parent
 local UI = require(Client:WaitForChild("UI"))
+local MapRender = require(Client:WaitForChild("MapRender"))
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Util = require(Shared:WaitForChild("Util"))
+local Maps = require(Shared:WaitForChild("Maps"))
 local Api = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Api")
 local ScreensFolder = Client:WaitForChild("Screens")
 
 local C = UI.C
+local Art = UI.Art
 
 pcall(function()
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
@@ -42,16 +45,39 @@ local gui = UI.make("ScreenGui", {
 	Parent = player:WaitForChild("PlayerGui"),
 })
 
+-- фоновая картинка: увеличенная тактическая карта под тёмной вуалью
 local backdrop = UI.frame(backGui, UDim2.new(), UDim2.new(1, 0, 1, 0), C.bg)
+local bgMap = UI.frame(backdrop, UDim2.new(0.5, 0, 0.5, 0), UDim2.new(1.25, 0, 1.25, 0), C.bg)
+bgMap.AnchorPoint = Vector2.new(0.5, 0.5)
+UI.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Width, Parent = bgMap })
+bgMap.Rotation = -8
+MapRender.draw(bgMap, Maps.IDS[math.random(1, #Maps.IDS)], { labels = false, siteSize = 200 })
+local veil = UI.frame(backdrop, UDim2.new(), UDim2.new(1, 0, 1, 0), Color3.fromRGB(12, 15, 20))
+veil.BackgroundTransparency = 0.18
+veil.ZIndex = 5
 UI.make("UIGradient", {
-	Color = ColorSequence.new(Color3.fromRGB(30, 36, 46), Color3.fromRGB(16, 19, 25)),
+	Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 150, 150)),
+	Transparency = NumberSequence.new(0.1, 0),
 	Rotation = 90,
-	Parent = backdrop,
+	Parent = veil,
 })
 
 local stage = UI.frame(gui, UDim2.new(0.5, 0, 0.5, 0), UDim2.new(0, 1280, 0, 720))
 stage.AnchorPoint = Vector2.new(0.5, 0.5)
 local scale = UI.make("UIScale", { Parent = stage })
+
+local App = {
+	UI = UI,
+	Util = Util,
+	Shared = Shared,
+	header = nil,
+	current = nil,
+	currentArgs = nil,
+	history = {},
+	stage = stage,
+	settings = { speed = 4, scale = 100, bubbles = true },
+	profile = nil,
+}
 
 local function rescale()
 	local vs = gui.AbsoluteSize
@@ -62,34 +88,27 @@ local function rescale()
 		end
 		vs = cam.ViewportSize
 	end
-	scale.Scale = math.max(0.3, math.min(vs.X / 1280, vs.Y / 720))
+	local userScale = (App.settings.scale or 100) / 100
+	scale.Scale = math.max(0.3, math.min(vs.X / 1280, vs.Y / 720) * math.min(userScale, 1))
 end
+App.rescale = rescale
 rescale()
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
 
 local topBar = UI.frame(stage, UDim2.new(), UDim2.new(1, 0, 0, 50), C.bg2)
-local content = UI.frame(stage, UDim2.new(0, 0, 0, 54), UDim2.new(1, 0, 1, -54 - 62))
-local bottomBar = UI.frame(stage, UDim2.new(0, 0, 1, -58), UDim2.new(1, 0, 0, 58), C.bg2)
+topBar.BackgroundTransparency = 0.05
+local content = UI.frame(stage, UDim2.new(0, 0, 0, 54), UDim2.new(1, 0, 1, -54 - 66))
+local bottomBar = UI.frame(stage, UDim2.new(0, 0, 1, -62), UDim2.new(1, 0, 0, 62), C.bg2)
+bottomBar.BackgroundTransparency = 0.05
 local overlay = UI.frame(stage, UDim2.new(), UDim2.new(1, 0, 1, 0))
 overlay.ZIndex = 20
 UI.overlayRoot = overlay
+App.content = content
+App.overlay = overlay
 
 ---------------------------------------------------------------------
 -- App API
 ---------------------------------------------------------------------
-local App = {
-	UI = UI,
-	Util = Util,
-	Shared = Shared,
-	header = nil,
-	current = nil,
-	currentArgs = nil,
-	history = {},
-	stage = stage,
-	content = content,
-	overlay = overlay,
-}
-
 local screens = {}
 local function screen(name)
 	if not screens[name] then
@@ -118,14 +137,18 @@ function App.call(action, args, silent)
 	return res.data
 end
 
--- вызов действия, которое возвращает {ok, err}
-function App.act(action, args, okText)
+-- вызов действия, которое возвращает {ok, err}; ошибки — во всплывающем окне
+function App.act(action, args, okText, asAlert)
 	local r = App.call(action, args)
 	if r == nil then
 		return false
 	end
 	if type(r) == "table" and r.ok == false then
-		UI.toast(r.err or "Не удалось", C.red)
+		if asAlert then
+			UI.alert(r.err or "Не удалось")
+		else
+			UI.toast(r.err or "Не удалось", C.red)
+		end
 		return false, r
 	end
 	if okText then
@@ -191,24 +214,84 @@ function App.openTeam(tid)
 	App.go("Org", { teamId = tid })
 end
 
--- полноэкранный режим (матч)
+-- полноэкранный режим (меню, матч)
 function App.setChrome(visible)
 	topBar.Visible = visible
 	bottomBar.Visible = visible
 	if visible then
 		content.Position = UDim2.new(0, 0, 0, 54)
-		content.Size = UDim2.new(1, 0, 1, -54 - 62)
+		content.Size = UDim2.new(1, 0, 1, -54 - 66)
 	else
 		content.Position = UDim2.new()
 		content.Size = UDim2.new(1, 0, 1, 0)
 	end
 end
 
+function App.toMenu()
+	local prof = App.call("toMenu")
+	App.header = nil
+	App.history = {}
+	App.setChrome(false)
+	App.go("Start", { profile = prof }, true)
+end
+
 ---------------------------------------------------------------------
--- Верхняя панель
+-- Настройки, помощь
 ---------------------------------------------------------------------
+function App.showSettings()
+	local box, close = UI.modal("Настройки", 460, 330)
+	local st = App.settings
+	local function row(y, label, options, current, onPick)
+		UI.text(box, label, UDim2.new(0, 0, 0, y), UDim2.new(1, 0, 0, 20), { TextColor3 = C.sub, TextSize = 13 })
+		local w = math.floor(420 / #options) - 4
+		for i, o in ipairs(options) do
+			UI.button(box, o[2], UDim2.new(0, (i - 1) * (w + 4), 0, y + 22), UDim2.new(0, w, 0, 30), o[1] == current and C.blue or C.panel2, function()
+				onPick(o[1])
+				close()
+				App.showSettings()
+			end, { TextSize = 13 })
+		end
+	end
+	row(0, "Скорость матча по умолчанию", { { 1, "1x" }, { 2, "2x" }, { 4, "4x" }, { 8, "8x" }, { 16, "16x" } }, st.speed, function(v)
+		st.speed = v
+		App.call("setSettings", { speed = v }, true)
+	end)
+	row(66, "Размер интерфейса", { { 80, "80%" }, { 90, "90%" }, { 100, "100%" } }, st.scale, function(v)
+		st.scale = v
+		App.call("setSettings", { scale = v }, true)
+		rescale()
+	end)
+	row(132, "Реплики игроков в матче", { { true, "Показывать" }, { false, "Скрыть" } }, st.bubbles, function(v)
+		st.bubbles = v
+		App.call("setSettings", { bubbles = v }, true)
+	end)
+	UI.button(box, "Готово", UDim2.new(0.5, -80, 1, -36), UDim2.new(0, 160, 0, 34), C.green, close)
+end
+
+function App.showHelp()
+	local box = UI.modal("Как играть", 720, 520)
+	local s = UI.scroll(box, UDim2.new(), UDim2.new(1, 0, 1, 0), 8)
+	local lines = {
+		"• «ПРОДОЛЖИТЬ» двигает время. Игра остановится в день матча, при важных новостях или если письмо требует ответа («НУЖЕН ОТВЕТ»).",
+		"• В начале каждого сезона выберите цели: обычные или высокие. Высокие дают больший бюджет, но владелец спросит строже. Следите за доверием владельца (клик по шкале вверху).",
+		"• Состав: первые 5 игроков — основа. Меняйте порядок кнопками ▲▼. Следите за энергией и настроением.",
+		"• Тактика: на каждой из 7 карт назначьте позиции в защите и атаке, выберите капитана и снайпера, настройте менталитет, темп, пуши, стаки и форс-баи.",
+		"• Тренировки: распределите фокус между механикой, менталом, маппулом, сыгранностью и отдыхом; выберите до 3 карт.",
+		"• Сыгранность растёт от тренировок; её предел зависит от общих языков, характеров и вашей дисциплины.",
+		"• Турниры: принимайте приглашения или проходите онлайн-квалификации. LAN-турниры стоят денег на перелёт и утомляют игроков; пересекающиеся по датам турниры совместить нельзя.",
+		"• В матче: вето карт, затем указания на раунд (выход на плент, раш, финт, стак, закупка) и тайм-ауты.",
+		"• Финансы: зарплаты, персонал и база стоят денег. Спонсоры, призовые и продажи игроков приносят доход.",
+		"• Навыки менеджера влияют на игру: тактика — на силу команды в матче, ментал — на настроение, молодёжь — на рост юниоров, дисциплина — на конфликты, мотивация — на реакцию на результаты, оценка — на точность скаутинга.",
+		"• Чем ниже стартовые навыки менеджера, тем выше множитель очков в глобальном рейтинге.",
+	}
+	for i, l in ipairs(lines) do
+		local t = UI.text(s, l, nil, UDim2.new(1, -10, 0, 0), { TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, TextTruncate = Enum.TextTruncate.None, LayoutOrder = i, TextYAlignment = Enum.TextYAlignment.Top })
+		t.ZIndex = 32
+	end
+end
+
 local function openMenu()
-	local box, close = UI.modal("Меню", 380, 330)
+	local box, close = UI.modal("Меню", 380, 380)
 	local y = 0
 	local function item(text, color, fn)
 		UI.button(box, text, UDim2.new(0, 0, 0, y), UDim2.new(1, 0, 0, 38), color or C.panel2, function()
@@ -228,43 +311,14 @@ local function openMenu()
 	item("Глобальный рейтинг менеджеров", nil, function()
 		App.go("Rankings", { tab = "managers" })
 	end)
-	item("Как играть", nil, function()
-		App.showHelp()
-	end)
-	item("Новая карьера", C.red, function()
-		UI.confirm("Начать новую карьеру? Текущее сохранение будет удалено (очки в глобальном рейтинге сохранятся).", function()
-			App.call("restartCareer")
-			App.header = nil
-			App.history = {}
-			App.go("Start", nil, true)
-			App.setChrome(false)
-		end, "Начать заново")
-	end)
+	item("Настройки", nil, App.showSettings)
+	item("Как играть", nil, App.showHelp)
+	item("Сохранить и выйти в меню", C.orange, App.toMenu)
 end
 
-function App.showHelp()
-	local box = UI.modal("Как играть", 720, 520)
-	local s = UI.scroll(box, UDim2.new(), UDim2.new(1, 0, 1, 0), 8)
-	local lines = {
-		"• Нажимайте «ПРОДОЛЖИТЬ», чтобы двигать время. Игра остановится в день матча или при важных новостях.",
-		"• Состав: первые 5 игроков — основа. Меняйте порядок кнопками ▲▼. Следите за энергией и настроением.",
-		"• Тактика: для каждой из 7 карт назначьте позиции в защите (якоря, ротаторы, мид) и в атаке (энтри, саппорт, люркер, клоузер). Учитывайте рейтинг игрока на позиции и его отношение к карте.",
-		"• Выберите капитана (IGL) и снайпера. Капитан с высоким лидерством и видением игры усиливает всю команду.",
-		"• Настройте менталитет, темп атаки, пуши и стаки в защите, частоту форс-баев.",
-		"• Тренировки: распределяйте фокус между механикой, менталом, маппулом, сыгранностью и отдыхом. Выберите до 3 карт для отработки.",
-		"• Сыгранность растёт от тренировок и времени вместе; её предел зависит от общих языков и характеров игроков.",
-		"• Турниры: принимайте приглашения с умом — далёкие перелёты отнимают энергию.",
-		"• В матче: вето карт, затем наблюдайте за раундами. Давайте указания на следующий раунд (выход на плент, раш, финт, стак, закупка) и берите тайм-ауты, чтобы сбить серию соперника.",
-		"• Финансы: зарплаты, персонал и инфраструктура стоят денег. Спонсоры и призовые приносят доход. Не уходите в минус — владелец следит!",
-		"• Скаутинг: отправляйте скаутов изучать игроков, чтобы узнать точные навыки и потенциал. Выкупайте контракты и ведите переговоры.",
-		"• Очки менеджера (за трофеи и рейтинг) попадают в глобальную таблицу лидеров среди всех игроков Roblox.",
-	}
-	for i, l in ipairs(lines) do
-		local t = UI.text(s, l, nil, UDim2.new(1, -10, 0, 0), { TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, TextTruncate = Enum.TextTruncate.None, LayoutOrder = i, TextYAlignment = Enum.TextYAlignment.Top })
-		t.ZIndex = 32
-	end
-end
-
+---------------------------------------------------------------------
+-- Верхняя панель
+---------------------------------------------------------------------
 renderTop = function()
 	UI.clear(topBar)
 	local h = App.header
@@ -274,21 +328,24 @@ renderTop = function()
 	UI.button(topBar, "◀", UDim2.new(0, 8, 0, 10), UDim2.new(0, 30, 0, 30), C.panel, function()
 		App.back()
 	end)
-	UI.text(topBar, h.weekday, UDim2.new(0, 48, 0, 6), UDim2.new(0, 150, 0, 18), { TextSize = 12, TextColor3 = C.sub, Font = UI.LIGHT })
-	UI.text(topBar, h.date, UDim2.new(0, 48, 0, 24), UDim2.new(0, 160, 0, 20), { Font = UI.BOLD, TextSize = 14 })
-	-- баланс
-	local bal = UI.frame(topBar, UDim2.new(0, 205, 0, 11), UDim2.new(0, 130, 0, 28), C.bg)
-	UI.corner(bal, 4)
+	UI.avatar(topBar, h.manager and h.manager.avatar or "me", UDim2.new(0, 44, 0, 7), 36)
+	UI.text(topBar, h.weekday, UDim2.new(0, 88, 0, 6), UDim2.new(0, 120, 0, 18), { TextSize = 12, TextColor3 = C.sub, Font = UI.LIGHT })
+	UI.text(topBar, h.date, UDim2.new(0, 88, 0, 24), UDim2.new(0, 130, 0, 20), { Font = UI.BOLD, TextSize = 14 })
+	local bal = UI.button(topBar, Util.money(h.balance), UDim2.new(0, 218, 0, 11), UDim2.new(0, 124, 0, 28), C.bg, function()
+		App.go("Finances")
+	end, { Font = UI.BOLD, TextColor3 = UI.moneyColor(h.balance) })
 	UI.stroke(bal, h.balance >= 0 and C.greenD or C.red)
-	UI.text(bal, Util.money(h.balance), UDim2.new(), UDim2.new(1, 0, 1, 0), { TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = UI.moneyColor(h.balance), Font = UI.BOLD })
-	-- доверие владельца
-	UI.text(topBar, "Доверие владельца", UDim2.new(0, 350, 0, 6), UDim2.new(0, 150, 0, 16), { TextSize = 11, TextColor3 = C.sub })
+	-- доверие владельца (клик — экран владельца)
 	local secCol = h.security >= 60 and C.green or (h.security >= 30 and C.yellow or C.red)
-	UI.bar(topBar, h.security / 100, secCol, UDim2.new(0, 350, 0, 26), UDim2.new(0, 150, 0, 10))
-	-- новости
-	UI.button(topBar, "Новости" .. (h.unread > 0 and ("  (" .. h.unread .. ")") or ""), UDim2.new(0, 520, 0, 10), UDim2.new(0, 130, 0, 30), h.unread > 0 and C.red or C.panel, function()
-		App.go("Home")
+	local sec = UI.button(topBar, "", UDim2.new(0, 352, 0, 8), UDim2.new(0, 160, 0, 34), C.panel, function()
+		App.go("Board")
 	end)
+	UI.text(sec, "Доверие владельца", UDim2.new(0, 8, 0, 2), UDim2.new(1, -16, 0, 14), { TextSize = 11, TextColor3 = C.sub })
+	UI.bar(sec, h.security / 100, secCol, UDim2.new(0, 8, 0, 20), UDim2.new(1, -16, 0, 8))
+	-- новости
+	UI.button(topBar, "✉ Новости" .. (h.unread > 0 and ("  (" .. h.unread .. ")") or ""), UDim2.new(0, 522, 0, 10), UDim2.new(0, 132, 0, 30), h.unread > 0 and C.red or C.panel, function()
+		App.go("Home")
+	end, { TextSize = 13 })
 	-- рейтинг
 	local rk = UI.button(topBar, "", UDim2.new(0, 664, 0, 10), UDim2.new(0, 150, 0, 30), C.panel, function()
 		App.go("Rankings")
@@ -300,14 +357,15 @@ renderTop = function()
 	-- следующий матч
 	local nm = h.nextMatch
 	if nm then
-		UI.text(topBar, tostring(nm.days), UDim2.new(0, 830, 0, 4), UDim2.new(0, 40, 0, 22), { Font = UI.BOLD, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Center })
-		UI.text(topBar, "ДНЕЙ", UDim2.new(0, 830, 0, 26), UDim2.new(0, 40, 0, 16), { TextSize = 10, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Center })
-		UI.teamBadge(topBar, { short = nm.oppShort, color = nm.oppColor }, UDim2.new(0, 878, 0, 10), 30)
-		UI.text(topBar, "СЛЕДУЮЩИЙ МАТЧ", UDim2.new(0, 914, 0, 6), UDim2.new(0, 260, 0, 14), { TextSize = 10, TextColor3 = C.sub })
-		UI.text(topBar, nm.opp, UDim2.new(0, 914, 0, 22), UDim2.new(0, 260, 0, 20), { Font = UI.BOLD, TextSize = 14 })
+		UI.text(topBar, tostring(nm.days), UDim2.new(0, 826, 0, 4), UDim2.new(0, 40, 0, 22), { Font = UI.BOLD, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Center })
+		UI.text(topBar, "ДНЕЙ", UDim2.new(0, 826, 0, 26), UDim2.new(0, 40, 0, 16), { TextSize = 10, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Center })
+		UI.teamBadge(topBar, { short = nm.oppShort, color = nm.oppColor, emblem = nm.oppEmblem }, UDim2.new(0, 872, 0, 10), 30)
+		UI.text(topBar, "СЛЕДУЮЩИЙ МАТЧ", UDim2.new(0, 908, 0, 6), UDim2.new(0, 260, 0, 14), { TextSize = 10, TextColor3 = C.sub })
+		UI.text(topBar, nm.opp, UDim2.new(0, 908, 0, 22), UDim2.new(0, 260, 0, 20), { Font = UI.BOLD, TextSize = 14 })
 	else
-		UI.text(topBar, "Нет запланированных матчей", UDim2.new(0, 840, 0, 14), UDim2.new(0, 300, 0, 22), { TextColor3 = C.sub, TextSize = 13 })
+		UI.text(topBar, "Нет запланированных матчей", UDim2.new(0, 836, 0, 14), UDim2.new(0, 300, 0, 22), { TextColor3 = C.sub, TextSize = 13 })
 	end
+	UI.button(topBar, "?", UDim2.new(1, -84, 0, 10), UDim2.new(0, 34, 0, 30), C.panel, App.showHelp, { TextSize = 16, Font = UI.BOLD })
 	UI.button(topBar, "☰", UDim2.new(1, -44, 0, 10), UDim2.new(0, 34, 0, 30), C.panel, openMenu, { TextSize = 18 })
 end
 
@@ -315,16 +373,16 @@ end
 -- Нижняя панель
 ---------------------------------------------------------------------
 local NAV = {
-	{ "Home", "Главная" },
-	{ "Tournaments", "Турниры" },
-	{ "Squad", "Состав" },
-	{ "Tactics", "Тактика" },
-	{ "Practice", "Тренировки" },
-	{ "Staff", "Персонал" },
-	{ "Scouting", "Скаутинг" },
-	{ "Finances", "Финансы" },
-	{ "Org", "Организация" },
-	{ "Facilities", "База" },
+	{ "Home", "Главная", "🏠" },
+	{ "Tournaments", "Турниры", "🏆" },
+	{ "Squad", "Состав", "👥" },
+	{ "Tactics", "Тактика", "♟️" },
+	{ "Practice", "Тренировки", "🎯" },
+	{ "Staff", "Персонал", "🧑‍🏫" },
+	{ "Scouting", "Скаутинг", "🔍" },
+	{ "Finances", "Финансы", "💰" },
+	{ "Org", "Организация", "🏢" },
+	{ "Facilities", "База", "🏗️" },
 }
 
 local busy = false
@@ -342,6 +400,10 @@ local function doContinue()
 		App.go("PreMatch")
 		return
 	end
+	if h and h.mustRespond then
+		App.go("Home", { pending = true })
+		return
+	end
 	busy = true
 	renderBottom()
 	local r = App.call("continue")
@@ -354,6 +416,8 @@ local function doContinue()
 			App.go("PreMatch")
 		elseif r.result == "fired" then
 			App.showFired()
+		elseif r.result == "respond" then
+			App.go("Home", { pending = true }, App.current == "Home")
 		elseif r.result == "news" then
 			App.go("Home", nil, App.current == "Home")
 		else
@@ -368,35 +432,41 @@ renderBottom = function()
 	UI.clear(bottomBar)
 	navButtons = {}
 	local w = 92
+	local h = App.header
 	for i, n in ipairs(NAV) do
-		local b = UI.button(bottomBar, n[2], UDim2.new(0, 6 + (i - 1) * (w + 2), 0, 6), UDim2.new(0, w, 0, 46), (App.current == n[1]) and C.panel2 or C.bg2, function()
+		local b = UI.button(bottomBar, "", UDim2.new(0, 6 + (i - 1) * (w + 2), 0, 5), UDim2.new(0, w, 0, 52), (App.current == n[1]) and C.panel2 or C.bg2, function()
 			App.history = {}
 			App.go(n[1])
-		end, { TextSize = 12 })
+		end)
+		UI.text(b, n[3], UDim2.new(0, 0, 0, 3), UDim2.new(1, 0, 0, 24), { TextSize = 18, TextXAlignment = Enum.TextXAlignment.Center })
+		UI.text(b, n[2], UDim2.new(0, 0, 0, 29), UDim2.new(1, 0, 0, 18), { TextSize = 11, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = (App.current == n[1]) and C.text or C.sub })
+		local count = h and h.badges and h.badges[n[1]]
+		if count and count > 0 then
+			local dot = UI.frame(b, UDim2.new(0.5, 10, 0, 2), UDim2.new(0, 18, 0, 18), C.red)
+			UI.corner(dot, 9)
+			UI.text(dot, count > 9 and "9+" or tostring(count), UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 10, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center })
+		end
 		navButtons[n[1]] = b
 	end
-	local h = App.header
 	local label, color = "ПРОДОЛЖИТЬ", C.green
 	if busy then
 		label, color = "...", C.greenD
-	elseif h and h.matchToday then
-		label, color = "К МАТЧУ", C.orange
 	elseif h and h.fired then
 		label, color = "ВЫ УВОЛЕНЫ", C.red
+	elseif h and h.matchToday then
+		label, color = "К МАТЧУ", C.orange
+	elseif h and h.mustRespond then
+		label, color = "НУЖЕН ОТВЕТ", C.red
 	end
-	UI.button(bottomBar, label, UDim2.new(1, -250, 0, 6), UDim2.new(0, 240, 0, 46), color, doContinue, { Font = UI.BOLD, TextSize = 18 })
+	UI.button(bottomBar, label, UDim2.new(1, -250, 0, 8), UDim2.new(0, 240, 0, 46), color, doContinue, { Font = UI.BOLD, TextSize = 18 })
 end
 
 function App.showFired()
 	local box, close = UI.modal("Вы уволены", 460, 220)
 	UI.text(box, "Владелец решил расстаться с вами. Ваши очки менеджера сохранены в глобальном рейтинге. Начните новую карьеру!", UDim2.new(), UDim2.new(1, 0, 0, 90), { TextWrapped = true, TextTruncate = Enum.TextTruncate.None })
-	UI.button(box, "Новая карьера", UDim2.new(0, 0, 1, -38), UDim2.new(1, 0, 0, 38), C.green, function()
+	UI.button(box, "В главное меню", UDim2.new(0, 0, 1, -38), UDim2.new(1, 0, 0, 38), C.green, function()
 		close()
-		App.call("restartCareer")
-		App.header = nil
-		App.history = {}
-		App.setChrome(false)
-		App.go("Start", nil, true)
+		App.toMenu()
 	end)
 end
 
@@ -410,8 +480,7 @@ function App.showMatchSummary(sum)
 	end
 	local box, close = UI.modal(sum.won and "Победа!" or "Поражение", 520, 330)
 	UI.text(box, sum.score[1] .. " : " .. sum.score[2], UDim2.new(), UDim2.new(1, 0, 0, 50), { Font = UI.BOLD, TextSize = 40, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = sum.won and C.green or C.red })
-	UI.text(box, "против " .. sum.opp .. " · " .. sum.tour, UDim2.new(), UDim2.new(1, 0, 0, 20), { Position = UDim2.new(0, 0, 0, 52), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.sub })
-	local Maps = require(Shared:WaitForChild("Maps"))
+	UI.text(box, "против " .. sum.opp .. " · " .. sum.tour, UDim2.new(0, 0, 0, 52), UDim2.new(1, 0, 0, 20), { TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.sub })
 	for i, m in ipairs(sum.maps or {}) do
 		UI.text(box, Maps.name(m.map) .. ":  " .. m.user .. " - " .. m.opp, UDim2.new(0, 0, 0, 80 + i * 26), UDim2.new(1, 0, 0, 24), { TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = m.user > m.opp and C.green or C.red })
 	end
@@ -427,7 +496,7 @@ function App.startCareer(header)
 	App.setChrome(true)
 	renderTop()
 	renderBottom()
-	App.go("Home", nil, true)
+	App.go("Home", header and header.mustRespond and { pending = true } or nil, true)
 end
 
 ---------------------------------------------------------------------
@@ -445,8 +514,12 @@ for _ = 1, 5 do
 	task.wait(1)
 end
 loading:Destroy()
-if init and init.hasSave and init.header then
-	App.startCareer(init.header)
-else
-	App.go("Start", { storeOk = init and init.storeOk }, true)
+if init and init.profile then
+	App.profile = init.profile
+	for k, v in pairs(init.profile.settings or {}) do
+		App.settings[k] = v
+	end
+	rescale()
 end
+App.storeOk = init and init.storeOk
+App.go("Start", { profile = init and init.profile, storeOk = init and init.storeOk }, true)

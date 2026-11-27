@@ -291,6 +291,9 @@ function Transfers.confirm(save, pid)
 		return false, "Лимит звёзд в команде"
 	end
 	team.balance = team.balance - total
+	local Ledger = require(script.Parent.Ledger)
+	Ledger.add(save, "buyoutOut", fee)
+	Ledger.add(save, "signOn", offer.bonus)
 	local isNew = p.teamId ~= team.id
 	if isNew then
 		if p.teamId then

@@ -22,7 +22,13 @@ while save.day < 400 and guard < 2000 do
     end
   end
   local r = Career.continue(save)
-  if r == "match" then
+  if r == "respond" then
+    local News = require(script.Parent.News)
+    local it = News.pending(save)
+    if it.action.type == "goals" then Career.Board.commit(save, (save.day % 2 == 0) and "regular" or "high")
+    elseif it.action.type == "bid" then Career.respondBid(save, it.action.bidId, false) end
+    it.done = true
+  elseif r == "match" then
     local live = Live.create(save)
     local vs = Live.vetoState(save, live)
     if vs.userTurn then
@@ -44,6 +50,15 @@ while save.day < 400 and guard < 2000 do
 end
 local t = save.teams[save.userTeamId]
 print("day", save.day, Calendar.format(save.day), "matches", matches, "wins", wins, "rank", t.rank, "pts", t.points, "balance", t.balance, "security", save.board.security, "time", os.clock()-t0)
+local Board = Career.Board
+local bv = Board.view(save)
+for _, it in ipairs(bv.items) do print("BOARD", it.name, it.grade, it.text) end
+for _, h in ipairs(bv.history) do print("SEASON", h.season, h.grade, h.level) end
+local quals, myq = 0, 0
+for _, id in ipairs(save.tourOrder) do local t = save.tours[id] if t.kind == "qual" then quals = quals + 1 if Util.find(t.teams, save.userTeamId) then myq = myq + 1 end end end
+print("quals", quals, "user quals", myq)
+local L = require(script.Parent.Ledger).year(save)
+for k, v in pairs(L) do io.write(k, "=", v, " ") end print()
 print("tours", #save.tourOrder, "inbox", #save.inbox, "players", Util.count(save.players))
 for i = 1, 10 do local tm = save.teams[save.rankingOrder[i]] print(i, tm.name, tm.region, tm.points, string.format("%.1f", tm.quality)) end
 -- transfers smoke

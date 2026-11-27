@@ -23,19 +23,40 @@ run("src/client/App.client.lua")
 check("запуск")
 
 assert(Mock.hasText("CLUTCH"), "нет титульного экрана")
-Mock.click("Встать у руля команды")
+Mock.click("НОВАЯ КАРЬЕРА")
+check("слоты")
+Mock.click("Начать здесь")
+Mock.click("Выбрать команду")
 check("выбор команды")
-Mock.click("Любители")
-Mock.click("Любой уровень")
--- первая строка таблицы команд
-local rows = Mock.findButtons("Европа")
+Mock.click("Любительские")
+Mock.click("Все", 1)
+local rows = {}
+for _, b in ipairs(Mock.findButtons("#", true)) do
+	if rawget(b, "_props").Size and rawget(b, "_props").Size.yo == 28 then
+		rows[#rows + 1] = b
+	end
+end
 assert(#rows > 0, "нет строк команд")
-local ev = rawget(rows[#rows], "_props").MouseButton1Click
-ev:Fire()
+rawget(rows[12], "_props").MouseButton1Click:Fire()
 check("предпросмотр команды")
-Mock.click("НАЧАТЬ КАРЬЕРУ")
+Mock.click("Продолжить")
+check("создание менеджера")
+Mock.click("Слабые")
+Mock.click("+", 1)
+Mock.click("▶", 1)
+for _, o in ipairs(Mock.playerGui:GetDescendants()) do
+	if rawget(o, "ClassName") == "TextBox" and rawget(o, "_props").PlaceholderText == "Ваше имя" then
+		o.Text = "Тестовый Менеджер"
+	end
+end
+Mock.click("НАЧАТЬ ИГРУ")
 check("старт карьеры")
+assert(Mock.hasText("НУЖЕН ОТВЕТ"), "нет обязательного ответа на цели")
+Mock.click("ОБЫЧНЫЕ ЦЕЛИ")
+check("цели сезона")
 assert(Mock.hasText("ПРОДОЛЖИТЬ"), "нет кнопки продолжить")
+Mock.click("Доверие владельца")
+check("экран владельца")
 
 local NAV = { "Турниры", "Состав", "Тактика", "Тренировки", "Персонал", "Скаутинг", "Финансы", "Организация", "База", "Главная" }
 for _, n in ipairs(NAV) do
@@ -94,10 +115,24 @@ end
 
 -- финансы, база
 Mock.click("Финансы")
+Mock.click("Предложения")
+check("финансы: окно предложений")
 if #Mock.findButtons("Принять") > 0 then
 	Mock.click("Принять")
 end
 check("финансы: спонсор")
+Mock.click("● Месяц")
+check("финансы: год")
+Mock.click("Турниры")
+Mock.click("Только доступные")
+check("турниры: фильтр")
+if #Mock.findButtons("📝") > 0 then
+	Mock.click("📝")
+	if #Mock.findButtons("Записаться", true) > 0 then
+		Mock.click("Записаться", -1)
+	end
+end
+check("турниры: запись")
 Mock.click("База")
 check("база")
 
@@ -115,12 +150,22 @@ for i = 1, 60 do
 		reachedMatch = true
 		break
 	end
-	-- принимаем приглашения
+	-- отвечаем на письма и приглашения
 	Mock.click("Главная")
-	while #Mock.findButtons("Принять приглашение") > 0 do
-		Mock.click("Принять приглашение")
+	for _ = 1, 5 do
+		if #Mock.findButtons("Принять приглашение") > 0 then
+			Mock.click("Принять приглашение")
+		elseif #Mock.findButtons("ОБЫЧНЫЕ ЦЕЛИ") > 0 then
+			Mock.click("ОБЫЧНЫЕ ЦЕЛИ")
+		elseif #Mock.findButtons("Отклонить") > 0 then
+			Mock.click("Отклонить")
+		end
 	end
-	Mock.click("ПРОДОЛЖИТЬ")
+	if #Mock.findButtons("ПРОДОЛЖИТЬ") > 0 then
+		Mock.click("ПРОДОЛЖИТЬ")
+	elseif #Mock.findButtons("НУЖЕН ОТВЕТ") > 0 then
+		Mock.click("НУЖЕН ОТВЕТ")
+	end
 	check("продолжить #" .. i)
 end
 assert(reachedMatch, "не дошли до матча")
@@ -174,7 +219,7 @@ Mock.click("ЗАВЕРШИТЬ МАТЧ")
 check("итог матча")
 assert(Mock.hasText("Продолжить"), "нет окна итогов")
 Mock.click("Продолжить")
-Mock.click("ПРОДОЛЖИТЬ")
+if #Mock.findButtons("ПРОДОЛЖИТЬ") > 0 then Mock.click("ПРОДОЛЖИТЬ") end
 check("после матча")
 
 -- сохранение
@@ -188,26 +233,42 @@ for k in pairs(Mock.memStore) do
 	end
 end
 assert(saved, "сохранение не записано")
--- новая карьера: своя организация
+-- выход в меню и загрузка
 Mock.click("☰")
-Mock.click("Новая карьера")
-Mock.click("Начать заново", -1)
-check("сброс карьеры")
-Mock.click("Создать организацию")
+Mock.click("Сохранить и выйти в меню")
+check("главное меню")
+assert(Mock.hasText("ПРОДОЛЖИТЬ"), "нет продолжения в меню")
+Mock.click("ЗАГРУЗИТЬ ИГРУ")
+Mock.click("Загрузить", -1)
+check("загрузка слота")
+Mock.click("☰")
+Mock.click("Сохранить и выйти в меню")
+-- своя организация во втором слоте
+Mock.click("НОВАЯ КАРЬЕРА")
+Mock.click("Начать здесь")
+Mock.click("Создать команду")
 check("экран создания")
 for _, o in ipairs(Mock.playerGui:GetDescendants()) do
 	if rawget(o, "ClassName") == "TextBox" then
 		local ph = rawget(o, "_props").PlaceholderText or ""
-		if ph:find("Northern", 1, true) then
+		if ph:find("Северное", 1, true) then
 			o.Text = "Северное Сияние"
 		elseif ph == "NRL" then
 			o.Text = "SVS"
 		end
 	end
 end
-Mock.click("ОСНОВАТЬ")
+Mock.click("🦅")
+Mock.click("Далее: менеджер")
+for _, o in ipairs(Mock.playerGui:GetDescendants()) do
+	if rawget(o, "ClassName") == "TextBox" and rawget(o, "_props").PlaceholderText == "Ваше имя" then
+		o.Text = "Второй"
+	end
+end
+Mock.click("НАЧАТЬ ИГРУ")
 check("своя организация")
 assert(Mock.hasText("Северное Сияние"), "название организации не применено")
+Mock.click("ОБЫЧНЫЕ ЦЕЛИ")
 Mock.click("Организация")
 check("экран организации (своя)")
 print("ВСЕ ПРОВЕРКИ ПРОЙДЕНЫ")

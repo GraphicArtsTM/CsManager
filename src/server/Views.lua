@@ -9,6 +9,7 @@ local News = require(script.Parent.News)
 local Career = require(script.Parent.Career)
 local Tournaments = require(script.Parent.Tournaments)
 local Transfers = require(script.Parent.Transfers)
+local Ledger = require(script.Parent.Ledger)
 
 local Views = {}
 
@@ -57,7 +58,7 @@ function Views.teamRef(save, tid)
 	if not t then
 		return nil
 	end
-	return { id = t.id, name = t.name, short = t.short, color = t.color, rank = t.rank, country = t.country, region = t.region }
+	return { id = t.id, name = t.name, short = t.short, color = t.color, emblem = t.emblem, rank = t.rank, country = t.country, region = t.region }
 end
 
 local function avgRating(p)
@@ -122,6 +123,7 @@ function Views.header(save)
 			opp = opp and opp.name or "Будет определён",
 			oppShort = opp and opp.short or "?",
 			oppColor = opp and opp.color or { 120, 120, 120 },
+			oppEmblem = opp and opp.emblem or nil,
 			tour = tour.name,
 			bo = m.bo,
 		}
@@ -140,6 +142,18 @@ function Views.header(save)
 		unread = News.unread(save),
 		fired = save.manager.fired == true,
 		managerScore = save.manager.score or 0,
+		mustRespond = News.pending(save) ~= nil,
+		manager = { name = save.manager.name or "Менеджер", avatar = save.manager.avatar, nation = save.manager.nation },
+		badges = (function()
+			local invites = 0
+			for _, id in ipairs(save.tourOrder) do
+				local t = save.tours[id]
+				if t.status == "invite" and t.invites[team.id] == "pending" then
+					invites = invites + 1
+				end
+			end
+			return { Home = News.unread(save), Finances = #(save.sponsorOffers or {}), Tournaments = invites, Scouting = #save.scouting }
+		end)(),
 	}
 end
 
@@ -159,6 +173,8 @@ function Views.home(save)
 			read = it.read,
 			action = it.action,
 			done = it.done,
+			sender = it.sender,
+			mustRespond = it.mustRespond and not it.done,
 		}
 	end
 	local upcoming = {}
@@ -186,7 +202,10 @@ function Views.home(save)
 		inbox = inbox,
 		upcoming = upcoming,
 		recent = recent,
-		board = { target = save.board.targetRank, security = math.floor(save.board.security) },
+		board = { target = save.board.goals and save.board.goals.points or nil, level = save.board.goals and save.board.goals.level or nil, security = math.floor(save.board.security) },
+		offer = save.board.offer,
+		manager = { name = save.manager.name, avatar = save.manager.avatar },
+		owner = Career.Board.ownerName(save),
 		cohesion = math.floor(team.cohesion),
 		chemCap = chem.cap,
 		rank = team.rank,
@@ -538,7 +557,21 @@ function Views.finances(save)
 	for _, h in ipairs(save.finHistory or {}) do
 		hist[#hist + 1] = { date = Calendar.formatShort(h.day), net = h.net, balance = h.balance }
 	end
+	local L = Ledger.year(save)
+	local yIn, yOut = {}, {}
+	for _, k in ipairs(Ledger.KEYS_IN) do
+		yIn[#yIn + 1] = { name = k[2], v = L[k[1]] or 0 }
+	end
+	for _, k in ipairs(Ledger.KEYS_OUT) do
+		yOut[#yOut + 1] = { name = k[2], v = L[k[1]] or 0 }
+	end
 	return {
+		year = Calendar.yearOf(save.day),
+		yearIn = yIn,
+		yearOut = yOut,
+		teamRep = Util.round(team.rep or 0, 0.5),
+		branding = team.facilities.branding or 0,
+		team = Views.teamRef(save, team.id),
 		balance = team.balance,
 		breakdown = b,
 		sponsors = sponsors,
@@ -634,8 +667,19 @@ function Views.tournaments(save)
 	for i = #save.tourOrder, 1, -1 do
 		local tour = save.tours[save.tourOrder[i]]
 		local mine = Util.find(tour.teams, uid) ~= nil
-		local include = mine or tour.kind ~= "league" or tour.div == 1
+		local include = mine or (tour.kind ~= "league" and tour.kind ~= "qual") or tour.div == 1 or tour.invites[uid] ~= nil
+		if tour.kind == "qual" and not mine then
+			local r = save.teams[uid].rank or 999
+			include = tour.invites[uid] ~= nil or (r >= tour.band[1] and r <= tour.band[2])
+		end
 		if include then
+			local elig = "Все"
+			if tour.band then
+				elig = tour.band[2] >= 999 and ("#" .. tour.band[1] .. "+") or ("#" .. tour.band[1] .. "–" .. tour.band[2])
+			elseif tour.kind == "league" then
+				elig = "Регион"
+			end
+			local conflict = (tour.status == "invite" and tour.invites[uid] ~= "accepted") and Tournaments.conflictFor(save, tour) or nil
 			list[#list + 1] = {
 				id = tour.id,
 				name = tour.name,
@@ -643,12 +687,22 @@ function Views.tournaments(save)
 				tier = tour.tier,
 				status = tour.status,
 				start = Calendar.format(tour.startDay),
+				dates = Calendar.formatShort(tour.startDay) .. " – " .. Calendar.formatShort(tour.endDay or tour.startDay),
+				deadline = tour.deadline and Calendar.formatShort(tour.deadline) or nil,
+				rep = Tournaments.reputation(tour),
+				online = Tournaments.isOnline(tour),
+				regionCode = tour.region,
+				teamsCount = (#tour.teams > 0) and #tour.teams or (tour.kind == "qual" and 8 or 16),
+				elig = elig,
+				travelCost = Tournaments.travelCost(save, tour),
+				fee = Tournaments.entryFee(tour),
+				conflict = conflict and conflict.name or nil,
 				startDay = tour.startDay,
 				region = Config.REGION_BY_ID[tour.region] and Config.REGION_BY_ID[tour.region].name or "",
 				prize = tour.prize,
 				mine = mine,
 				invite = tour.invites[uid],
-				canRegister = tour.status == "invite" and (tour.invites[uid] ~= nil or tour.tier == 4),
+				canRegister = tour.status == "invite" and (tour.invites[uid] ~= nil or tour.tier == 4 or (tour.kind == "qual" and save.teams[uid].rank and save.teams[uid].rank >= tour.band[1] and save.teams[uid].rank <= tour.band[2] and not (save.tours[tour.qualOf] and save.tours[tour.qualOf].invites[uid] ~= nil))),
 				winner = tour.winner and save.teams[tour.winner] and save.teams[tour.winner].name or nil,
 				travel = Config.TRAVEL[save.teams[uid].region][tour.region] or 0,
 			}
@@ -744,6 +798,11 @@ function Views.rankings(save)
 			region = Config.REGION_BY_ID[t.region].name,
 			points = t.points,
 			stars = #lineup > 0 and Util.round(avg / #lineup, 0.5) or 0,
+			repStars = Util.round(t.rep or 0, 0.5),
+			emblem = t.emblem,
+			country = t.country,
+			countryName = Config.COUNTRY_BY_CODE[t.country] and Config.COUNTRY_BY_CODE[t.country].name or t.country,
+			regionCode = t.region,
 			isUser = tid == save.userTeamId,
 		}
 	end

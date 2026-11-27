@@ -20,10 +20,14 @@ return function(App, root, args)
 
 	-- левая колонка
 	local _, leftC = UI.panel(root, UDim2.new(0, 10, 0, 6), UDim2.new(0, 280, 1, -12))
-	UI.flag(leftC, d.row.country, UDim2.new(0, 14, 0, 14))
-	UI.text(leftC, d.nick, UDim2.new(0, 46, 0, 8), UDim2.new(1, -60, 0, 28), { Font = UI.BOLD, TextSize = 20 })
-	UI.starRange(leftC, d.row.stars, UDim2.new(0, 14, 0, 42), 16)
-	UI.text(leftC, d.message, UDim2.new(0, 14, 0, 66), UDim2.new(1, -28, 0, 60), { TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = d.agreed and C.green or C.text })
+	UI.avatar(leftC, d.pid, UDim2.new(0, 14, 0, 8), 56)
+	UI.flag(leftC, d.row.country, UDim2.new(0, 80, 0, 14))
+	UI.text(leftC, d.nick, UDim2.new(0, 110, 0, 8), UDim2.new(1, -124, 0, 28), { Font = UI.BOLD, TextSize = 20 })
+	UI.starRange(leftC, d.row.stars, UDim2.new(0, 80, 0, 40), 16)
+	-- облачко с репликой
+	local bub = UI.frame(leftC, UDim2.new(0, 14, 0, 72), UDim2.new(1, -28, 0, 56), C.panel2)
+	UI.corner(bub, 6)
+	UI.text(bub, d.message, UDim2.new(0, 10, 0, 6), UDim2.new(1, -20, 1, -12), { TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = d.agreed and C.green or C.text })
 	UI.title(leftC, "Терпение", UDim2.new(0, 14, 0, 130))
 	UI.bar(leftC, math.min(1, d.patience / 5), d.patience > 1 and C.green or C.red, UDim2.new(0, 14, 0, 150), UDim2.new(1, -28, 0, 8))
 	UI.title(leftC, "Что влияет на интерес (" .. tostring(d.interest) .. "%)", UDim2.new(0, 14, 0, 172), UDim2.new(1, -28, 0, 16))

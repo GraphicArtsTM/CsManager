@@ -5,50 +5,77 @@ local function run(path)
 	local co = coroutine.create(chunk)
 	assert(coroutine.resume(co))
 end
+local function firstRow(h)
+	for _, b in ipairs(Mock.findButtons("", true)) do
+		local sz = rawget(b, "_props").Size
+		if sz and sz.yo == h and rawget(b, "_props").Text == "" then
+			return b
+		end
+	end
+end
 run("src/server/Main.server.lua")
 run("src/client/App.client.lua")
-Mock.snap("01_start.png")
-Mock.click("Встать у руля команды")
-local rows = Mock.findButtons("Европа")
-rawget(rows[3], "_props").MouseButton1Click:Fire()
-Mock.snap("02_team_select.png")
-Mock.click("НАЧАТЬ КАРЬЕРУ")
-Mock.snap("03_home.png")
-local list = { { "Состав", "04_squad.png" }, { "Тактика", "05_tactics.png" }, { "Тренировки", "06_practice.png" }, { "Персонал", "07_staff.png" }, { "Скаутинг", "08_scouting.png" }, { "Финансы", "09_finances.png" }, { "Организация", "10_org.png" }, { "База", "11_facilities.png" }, { "Турниры", "12_tournaments.png" } }
+Mock.snap("01_menu.png")
+Mock.click("НОВАЯ КАРЬЕРА")
+Mock.snap("02_slots.png")
+Mock.click("Начать здесь")
+Mock.snap("03_mode.png")
+Mock.click("Выбрать команду")
+Mock.click("Европа")
+local rows = {}
+for _, b in ipairs(Mock.findButtons("#", true)) do
+	if rawget(b, "_props").Size and rawget(b, "_props").Size.yo == 28 then rows[#rows + 1] = b end
+end
+rawget(rows[9], "_props").MouseButton1Click:Fire()
+Mock.snap("04_team_select.png")
+Mock.click("Продолжить")
+for _, o in ipairs(Mock.playerGui:GetDescendants()) do
+	if rawget(o, "ClassName") == "TextBox" and rawget(o, "_props").PlaceholderText == "Ваше имя" then o.Text = "Алекс" end
+end
+Mock.click("▶", 1)
+Mock.click("▶", 3)
+Mock.snap("05_manager.png")
+Mock.click("НАЧАТЬ ИГРУ")
+Mock.snap("06_home_goals.png")
+Mock.click("ОБЫЧНЫЕ ЦЕЛИ")
+Mock.click("Доверие владельца")
+Mock.snap("07_board.png")
+local list = { { "Состав", "08_squad.png" }, { "Тактика", "09_tactics.png" }, { "Финансы", "10_finances.png" }, { "Турниры", "11_tournaments.png" }, { "Персонал", "12_staff.png" } }
 for _, it in ipairs(list) do
 	Mock.click(it[1])
 	Mock.snap(it[2])
 end
+Mock.click("Финансы")
+Mock.click("Предложения")
+Mock.snap("13_sponsor_offers.png")
 Mock.click("Состав")
-for _, b in ipairs(Mock.findButtons("", true)) do
-	local sz = rawget(b, "_props").Size
-	if sz and sz.yo == 28 and rawget(b, "_props").Text == "" then
-		rawget(b, "_props").MouseButton1Click:Fire()
-		break
-	end
-end
-Mock.snap("13_player.png")
+rawget(firstRow(28), "_props").MouseButton1Click:Fire()
+Mock.snap("14_player.png")
 Mock.click("Продлить контракт")
-Mock.snap("14_negotiation.png")
+Mock.snap("15_negotiation.png")
 Mock.click("Отозвать")
 Mock.click("☰")
 Mock.click("Мировой рейтинг команд")
-Mock.snap("15_rankings.png")
+Mock.snap("16_rankings.png")
 for i = 1, 60 do
 	if Mock.hasText("К МАТЧУ") then break end
 	Mock.click("Главная")
-	while #Mock.findButtons("Принять приглашение") > 0 do Mock.click("Принять приглашение") end
-	Mock.click("ПРОДОЛЖИТЬ")
+	for _ = 1, 4 do
+		if #Mock.findButtons("Принять приглашение") > 0 then Mock.click("Принять приглашение")
+		elseif #Mock.findButtons("ОБЫЧНЫЕ ЦЕЛИ") > 0 then Mock.click("ОБЫЧНЫЕ ЦЕЛИ")
+		elseif #Mock.findButtons("Отклонить") > 0 then Mock.click("Отклонить") end
+	end
+	if #Mock.findButtons("ПРОДОЛЖИТЬ") > 0 then Mock.click("ПРОДОЛЖИТЬ") end
 end
+Mock.click("Главная")
+Mock.snap("17_inbox.png")
 Mock.click("К МАТЧУ")
-Mock.snap("16_prematch.png")
+Mock.snap("18_prematch.png")
 for _ = 1, 8 do
 	if #Mock.findButtons("Авто-вето") == 0 then break end
 	Mock.click("Авто-вето")
 end
 Mock.click("НАЧАТЬ КАРТУ")
-Mock.step(0.25, 30)
-Mock.snap("17_match_start.png")
-Mock.step(0.25, 140)
-Mock.snap("18_match_mid.png")
+Mock.step(0.25, 160)
+Mock.snap("19_match.png")
 print("screens done")

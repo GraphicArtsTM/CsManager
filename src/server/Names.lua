@@ -31,6 +31,25 @@ local TEAM_NOUN = {
 local SPONSOR_A = { "Pottery", "Pixel", "Turbo", "Fresh", "Mega", "Nord", "Urban", "Cosmic", "Happy", "Prime", "Rocket", "Snack", "Blue", "Green", "Solid" }
 local SPONSOR_B = { "Shed", "Barbers", "Energy", "Gear", "Bank", "Chairs", "Mouse", "Noodles", "Cola", "Motors", "Labs", "Hosting", "Coffee", "Peripherals", "Airlines" }
 
+-- эмблемы команд по существительному в названии
+local EMBLEMS = {
+	Wolves = "🐺", Owls = "🦉", Ravens = "🐦", Sharks = "🦈", Foxes = "🦊", Vipers = "🐍", Bears = "🐻", Titans = "🗿",
+	Knights = "⚔️", Hawks = "🦅", Lynx = "🐱", Cobras = "🐍", Spartans = "🛡️", Pirates = "🏴‍☠️", Monks = "📿", Samurai = "🗡️",
+	Rhinos = "🦏", Falcons = "🦅", Jackals = "🐕", Ghosts = "👻", Comets = "☄️", Bulls = "🐂", Hornets = "🐝", Dragons = "🐉",
+	Panthers = "🐆", Rebels = "✊", Nomads = "🐫", Giants = "🗻", Mavericks = "🐎", Wizards = "🧙", Squids = "🦑", Badgers = "🦡",
+	Otters = "🦦", Yetis = "❄️", Crows = "🐦", Mantis = "🦗", Golems = "🪨", Bison = "🦬",
+}
+Names.EMBLEM_CHOICES = { "🐺", "🦅", "🐉", "🦈", "🦊", "🐻", "⚔️", "🛡️", "👑", "🔥", "⚡", "💀", "🚀", "⭐", "🎯", "🦁" }
+
+function Names.emblem(name)
+	for w in string.gmatch(name or "", "%S+") do
+		if EMBLEMS[w] then
+			return EMBLEMS[w]
+		end
+	end
+	return "⭐"
+end
+
 function Names.nick(rng, used)
 	for _ = 1, 50 do
 		local n = rng:pick(NICK_BASE) .. rng:pick(NICK_SUFFIX)

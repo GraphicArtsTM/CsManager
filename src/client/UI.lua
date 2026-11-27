@@ -238,34 +238,19 @@ function UI.starRange(parent, r, pos, size, color)
 	return holder
 end
 
--- значок страны
-local FLAG_COLORS = {}
-function UI.flag(parent, code, pos)
-	code = code or "??"
-	local h = 0
-	for i = 1, #code do
-		h = h * 31 + string.byte(code, i)
-	end
-	local col = FLAG_COLORS[code] or Color3.fromHSV((h % 360) / 360, 0.45, 0.75)
-	FLAG_COLORS[code] = col
-	local f = UI.frame(parent, pos, UDim2.new(0, 26, 0, 16), col)
-	UI.corner(f, 3)
-	UI.text(f, code, UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 10, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center })
-	return f
+-- значок страны и эмблема команды
+local Art = require(script.Parent:WaitForChild("Art"))
+UI.Art = Art
+function UI.flag(parent, code, pos, w, h)
+	return Art.flag(parent, code, pos, w or 24, h or 16)
 end
 
--- значок команды
 function UI.teamBadge(parent, team, pos, size)
-	size = size or 28
-	local f = UI.frame(parent, pos, UDim2.new(0, size, 0, size), UI.rgb(team and team.color))
-	UI.corner(f, math.floor(size / 2))
-	UI.text(f, team and (team.short or "?"):sub(1, 3) or "?", UDim2.new(), UDim2.new(1, 0, 1, 0), {
-		TextSize = math.max(9, size * 0.36),
-		Font = UI.BOLD,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextColor3 = Color3.new(1, 1, 1),
-	})
-	return f
+	return Art.emblem(parent, team, pos, size)
+end
+
+function UI.avatar(parent, params, pos, size, bg)
+	return Art.avatar(parent, params, pos, size, bg)
 end
 
 -- прокручиваемый список
@@ -447,6 +432,12 @@ function UI.modal(titleText, w, h)
 	end)
 	content.ZIndex = 32
 	return content, close, box
+end
+
+function UI.alert(text, title)
+	local content, close = UI.modal(title or "Внимание", 460, 180)
+	UI.text(content, text, UDim2.new(), UDim2.new(1, 0, 0, 80), { TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextTruncate = Enum.TextTruncate.None })
+	UI.button(content, "Понятно", UDim2.new(0.5, -80, 1, -34), UDim2.new(0, 160, 0, 34), C.green, close)
 end
 
 function UI.confirm(text, onYes, yesText)

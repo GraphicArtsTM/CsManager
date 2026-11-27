@@ -16,13 +16,14 @@ return function(App, root)
 		UI.text(card, e.roleName, UDim2.new(0, 12, 0, 6), UDim2.new(0, 200, 0, 18), { TextSize = 12, TextColor3 = C.sub, Font = UI.BOLD })
 		if e.staff then
 			local s = e.staff
-			UI.flag(card, s.country, UDim2.new(0, 12, 0, 30))
-			UI.text(card, s.nick, UDim2.new(0, 44, 0, 26), UDim2.new(0, 160, 0, 24), { Font = UI.BOLD, TextSize = 15 })
-			UI.stars(card, s.stars, UDim2.new(0, 44, 0, 54), 14)
+			UI.avatar(card, s.id, UDim2.new(0, 12, 0, 26), 46)
+			UI.flag(card, s.country, UDim2.new(0, 64, 0, 32), 22, 14)
+			UI.text(card, s.nick, UDim2.new(0, 92, 0, 26), UDim2.new(0, 110, 0, 24), { Font = UI.BOLD, TextSize = 15 })
+			UI.stars(card, s.stars, UDim2.new(0, 64, 0, 54), 14)
 			UI.text(card, Util.money(s.salary) .. "/год · до " .. (s.expiry or "-"), UDim2.new(0, 200, 0, 28), UDim2.new(0, 190, 0, 20), { TextSize = 12, TextColor3 = C.sub })
 			local sk = {}
 			for _, x in ipairs(s.skills) do
-				sk[#sk + 1] = x.name:sub(1, 12) .. " " .. x.v
+				sk[#sk + 1] = (x.name:match("^%S+") or x.name) .. " " .. x.v
 			end
 			UI.text(card, table.concat(sk, " · "), UDim2.new(0, 200, 0, 50), UDim2.new(1, -310, 0, 28), { TextSize = 10, TextColor3 = C.dim, TextWrapped = true, TextTruncate = Enum.TextTruncate.None })
 			UI.button(card, "Уволить", UDim2.new(1, -96, 0, 28), UDim2.new(0, 84, 0, 28), C.red, function()

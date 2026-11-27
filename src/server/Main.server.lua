@@ -75,12 +75,59 @@ local function rebuildCaches(save)
 	Tournaments.updateRanking(save)
 end
 
-local function loadSave(player)
+local SLOTS = 3
+
+local function slotKey(player, slot)
+	return "u_" .. player.UserId .. "_" .. tostring(slot)
+end
+
+local function defaultProfile()
+	return { slots = {}, last = nil, settings = { speed = 4, scale = 100, bubbles = true }, best = 0 }
+end
+
+local function loadProfile(player)
+	if not store then
+		return defaultProfile()
+	end
+	local ok, data = pcall(function()
+		return store:GetAsync("p_" .. player.UserId)
+	end)
+	if ok and type(data) == "table" then
+		data.slots = data.slots or {}
+		data.settings = data.settings or defaultProfile().settings
+		return data
+	end
+	local prof = defaultProfile()
+	-- миграция старого единственного сохранения в слот 1
+	local okL, legacy = pcall(function()
+		return store:GetAsync("u_" .. player.UserId)
+	end)
+	if okL and type(legacy) == "table" and legacy.version == Config.SAVE_VERSION then
+		pcall(function()
+			store:SetAsync(slotKey(player, 1), legacy)
+		end)
+		local t = legacy.teams[legacy.userTeamId]
+		prof.slots.s1 = { team = t and t.name or "?", day = legacy.day, manager = (legacy.manager and legacy.manager.name) or "Менеджер" }
+		prof.last = 1
+	end
+	return prof
+end
+
+local function writeProfile(player, session)
+	if not store or not session.profile then
+		return
+	end
+	pcall(function()
+		store:SetAsync("p_" .. player.UserId, session.profile)
+	end)
+end
+
+local function loadSave(player, slot)
 	if not store then
 		return nil
 	end
 	local ok, data = pcall(function()
-		return store:GetAsync("u_" .. player.UserId)
+		return store:GetAsync(slotKey(player, slot))
 	end)
 	if ok and type(data) == "table" and data.version == Config.SAVE_VERSION then
 		rebuildCaches(data)
@@ -92,36 +139,64 @@ local function loadSave(player)
 	return nil
 end
 
+local function slotSummary(save)
+	local t = save.teams[save.userTeamId]
+	return {
+		team = t.name,
+		short = t.short,
+		color = t.color,
+		emblem = t.emblem,
+		rank = t.rank,
+		day = save.day,
+		date = require(Shared.Calendar).format(save.day),
+		manager = save.manager.name or "Менеджер",
+		score = math.floor(save.manager.score or 0),
+		fired = save.manager.fired == true,
+	}
+end
+
 local function writeSave(player, session)
-	if not store or not session or not session.save then
+	if not session or not session.save then
+		return
+	end
+	local slot = session.slot or 1
+	session.profile = session.profile or defaultProfile()
+	session.profile.slots["s" .. slot] = slotSummary(session.save)
+	session.profile.last = slot
+	local score = math.floor(session.save.manager.score or 0)
+	session.profile.best = math.max(session.profile.best or 0, score)
+	if not store then
 		return
 	end
 	local data = stripForSave(session.save)
 	local ok, err = pcall(function()
-		store:SetAsync("u_" .. player.UserId, data)
+		store:SetAsync(slotKey(player, slot), data)
 	end)
 	if not ok then
 		warn("[CLUTCH] Ошибка сохранения: ", err)
 	else
 		session.dirty = false
 	end
+	writeProfile(player, session)
 	if scoreStore then
-		local score = math.floor(session.save.manager.score or 0)
-		local best = math.max(score, session.bestScore or 0)
-		session.bestScore = best
+		local best = session.profile.best
 		pcall(function()
 			scoreStore:SetAsync(tostring(player.UserId), best)
 		end)
 	end
 end
 
-local function deleteSave(player)
-	if not store then
-		return
+local function deleteSlot(player, session, slot)
+	session.profile.slots["s" .. slot] = nil
+	if session.profile.last == slot then
+		session.profile.last = nil
 	end
-	pcall(function()
-		store:RemoveAsync("u_" .. player.UserId)
-	end)
+	if store then
+		pcall(function()
+			store:RemoveAsync(slotKey(player, slot))
+		end)
+	end
+	writeProfile(player, session)
 end
 
 ---------------------------------------------------------------------
@@ -183,17 +258,85 @@ end
 
 local handlers = {}
 local sanitizeName
+local sanitizeManager
+
+local function profileView(session)
+	local slots = {}
+	for i = 1, SLOTS do
+		local sm = session.profile.slots["s" .. i]
+		slots[i] = { slot = i, empty = sm == nil, info = sm }
+	end
+	return { slots = slots, last = session.profile.last, settings = session.profile.settings, best = session.profile.best or 0 }
+end
 
 handlers.init = function(player, session)
-	if session.save == nil and not session.loaded then
-		session.save = loadSave(player)
-		session.loaded = true
+	if not session.profile then
+		session.profile = loadProfile(player)
 	end
-	local out = { hasSave = session.save ~= nil, storeOk = store ~= nil, title = Config.GAME_TITLE }
+	local out = { storeOk = store ~= nil, title = Config.GAME_TITLE, profile = profileView(session) }
 	if session.save then
 		out.header = Views.header(session.save)
 	end
 	return out
+end
+
+handlers.profile = function(_, session)
+	return profileView(session)
+end
+
+handlers.loadSlot = function(player, session, args)
+	local slot = math.clamp(math.floor(tonumber(args.slot) or 1), 1, SLOTS)
+	if session.save and session.slot then
+		writeSave(player, session)
+	end
+	local save = loadSave(player, slot)
+	if not save then
+		error("Сохранение не найдено")
+	end
+	session.save = save
+	session.slot = slot
+	session.live = nil
+	session.profile.last = slot
+	return Views.header(save)
+end
+
+handlers.deleteSlot = function(player, session, args)
+	local slot = math.clamp(math.floor(tonumber(args.slot) or 1), 1, SLOTS)
+	if session.slot == slot then
+		session.save = nil
+		session.slot = nil
+	end
+	deleteSlot(player, session, slot)
+	return profileView(session)
+end
+
+handlers.toMenu = function(player, session)
+	if session.save then
+		if session.live and not session.live.finalized then
+			pcall(LiveMatch.finalize, session.save, session.live)
+		end
+		writeSave(player, session)
+	end
+	session.save = nil
+	session.live = nil
+	return profileView(session)
+end
+
+handlers.setSettings = function(player, session, args)
+	local st = session.profile.settings
+	local sp = tonumber(args.speed)
+	if sp and (sp == 1 or sp == 2 or sp == 4 or sp == 8 or sp == 16) then
+		st.speed = sp
+	end
+	local sc = tonumber(args.scale)
+	if sc and sc >= 70 and sc <= 130 then
+		st.scale = math.floor(sc)
+	end
+	if args.bubbles ~= nil then
+		st.bubbles = args.bubbles == true
+	end
+	writeProfile(player, session)
+	return st
 end
 
 -- предпросмотр мира для выбора команды
@@ -219,12 +362,15 @@ handlers.preview = function(player, session)
 			name = t.name,
 			short = t.short,
 			color = t.color,
+			emblem = t.emblem,
 			region = Config.REGION_BY_ID[t.region].name,
 			regionId = t.region,
 			country = t.country,
 			stars = Util.round(avg / math.max(1, #lineup), 0.5),
 			balance = t.balance,
+			points = t.points,
 			rep = Config.reputationName(t.rep),
+			repStars = Util.round(t.rep or 0, 0.5),
 			difficulty = i <= 16 and "Элита" or (i <= 40 and "Профи" or (i <= 80 and "Полупрофи" or "Любители")),
 		}
 	end
@@ -247,9 +393,35 @@ handlers.previewTeam = function(player, session, args)
 	local roster = {}
 	for _, pid in ipairs(t.roster) do
 		local p = save.players[pid]
-		roster[#roster + 1] = { nick = p.nick, country = p.country, age = p.age, stars = Gen.stars(p), pot = Gen.potStars(p) }
+		roster[#roster + 1] = { id = p.id, nick = p.nick, country = p.country, age = p.age, stars = Gen.stars(p), pot = Gen.potStars(p) }
 	end
-	return { name = t.name, roster = roster, balance = t.balance, region = Config.REGION_BY_ID[t.region].name }
+	local staff = {}
+	for _, r in ipairs(Config.STAFF_ROLES) do
+		local sid = t.staff[r.id]
+		if sid then
+			local st = save.staff[sid]
+			staff[#staff + 1] = { nick = st.nick, role = r.name, stars = Gen.staffStars(st), id = st.id }
+		end
+	end
+	local country = Config.COUNTRY_BY_CODE[t.country]
+	local fin = t.balance > 2000000 and "Богатая" or (t.balance > 500000 and "Обеспеченная" or (t.balance > 100000 and "Стабильная" or "Скромная"))
+	return {
+		name = t.name,
+		short = t.short,
+		color = t.color,
+		emblem = t.emblem,
+		roster = roster,
+		staff = staff,
+		balance = t.balance,
+		rank = t.rank,
+		points = t.points,
+		region = Config.REGION_BY_ID[t.region].name,
+		country = t.country,
+		countryName = country and country.name or t.country,
+		rep = Config.reputationName(t.rep),
+		finance = fin,
+		status = (t.rank or 999) <= 40 and "Профессиональная" or ((t.rank or 999) <= 80 and "Полупрофессиональная" or "Любительская"),
+	}
 end
 
 -- название организации: обрезка, проверка UTF-8 и фильтр Roblox
@@ -275,6 +447,37 @@ sanitizeName = function(player, raw)
 	return "My Esports"
 end
 
+-- профиль менеджера: имя, нация, аватар, навыки (сумма ограничена пресетом)
+local PRESET_TOTAL = { great = 105, good = 87, average = 70, poor = 52, bad = 35 }
+sanitizeManager = function(player, m)
+	m = type(m) == "table" and m or {}
+	local preset = PRESET_TOTAL[m.preset] and m.preset or "average"
+	local skills, total = {}, 0
+	for _, sk in ipairs(Config.STAFF_SKILLS) do
+		local v = math.clamp(math.floor(tonumber(type(m.skills) == "table" and m.skills[sk.id] or 10) or 10), 1, 20)
+		skills[sk.id] = v
+		total = total + v
+	end
+	local cap = PRESET_TOTAL[preset]
+	if total > cap then
+		-- урезаем пропорционально, если клиент прислал больше допустимого
+		for id, v in pairs(skills) do
+			skills[id] = math.max(1, math.floor(v * cap / total))
+		end
+	end
+	local av = type(m.avatar) == "table" and m.avatar or {}
+	local avatar = {}
+	for _, k in ipairs({ "skin", "hair", "hairColor", "eyes", "nose", "mouth", "beard", "shirt" }) do
+		avatar[k] = math.clamp(math.floor(tonumber(av[k]) or 1), 0, 8)
+	end
+	local name = m.name and sanitizeName(player, m.name) or player.Name
+	if name == "My Esports" then
+		name = player.Name
+	end
+	local nation = Config.COUNTRY_BY_CODE[m.nation or ""] and m.nation or nil
+	return { name = name, nation = nation, avatar = avatar, skills = skills, preset = preset }
+end
+
 handlers.newCareer = function(player, session, args)
 	local seed = session.previewSeed or math.floor(os.time() % 1000000)
 	local opts
@@ -284,10 +487,12 @@ handlers.newCareer = function(player, session, args)
 		if #short < 2 then
 			short = "ORG"
 		end
-		opts = { mode = "custom", name = name, short = short, country = args.country }
+		opts = { mode = "custom", name = name, short = short, country = args.country, emblem = args.emblem }
 	else
 		opts = { mode = "team", teamId = args.teamId }
 	end
+	opts.manager = sanitizeManager(player, args.manager)
+	session.slot = math.clamp(math.floor(tonumber(args.slot) or 1), 1, SLOTS)
 	session.save = Career.newCareer(seed, opts)
 	session.preview = nil
 	session.live = nil
@@ -297,11 +502,13 @@ handlers.newCareer = function(player, session, args)
 end
 
 handlers.restartCareer = function(player, session)
+	if session.slot then
+		deleteSlot(player, session, session.slot)
+	end
 	session.save = nil
 	session.live = nil
 	session.preview = nil
-	deleteSave(player)
-	return true
+	return profileView(session)
 end
 
 handlers.header = function(_, session)
@@ -349,7 +556,14 @@ end
 handlers.leaderboard = function(player, session)
 	local rows = getLeaderboard()
 	local own = session.save and math.floor(session.save.manager.score or 0) or 0
-	return { rows = rows, own = own, best = session.bestScore or own }
+	return { rows = rows, own = own, best = math.max(own, (session.profile and session.profile.best) or 0) }
+end
+handlers.board = function(_, session)
+	return Career.Board.view(requireSave(session))
+end
+handlers.commitGoals = function(_, session, args)
+	local ok, err = Career.Board.commit(requireSave(session), args.level == "high" and "high" or "regular")
+	return { ok = ok, err = err }
 end
 handlers.negotiation = function(_, session, args)
 	return Views.negotiation(requireSave(session), args.pid)
@@ -764,6 +978,9 @@ end
 
 Api.OnServerInvoke = function(player, action, args)
 	local session = getSession(player)
+	if not session.profile and action ~= "init" then
+		session.profile = loadProfile(player)
+	end
 	local h = handlers[action]
 	if not h then
 		return { ok = false, err = "Неизвестное действие: " .. tostring(action) }

@@ -16,6 +16,8 @@ function News.add(save, title, body, opts)
 		action = opts.action,
 		read = false,
 		important = opts.important or false,
+		sender = opts.sender,
+		mustRespond = opts.mustRespond or nil,
 	}
 	table.insert(save.inbox, 1, item)
 	while #save.inbox > MAX do
@@ -25,6 +27,16 @@ function News.add(save, title, body, opts)
 		save.stopFlag = true
 	end
 	return item
+end
+
+-- первое письмо, требующее ответа
+function News.pending(save)
+	for _, it in ipairs(save.inbox) do
+		if it.mustRespond and not it.done then
+			return it
+		end
+	end
+	return nil
 end
 
 function News.unread(save)

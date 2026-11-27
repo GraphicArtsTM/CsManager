@@ -494,6 +494,7 @@ function Gen.newTeam(save, rng, region, quality, name)
 		fans = math.floor(500 * math.exp((quality - 6) * 0.45)),
 	}
 	team.short = Names.short(team.name)
+	team.emblem = Names.emblem(team.name)
 	local fl = Util.clamp(math.floor((quality - 6) / 3), 0, 4)
 	for _, f in ipairs(Config.FACILITIES) do
 		team.facilities[f.id] = Util.clamp(fl + rng:int(-1, 1), 0, f.maxLevel)
@@ -605,10 +606,13 @@ function Gen.createWorld(seed)
 end
 
 -- Своя организация пользователя
-function Gen.createCustomTeam(save, rng, name, short, countryCode)
+function Gen.createCustomTeam(save, rng, name, short, countryCode, emblem)
 	local country = Config.COUNTRY_BY_CODE[countryCode] or Config.COUNTRIES[1]
 	local team = Gen.newTeam(save, rng, country.region, 7.2, name)
 	team.short = (short and #short > 0) and short:upper():sub(1, 4) or team.short
+	if emblem and Util.find(Names.EMBLEM_CHOICES, emblem) then
+		team.emblem = emblem
+	end
 	team.country = country.code
 	team.rep = 0.3
 	team.cohesion = 35

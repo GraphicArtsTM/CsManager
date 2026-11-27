@@ -98,6 +98,9 @@ end
 ColorSequence = { new = function(...)
 	return { __type = "ColorSequence" }
 end }
+NumberSequence = { new = function(...)
+	return { __type = "NumberSequence" }
+end }
 TweenInfo = { new = function(...)
 	return { __type = "TweenInfo" }
 end }

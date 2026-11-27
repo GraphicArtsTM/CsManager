@@ -42,7 +42,11 @@ for i = 1, 40 do
     if it.action and it.action.type == "invite" and not it.done then it.done = true Tournaments.respondInvite(save, it.action.tourId, true) end
   end
   local r = Career.continue(save)
-  if r == "match" then
+  if r == "respond" then
+    local it = require(script.Parent.News).pending(save)
+    if it.action.type == "goals" then Career.Board.commit(save, "high") else Career.respondBid(save, it.action.bidId, false) end
+    it.done = true
+  elseif r == "match" then
     local live = Live.create(save)
     local pre = Live.vetoState(save, live)
     walk(pre, "veto", {})
@@ -66,6 +70,7 @@ local views = {
   practice = Views.practice(save), staff = Views.staff(save), scouting = Views.scouting(save, {}),
   finances = Views.finances(save), org = Views.org(save), facilities = Views.facilities(save),
   tournaments = Views.tournaments(save), rankings = Views.rankings(save),
+  board = Career.Board.view(save),
 }
 local tl = Views.tournaments(save).list
 if tl[1] then views.tournament = Views.tournament(save, tl[1].id) end

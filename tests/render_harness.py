@@ -23,6 +23,86 @@ def font(size, bold):
     return _fonts[key]
 
 
+EMOJI_FONT = '/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf'
+_emoji_font = None
+_emoji_cache = {}
+
+
+def is_emoji(ch):
+    cp = ord(ch)
+    return cp >= 0x1F000 or cp in (0xFE0F, 0x200D, 0x2694, 0x26A1, 0x2B50, 0x2604, 0x2744, 0x270A, 0x2708, 0x2615, 0x2699, 0x265F, 0x2709, 0x26FA, 0x26A0)
+
+
+def emoji_img(cluster, size):
+    global _emoji_font
+    key = (cluster, int(size))
+    if key in _emoji_cache:
+        return _emoji_cache[key]
+    if _emoji_font is None:
+        _emoji_font = ImageFont.truetype(EMOJI_FONT, 109)
+    im = Image.new('RGBA', (136, 128), (0, 0, 0, 0))
+    try:
+        ImageDraw.Draw(im).text((0, 0), cluster, font=_emoji_font, embedded_color=True)
+    except Exception:
+        pass
+    bbox = im.getbbox()
+    if bbox:
+        im = im.crop(bbox)
+    sz = max(4, int(size))
+    im = im.resize((sz, sz), Image.LANCZOS)
+    _emoji_cache[key] = im
+    return im
+
+
+def split_runs(text):
+    runs, cur, emo = [], '', None
+    for ch in text:
+        e = is_emoji(ch)
+        if ch in ('\ufe0f', '\u200d') and emo:
+            cur += ch
+            continue
+        if emo is None or e == emo:
+            cur += ch
+            emo = e
+        else:
+            runs.append((cur, emo))
+            cur, emo = ch, e
+    if cur:
+        runs.append((cur, emo))
+    return runs
+
+
+def draw_text_runs(layer, x, y, text, f, fill, size):
+    d = ImageDraw.Draw(layer)
+    for run, emo in split_runs(text):
+        if emo:
+            # каждый символ-эмодзи (с модификаторами) отдельно
+            clusters, cur = [], ''
+            for ch in run:
+                if ch in ('\ufe0f', '\u200d') or (cur and cur[-1] == '\u200d'):
+                    cur += ch
+                else:
+                    if cur:
+                        clusters.append(cur)
+                    cur = ch
+            if cur:
+                clusters.append(cur)
+            for cl in clusters:
+                im = emoji_img(cl, size)
+                layer.alpha_composite(im, (int(x), int(y + size * 0.08)))
+                x += size * 1.1
+        else:
+            d.text((x, y), run, font=f, fill=fill)
+            x += d.textlength(run, font=f)
+
+
+def text_width(draw, text, f, size):
+    w = 0
+    for run, emo in split_runs(text):
+        w += (len([c for c in run if c not in ('\ufe0f', '\u200d')]) * size * 1.1) if emo else draw.textlength(run, font=f)
+    return w
+
+
 def prop(node, name, default=None):
     v = node['props'][name] if name in node['props'] else None
     return default if v is None else v
@@ -113,7 +193,7 @@ def render_node(img, draw, node, rect, clip):
                     if not prop(node, 'TextWrapped', False):
                         while line and draw.textlength(line, font=f) > w + 2 and len(line) > 1:
                             line = line[:-2] + '…'
-                    tw = draw.textlength(line, font=f)
+                    tw = text_width(draw, line, f, size)
                     if 'Left' in xa:
                         tx = x1
                     elif 'Right' in xa:
@@ -125,7 +205,7 @@ def render_node(img, draw, node, rect, clip):
                         continue
                     # обрезка по клипу
                     layer = Image.new('RGBA', img.size, (0, 0, 0, 0))
-                    ImageDraw.Draw(layer).text((tx, yy), line, font=f, fill=tc + (int(255 * (1 - ttr)),))
+                    draw_text_runs(layer, tx, yy, line, f, tc + (int(255 * (1 - ttr)),), size)
                     if cx1 > 0 or cy1 > 0 or cx2 < img.size[0] or cy2 < img.size[1]:
                         mask = Image.new('L', img.size, 0)
                         ImageDraw.Draw(mask).rectangle([cx1, cy1, cx2, cy2], fill=255)

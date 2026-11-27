@@ -8,6 +8,7 @@ local Gen = require(script.Parent.Gen)
 local News = require(script.Parent.News)
 local Tournaments = require(script.Parent.Tournaments)
 local Names = require(script.Parent.Names)
+local Board = require(script.Parent.Board)
 
 local Career = {}
 
@@ -25,6 +26,18 @@ function Career.userTeam(save)
 	return save.userTeamId and save.teams[save.userTeamId]
 end
 
+-- годовой журнал переменных доходов/расходов
+local Ledger = require(script.Parent.Ledger)
+function Career.ledger(save, key, amount)
+	Ledger.add(save, key, amount)
+end
+
+-- навык менеджера (1..20)
+function Career.mskill(save, id)
+	local m = save.manager
+	return (m and m.skills and m.skills[id]) or 10
+end
+
 ---------------------------------------------------------------------
 -- Знание об игроках (скаутинг)
 ---------------------------------------------------------------------
@@ -37,10 +50,11 @@ function Career.knowledge(save, p)
 		return k
 	end
 	local team = p.teamId and save.teams[p.teamId]
+	local bonus = math.floor((Career.mskill(save, "judgingAbility") - 10) * 2)
 	if team and team.rank and team.rank <= 30 then
-		return 70
+		return Util.clamp(70 + bonus, 0, 95)
 	end
-	return 35
+	return Util.clamp(35 + bonus, 0, 95)
 end
 
 ---------------------------------------------------------------------
@@ -71,7 +85,11 @@ function Career.chemistry(save, team)
 	local iglId = team.tactics and team.tactics.igl
 	local igl = iglId and save.players[iglId]
 	local lead = igl and igl.skills.leadership or 8
-	local cap = Util.clamp(math.floor(50 + lang * 0.35 + lead * 0.6 - #conflicts * 5), 35, 100)
+	local penalty = 5
+	if team.id == save.userTeamId then
+		penalty = Util.clamp(5 - (Career.mskill(save, "discipline") - 10) * 0.25, 2, 8)
+	end
+	local cap = Util.clamp(math.floor(50 + lang * 0.35 + lead * 0.6 - #conflicts * penalty), 35, 100)
 	return { cap = cap, lang = math.floor(lang), conflicts = conflicts }
 end
 
@@ -181,8 +199,12 @@ local function dailyUserTraining(save, rng, isMatchDay)
 	local coach = coachId and save.staff[coachId]
 	local ac = team.staff.AssistantCoach and save.staff[team.staff.AssistantCoach]
 	local coachMul = 0.8 + (coach and coach.skills.tactical * 0.012 or 0) + (ac and ac.skills.mental * 0.01 or 0)
+	local youthMul = 1 + (Career.mskill(save, "youngsters") - 10) * 0.03
+	local moodBonus = (Career.mskill(save, "mental") - 10) * 0.03
 	for _, pid in ipairs(team.roster) do
-		trainPlayer(save, rng, team, save.players[pid], practice, shares, coachMul, isMatchDay)
+		local p = save.players[pid]
+		trainPlayer(save, rng, team, p, practice, shares, coachMul * (p.age <= 21 and youthMul or 1), isMatchDay)
+		p.mood = Util.clamp(p.mood + moodBonus, 3, 100)
 	end
 	-- академия
 	local head = team.staff.AcademyHead and save.staff[team.staff.AcademyHead]
@@ -378,9 +400,9 @@ local function sponsorOffers(save, rng)
 		end
 	end
 	save.sponsorOffers = keep
-	local n = rng:int(1, 2)
+	local n = rng:int(2, 3)
 	for _ = 1, n do
-		if #save.sponsorOffers < 4 then
+		if #save.sponsorOffers < 5 then
 			table.insert(save.sponsorOffers, genSponsorOffer(save, rng, team))
 		end
 	end
@@ -436,6 +458,7 @@ local function checkSponsorBonuses(save)
 			if ok then
 				s.paid = true
 				team.balance = team.balance + s.bonus
+				Career.ledger(save, "sponsorBonus", s.bonus)
 				News.add(save, "Бонус спонсора", "«" .. s.name .. "» выплатил бонус " .. Util.money(s.bonus) .. ": " .. s.cond.text .. ".", { kind = "finance" })
 			end
 		end
@@ -444,7 +467,7 @@ local function checkSponsorBonuses(save)
 	for _, e in ipairs(events) do
 		if e.place == 1 then
 			local gain = (e.kind == "major") and 30 or (e.tier == 1 and 20 or (e.tier == 2 and 12 or 6))
-			save.board.security = Util.clamp(save.board.security + gain, 0, 100)
+			save.board.security = Util.clamp(save.board.security + math.floor(gain / 2), 0, 100)
 			team.rep = Util.clamp((team.rep or 0) + gain / 60, 0, 5)
 		end
 	end
@@ -453,48 +476,14 @@ end
 ---------------------------------------------------------------------
 -- Владелец
 ---------------------------------------------------------------------
-function Career.setBoardTarget(save)
-	local team = Career.userTeam(save)
-	local rank = team.rank or 100
-	local target
-	if rank <= 5 then
-		target = math.max(1, rank)
-	elseif rank <= 30 then
-		target = math.max(1, math.floor(rank * 0.8))
-	else
-		target = math.max(1, rank - math.floor(rank * 0.18))
+local function monthlyManager(save, rng)
+	local m = save.manager
+	if not m.skills then
+		return
 	end
-	save.board = save.board or { security = 70 }
-	save.board.targetRank = target
-	save.board.setDay = save.day
-	save.board.startRank = rank
-	News.add(save, "Цели владельца на сезон", "Владелец ожидает, что к концу полугодия команда будет в топ-" .. target .. " мирового рейтинга (сейчас #" .. rank .. ").", { kind = "board" })
-end
-
-local function monthlyBoard(save)
-	local team = Career.userTeam(save)
-	local b = save.board
-	local rank = team.rank or 999
-	local diff = (b.targetRank - rank) / math.max(5, b.targetRank)
-	b.security = Util.clamp(b.security + Util.clamp(diff * 8, -6, 4), 0, 100)
-	-- конец полугодия: итог
-	local d = Calendar.toDate(save.day)
-	if (d.m == 1 or d.m == 7) and d.d == 1 and save.day > 10 then
-		if rank <= b.targetRank then
-			b.security = Util.clamp(b.security + 18, 0, 100)
-			team.ownerMonthly = Util.round(team.ownerMonthly * 1.12, 500)
-			News.add(save, "Владелец доволен", "Цель сезона выполнена (#" .. rank .. " при цели топ-" .. b.targetRank .. "). Бюджет увеличен.", { kind = "board", important = true })
-		else
-			b.security = Util.clamp(b.security - 15, 0, 100)
-			News.add(save, "Владелец разочарован", "Цель сезона не выполнена (#" .. rank .. " при цели топ-" .. b.targetRank .. ").", { kind = "board", important = true })
-		end
-		save.manager.seasons = (save.manager.seasons or 0) + 1
-		Career.setBoardTarget(save)
-	end
-	if b.security <= 0 and not save.manager.fired then
-		save.manager.fired = true
-		News.add(save, "Вы уволены", "Владелец организации принял решение расстаться с вами. Начните новую карьеру — ваши очки менеджера сохранятся в глобальном рейтинге.", { kind = "board", important = true })
-	end
+	local ids = { "tactical", "mental", "youngsters", "discipline", "motivation", "judgingAbility", "judgingPotential" }
+	local id = rng:pick(ids)
+	m.skills[id] = Util.round(math.min(20, m.skills[id] + 0.2), 0.1)
 end
 
 ---------------------------------------------------------------------
@@ -640,7 +629,7 @@ local function aiBids(save, rng)
 	save.bids = save.bids or {}
 	local bid = { id = Gen.newId(save, "b"), pid = p.id, teamId = buyer.id, amount = amount, expires = save.day + 7 }
 	save.bids[#save.bids + 1] = bid
-	News.add(save, "Предложение по игроку " .. p.nick, buyer.name .. " предлагает " .. Util.money(amount) .. " за выкуп контракта " .. p.nick .. ".", { kind = "transfer", action = { type = "bid", bidId = bid.id }, important = true })
+	News.add(save, "Предложение по игроку " .. p.nick, buyer.name .. " предлагает " .. Util.money(amount) .. " за выкуп контракта " .. p.nick .. ".", { kind = "transfer", action = { type = "bid", bidId = bid.id }, important = true, mustRespond = true, sender = buyer.name })
 end
 
 function Career.respondBid(save, bidId, accept)
@@ -661,6 +650,7 @@ function Career.respondBid(save, bidId, accept)
 				Career.releaseToFree(save, p, team)
 				Gen.signContract(save, p, buyer, { years = 3, salary = Util.round(((p.contract and p.contract.salary) or Gen.salaryFor(Gen.abilityScore(p), p.rep)) * 1.2, 1000) })
 				team.balance = team.balance + b.amount
+				Career.ledger(save, "buyoutIn", b.amount)
 				News.add(save, p.nick .. " продан", "Игрок перешёл в " .. buyer.name .. ". Получено " .. Util.money(b.amount) .. ".", { kind = "transfer" })
 			end
 			return true
@@ -849,6 +839,7 @@ function Career.upgradeFacility(save, id)
 		return false, "Недостаточно средств (" .. Util.money(cost) .. ")"
 	end
 	team.balance = team.balance - cost
+	Career.ledger(save, "facilities", cost)
 	team.facilities[id] = lvl + 1
 	News.add(save, f.name .. ": уровень " .. (lvl + 1), "Улучшение завершено за " .. Util.money(cost) .. ".", { kind = "finance" })
 	return true
@@ -880,7 +871,7 @@ function Career.newCareer(seed, opts)
 	local rng = rngOf(save)
 	local team
 	if opts.mode == "custom" then
-		team = Gen.createCustomTeam(save, rng, opts.name or "My Team", opts.short, opts.country or "RU")
+		team = Gen.createCustomTeam(save, rng, opts.name or "My Team", opts.short, opts.country or "RU", opts.emblem)
 	else
 		team = save.teams[opts.teamId]
 		if not team then
@@ -893,7 +884,22 @@ function Career.newCareer(seed, opts)
 	save.userTeamId = team.id
 	team.isUser = true
 	save.practice = Career.defaultPractice(save)
-	save.board = { security = 70 }
+	save.board = { security = 65 }
+	-- профиль менеджера
+	local mgr = opts.manager or {}
+	local presetMul = { great = 0.7, good = 0.85, average = 1.0, poor = 1.25, bad = 1.5 }
+	local skills = {}
+	for _, sk in ipairs(Config.STAFF_SKILLS) do
+		local v = mgr.skills and tonumber(mgr.skills[sk.id]) or 10
+		skills[sk.id] = Util.clamp(math.floor(v), 1, 20)
+	end
+	save.manager.name = mgr.name or "Менеджер"
+	save.manager.nation = mgr.nation or team.country
+	save.manager.avatar = mgr.avatar or { skin = 2, hair = 1, hairColor = 2, eyes = 1, nose = 1, mouth = 1, beard = 0 }
+	save.manager.skills = skills
+	save.manager.preset = mgr.preset or "average"
+	save.manager.scoreMul = presetMul[save.manager.preset] or 1
+	save.manager.joinedDay = 0
 	Tournaments.updateRanking(save)
 	-- стартовые предпочтения карт для практики
 	local famSum = {}
@@ -911,12 +917,12 @@ function Career.newCareer(seed, opts)
 		Gen.ensureMapTactics(save, team, mid)
 	end
 	team.cohesion = math.min(team.cohesion, Career.chemistry(save, team).cap)
-	Career.setBoardTarget(save)
-	News.add(save, "Добро пожаловать в " .. team.name .. "!", "Вы назначены менеджером " .. team.name .. ". Изучите состав, настройте тактику на каждую карту и планируйте участие в турнирах. Удачи!", { kind = "board" })
 	local r2 = rngOf(save)
 	sponsorOffers(save, r2)
 	storeRng(save, r2)
 	Tournaments.daily(save)
+	News.add(save, "Добро пожаловать в " .. team.name .. "!", "Здравствуйте, " .. save.manager.name .. "!\n\nЯ " .. Board.ownerName(save) .. ", владелец " .. team.name .. ". Перейдём сразу к делу: изучите состав и тактику, посмотрите турниры, в которых мы участвуем, и закройте вакансии в персонале. Не забудьте про финансы и скаутинг.\n\nЯ возлагаю на вас большие надежды. Работайте хорошо — и всё будет отлично. Иначе вас уволят, без обид!", { kind = "board", sender = Board.ownerName(save) })
+	Board.makeOffer(save)
 	return save
 end
 
@@ -940,6 +946,12 @@ function Career.advanceDay(save)
 		for _, b in ipairs(save.bids) do
 			if b.expires >= save.day then
 				keep[#keep + 1] = b
+			else
+				for _, it in ipairs(save.inbox) do
+					if it.action and it.action.bidId == b.id then
+						it.done = true
+					end
+				end
 			end
 		end
 		save.bids = keep
@@ -956,6 +968,7 @@ function Career.advanceDay(save)
 		monthlyFinances(save)
 		sponsorOffers(save, rng)
 		aiBids(save, rng)
+		monthlyManager(save, rng)
 		local team = Career.userTeam(save)
 		if team then
 			team.rankHistory = team.rankHistory or {}
@@ -969,7 +982,11 @@ function Career.advanceDay(save)
 	Tournaments.daily(save)
 	checkSponsorBonuses(save)
 	if d.d == 1 then
-		monthlyBoard(save)
+		if (d.m == 1 or d.m == 7) and save.day > 10 then
+			Board.seasonEnd(save)
+		end
+		Board.monthly(save)
+		Board.checkFired(save)
 	end
 end
 
@@ -981,6 +998,9 @@ function Career.continue(save)
 	if Tournaments.userMatchToday(save) then
 		return "match"
 	end
+	if News.pending(save) then
+		return "respond"
+	end
 	save.stopFlag = false
 	for _ = 1, 7 do
 		Career.advanceDay(save)
@@ -990,12 +1010,17 @@ function Career.continue(save)
 		if Tournaments.userMatchToday(save) then
 			return "match"
 		end
+		if News.pending(save) then
+			return "respond"
+		end
 		if save.stopFlag then
 			return "news"
 		end
 	end
 	return "ok"
 end
+
+Career.Board = Board
 
 -- после матча пользователя
 function Career.afterUserMatch(save)

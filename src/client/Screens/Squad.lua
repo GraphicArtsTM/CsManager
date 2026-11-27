@@ -27,8 +27,9 @@ return function(App, root)
 		end },
 		{ name = "Игрок", w = 150, render = function(cell, r)
 			UI.frame(cell, UDim2.new(0, 0, 0, 4), UDim2.new(0, 3, 0, 20), r.starter and C.green or C.dim)
-			UI.flag(cell, r.country, UDim2.new(0, 8, 0, 6))
-			UI.text(cell, r.nick, UDim2.new(0, 40, 0, 0), UDim2.new(1, -40, 1, 0), { Font = UI.BOLD, TextSize = 13 })
+			UI.avatar(cell, r.id, UDim2.new(0, 7, 0, 2), 24)
+			UI.text(cell, r.nick, UDim2.new(0, 36, 0, 0), UDim2.new(1, -66, 1, 0), { Font = UI.BOLD, TextSize = 13 })
+			UI.flag(cell, r.country, UDim2.new(1, -28, 0, 7), 22, 14)
 		end },
 		{ name = "Роль", w = 72, render = function(cell, r)
 			local x = 0

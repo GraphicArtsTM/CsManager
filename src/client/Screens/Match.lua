@@ -21,7 +21,8 @@ return function(App, root)
 	local REASON = { elim = "все противники уничтожены", bomb = "бомба взорвана", defuse = "бомба обезврежена", time = "время вышло" }
 
 	local calls = { t = "auto", ct = "auto", buy = "auto" }
-	local speed = 4
+	local speed = (App.settings and App.settings.speed) or 4
+	local showBubbles = not (App.settings and App.settings.bubbles == false)
 	local paused = false
 	local alive = true
 	local conn
@@ -449,7 +450,7 @@ return function(App, root)
 		elseif e.type == "call" then
 			local d = dots[e.slot]
 			d.bubble.Text = " " .. e.text .. " "
-			d.bubble.Visible = not dead[e.slot]
+			d.bubble.Visible = showBubbles and not dead[e.slot]
 			d.bubbleUntil = pt + 6
 			App.matchLog(nick(e.slot) .. ": «" .. e.text .. "»", C.sub)
 		elseif e.type == "plant" then
