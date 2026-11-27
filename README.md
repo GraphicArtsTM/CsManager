@@ -78,6 +78,13 @@ rojo serve
 python3 tools/build_rbxlx.py
 ```
 
+## Документация
+
+- `PLAN.md` — что сделано, что в работе и что дальше
+- `CHANGELOG.md` — история изменений по версиям
+- `docs/ARCHITECTURE.md` — модули, модель данных, действия API, ход дня и матча
+- `CLAUDE.md` — правила и подводные камни для продолжения разработки
+
 ## Структура проекта
 
 ```
@@ -100,8 +107,7 @@ tools/        сборка .rbxlx
 ## Тесты
 
 ```bash
-pip install lupa luaparser pillow
-bash tests/run_all.sh
+bash tests/run_all.sh   # сам поставит lupa, luaparser, pillow из tests/requirements.txt
 ```
 
 Что проверяется:

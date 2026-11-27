@@ -1,0 +1,138 @@
+# Архитектура CLUTCH: Esports Manager
+
+## Размещение в Roblox
+
+| Папка в репозитории | Место в Roblox | Тип |
+|---|---|---|
+| `src/shared` | `ReplicatedStorage.Shared` | ModuleScript (общие для сервера и клиента) |
+| `src/server` | `ServerScriptService.Server` | `Main.server.lua` → Script, остальное ModuleScript |
+| `src/client` | `StarterPlayer.StarterPlayerScripts.Client` | `App.client.lua` → LocalScript, остальное ModuleScript |
+
+`Players.CharacterAutoLoads = false` — персонажи не нужны, игра целиком в GUI.
+Обмен клиента с сервером — одна `RemoteFunction` `ReplicatedStorage.Remotes.Api`:
+`Api:InvokeServer(action, args)` → `{ ok = true, data = ... }` или `{ ok = false, err = "..." }`.
+
+## Модули
+
+### Общие (`src/shared`)
+- **Config** — константы: регионы, страны, языки, навыки, позиции и слоты, оружие и
+  экономика, тактика и быстрые указания, роли персонала, объекты базы, тренировки.
+- **Util** — ГСЧ `newRng(seed)` (Park–Miller), математика, работа с таблицами, форматирование денег.
+- **Calendar** — день 0 = 1 января 2026; даты, дни недели, начало сезона (1 янв / 1 июл).
+- **Maps** — 7 оригинальных карт (узлы, L-образные коридоры), сетка пола 101×101 для
+  прямой видимости, пути по Дейкстре, данные для отрисовки.
+- **MatchEngine** — розыгрыш раунда (шаг 0.5 с): закупка, планы атаки/защиты, движение,
+  дуэли, бомба, экономика, статистика, рейтинг игрока. `newMatch`, `playRound`,
+  `simulateRest`, `takeTimeout`, `playerStats`.
+- **QuickSim** — быстрый счёт карты для матчей ИИ против ИИ.
+
+### Сервер (`src/server`)
+- **Main.server** — обработчики `handlers.*`, DataStore (слоты, профиль), глобальный рейтинг,
+  автосохранение, фильтр текста.
+- **Gen** — генерация мира/игроков/персонала, расчёты (умение, звёзды, зарплаты, стоимость,
+  сила команды), автотактика `ensureMapTactics`.
+- **Career** — ход дня (`advanceDay`, `continue`), тренировки, сыгранность, финансы,
+  спонсоры, контракты, ИИ-трансферы, старение, академия, скаутинг, база, навыки менеджера.
+- **Board** — цели сезона, оценки A–F, доверие, итоги сезона, увольнение, экран владельца.
+- **Tournaments** — лиги, кубки, мейджоры, квалификации, регистрация, перелёты/взносы,
+  конфликты дат, награды, мировой рейтинг, матчи ИИ.
+- **Transfers** — интерес игрока, требования, переговоры, выкупы, отчисление, персонал.
+- **LiveMatch** — матч пользователя: вето, старт карты, раунды с указаниями, итог серии.
+- **Views** — сборка данных для экранов (только чтение).
+- **News** — входящие (`add`, `pending`, `unread`). **Ledger** — годовой журнал. **Names** —
+  ники, названия, эмблемы, спонсоры.
+
+Зависимости без циклов: `Main → Career → Board/Tournaments → Gen/News/Ledger`,
+`Transfers → Career`, `LiveMatch → Career/Tournaments`, `Views → всё (только чтение)`.
+
+### Клиент (`src/client`)
+- **App.client** — каркас: фон, сцена 1280×720 с `UIScale`, верхняя и нижняя панели,
+  навигация, меню, настройки, «Продолжить». API: `App.call`, `App.act`, `App.go`,
+  `App.back`, `App.reload`, `App.refreshHeader`, `App.setChrome`, `App.startCareer`, `App.toMenu`.
+- **UI** — компоненты: панели, текст, кнопки, звёзды, таблицы, выпадающие списки,
+  модальные окна, `confirm`, `alert`, `toast`, поля ввода.
+- **Art** — флаги, эмблемы, лица (`avatar(params|seed)`), футболки, логотипы, значки.
+- **MapRender** — отрисовка карты в Frame.
+- **Screens/** — Start (меню, слоты, выбор команды, создание организации и менеджера),
+  Home, Board, Squad, Player, Negotiation, Tactics, Practice, Staff, Scouting, Finances,
+  Org, Facilities, Tournaments, Rankings, PreMatch, Match.
+
+## Модель данных сохранения (`save`)
+
+```
+version, seed, day, rngState, nextId, userTeamId
+manager   = { name, nation, avatar{skin,hair,hairColor,eyes,nose,mouth,beard,shirt},
+              skills{tactical,mental,motivation,discipline,youngsters,judgingAbility,judgingPotential},
+              preset, scoreMul, score, trophies, seasons, joinedDay, fired }
+teams     = { [tid] = { name, short, emblem, color, country, region, quality, rep, roster[pid],
+              staff{role→sid}, balance, ownerMonthly, fans, facilities{id→lvl}, tactics{…, maps{mapId→{def,att,sitePref}}, igl, sniper},
+              cohesion, results[{day,pts}], points, rank, recent[], trophies[], sponsors[], academy[], rankHistory[] } }
+players   = { [pid] = { nick, country, age, langs{code→0..100}, skills{18}, pot, personality{5},
+              iglPref, sniperPref, posR{pos→1..5}, posLike, fam{map→0..100}, mapLike, mood, energy,
+              teamId, contract{salary,expiry,status,bonus}, rep, stats{m,k,d,rs,mvp,w}, trophies, history } }
+staff     = { [sid] = { nick, country, age, skills{7}, interest, bestRole, role, teamId, contract, rep } }
+tours     = { [trid] = { name, short, kind(league|cup|major|qual), tier, region, startDay, endDay,
+              status(invite|upcoming|running|finished), teams[], matches[], table{}, placements{},
+              invites{tid→pending|accepted|declined}, band{lo,hi}, deadline, qualOf/qualId, prize, ptsMul, bo } }
+tourOrder, rankingOrder, inbox[{id,day,title,body,kind,sender,action,mustRespond,read,done}]
+board     = { security, offer{regular,high}, goals{…}, prev, history[] }
+practice, known{pid→0..100}, shortlist, scouting[], negotiations{}, buyouts{}, bids[],
+sponsorOffers[], finHistory[], ledger{year→{prize,…}}, userResults[], leagueSeasons{}, majors{}
+```
+
+`usedNicks`/`usedTeamNames` не сохраняются и восстанавливаются при загрузке (`rebuildCaches`).
+
+DataStore `ClutchCareer_v1`: `p_<userId>` — профиль (слоты, настройки, лучший счёт),
+`u_<userId>_<1..3>` — карьеры. OrderedDataStore `ClutchManagerScore_v1` — лучший счёт.
+
+## Действия API (`handlers` в Main.server.lua)
+
+- **Меню/профиль:** `init`, `profile`, `loadSlot`, `deleteSlot`, `toMenu`, `setSettings`,
+  `preview`, `previewTeam`, `newCareer`, `restartCareer`, `save`, `leaderboard`
+- **Экраны (чтение):** `header`, `home`, `squad`, `player`, `tactics`, `practice`, `staff`,
+  `scouting`, `finances`, `org`, `facilities`, `tournaments`, `tournament`, `rankings`,
+  `board`, `negotiation`
+- **Время и почта:** `continue` (→ `ok|news|match|respond|fired`), `readNews`, `invite`,
+  `bid`, `commitGoals`
+- **Тактика/состав:** `setSlot`, `setSitePref`, `setTactic`, `setRole`, `copyTactics`,
+  `autoTactics`, `swapRoster`, `setPractice`
+- **Персонал/скаутинг/трансферы:** `hireStaff`, `fireStaff`, `scout`, `cancelScout`,
+  `shortlist`, `negStart`, `negSuggest`, `negConfirm`, `negWithdraw`, `buyout`, `release`, `setStatus`
+- **Финансы/база:** `sponsorAccept`, `sponsorDecline`, `upgrade`, `downgrade`,
+  `academyPromote`, `academyRelease`
+- **Матч:** `matchStart`, `matchPre`, `veto`, `mapStart`, `round`, `timeout`, `simMap`, `matchFinish`
+
+## Ход одного дня (`Career.advanceDay`)
+
+1. `day += 1`; тренировки команды пользователя, контракты, скаутинг.
+2. Понедельник — трансферы ИИ; истёкшие ставки закрываются.
+3. 1 января — старение и новые таланты; 1 марта — набор в академию.
+4. 1-е число — рост ИИ, финансы, предложения спонсоров, ставки ИИ, рост навыков менеджера.
+5. `Tournaments.daily`: новые лиги в начале сезона, объявление кубков за 16 дней,
+   финализация участников в дедлайн, старт турниров, матчи ИИ, прогресс сеток, рейтинг по понедельникам.
+6. Бонусы спонсоров; 1-е число — `Board.seasonEnd` (1 янв/1 июл), `Board.monthly`, `checkFired`.
+
+`Career.continue` крутит до 7 дней и останавливается на матче, письме «Требует ответа»
+или важной новости.
+
+## Матч пользователя
+
+`matchStart` создаёт сессию `LiveMatch` (в памяти, не в сохранении) → вето → `mapStart`
+(движок, стороны) → `round` (кадры + события + табло) повторяется → по завершении карты
+`between`/`done` → `matchFinish` записывает результат в турнир, статистику, новости.
+При выходе игрока незавершённый матч досимулируется (`LiveMatch.finalize`).
+
+## Тесты (`tests/`)
+
+| Файл | Что делает |
+|---|---|
+| `harness.py` | Запускает Lua 5.1 (lupa), подменяет `require`/`script`/`game` |
+| `roblox_mock.lua` | Эмуляция Instance, UDim2, Color3, событий, сервисов, DataStore, task; поиск и клики по UI |
+| `syntax_check.py` | Компиляция всех файлов |
+| `globals_check.py` | Поиск необъявленных глобальных переменных |
+| `test_engine.lua`, `test_balance.lua` | Движок, баланс T/CT |
+| `test_career.lua` | 400 дней карьеры с матчами через движок |
+| `test_serialize.lua` | Правила DataStore/RemoteFunction, размер сохранения |
+| `test_client.lua` | Смоук-тест: реальные Main и App, прокликивание всех экранов |
+| `render_harness.py` + `test_screens.lua` | PNG-скриншоты экранов |
+| `run_all.sh` | Всё вместе |

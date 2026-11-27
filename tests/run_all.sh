@@ -2,6 +2,10 @@
 # Полный прогон проверок: синтаксис, глобалы, движок, карьера, сериализация, смоук-тест UI
 set -e
 cd "$(dirname "$0")/.."
+if ! python3 -c "import lupa, luaparser, PIL" 2>/dev/null; then
+	echo "Устанавливаю зависимости тестов (tests/requirements.txt)..."
+	python3 -m pip install -q -r tests/requirements.txt
+fi
 python3 -I tests/syntax_check.py
 python3 -I tests/globals_check.py | tail -1
 python3 -I tests/harness.py tests/test_engine.lua | tail -3
