@@ -18,7 +18,45 @@ return function(App, root, args)
 	}
 
 	-- входящие
-	local inboxP = UI.panel(root, UDim2.new(0, 10, 0, 6), UDim2.new(0, 400, 1, -12))
+	-- календарь недели
+	local cal = UI.panel(root, UDim2.new(0, 10, 0, 6), UDim2.new(1, -20, 0, 150))
+	local FOC = { mechanics = { "🔫", "Механика" }, mental = { "🧠", "Ментал" }, maps = { "🗺️", "Маппул" }, cohesion = { "🤝", "Сыгранность" }, rest = { "🌿", "Отдых" } }
+	local cw = math.floor((1260 - 20) / 7)
+	for i, day in ipairs(data.calendar or {}) do
+		local x = 10 + (i - 1) * cw
+		local col = UI.frame(cal, UDim2.new(0, x, 0, 6), UDim2.new(0, cw - 6, 0, 138), day.today and C.blue:Lerp(C.panel, 0.7) or C.bg2)
+		col.BackgroundTransparency = 0.2
+		UI.corner(col, 4)
+		UI.text(col, string.upper(day.weekday), UDim2.new(0, 8, 0, 4), UDim2.new(1, -16, 0, 14), { TextSize = 10, Font = UI.BOLD, TextColor3 = day.today and C.yellow or C.sub })
+		UI.text(col, day.date, UDim2.new(0, 8, 0, 18), UDim2.new(1, -16, 0, 14), { TextSize = 11 })
+		if day.match then
+			local mc = UI.frame(col, UDim2.new(0, 6, 0, 38), UDim2.new(1, -12, 0, 60), C.orange:Lerp(C.panel, 0.35))
+			UI.corner(mc, 4)
+			UI.text(mc, "МАТЧ · BO" .. day.match.bo, UDim2.new(0, 6, 0, 2), UDim2.new(1, -12, 0, 14), { TextSize = 9, Font = UI.BOLD })
+			if day.match.opp then
+				UI.teamBadge(mc, day.match.opp, UDim2.new(0, 6, 0, 20), 20)
+				UI.text(mc, day.match.opp.name, UDim2.new(0, 30, 0, 18), UDim2.new(1, -36, 0, 24), { TextSize = 11, Font = UI.BOLD, TextWrapped = true, TextTruncate = Enum.TextTruncate.None })
+			else
+				UI.text(mc, "Соперник не определён", UDim2.new(0, 6, 0, 20), UDim2.new(1, -12, 0, 18), { TextSize = 10 })
+			end
+			UI.text(mc, day.match.tour, UDim2.new(0, 6, 0, 42), UDim2.new(1, -12, 0, 14), { TextSize = 9, TextColor3 = C.sub })
+		else
+			for k, sid in ipairs(day.sessions or {}) do
+				local fo = FOC[sid] or FOC.rest
+				local srow = UI.frame(col, UDim2.new(0, 6, 0, 38 + (k - 1) * 21), UDim2.new(1, -12, 0, 19), sid == "rest" and C.panel2 or C.blue:Lerp(C.panel, 0.45))
+				UI.corner(srow, 3)
+				UI.text(srow, fo[1] .. " " .. fo[2], UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, 0), { TextSize = 10 })
+			end
+		end
+		for k, ev in ipairs(day.events or {}) do
+			if k > 2 then
+				break
+			end
+			UI.text(col, "📌 " .. ev, UDim2.new(0, 8, 0, 102 + (k - 1) * 16), UDim2.new(1, -16, 0, 15), { TextSize = 9, TextColor3 = C.yellow })
+		end
+	end
+
+	local inboxP = UI.panel(root, UDim2.new(0, 10, 0, 162), UDim2.new(0, 400, 1, -168))
 	UI.text(inboxP, "✉  Входящие", UDim2.new(0, 12, 0, 6), UDim2.new(0, 200, 0, 22), { Font = UI.BOLD, TextSize = 14 })
 	UI.button(inboxP, "Прочитать всё", UDim2.new(1, -124, 0, 6), UDim2.new(0, 114, 0, 22), C.panel2, function()
 		App.call("readNews", { all = true }, true)
@@ -27,7 +65,7 @@ return function(App, root, args)
 	end, { TextSize = 11 })
 	local list = UI.scroll(inboxP, UDim2.new(0, 6, 0, 34), UDim2.new(1, -12, 1, -40), 3)
 
-	local detailP = UI.panel(root, UDim2.new(0, 420, 0, 6), UDim2.new(0, 500, 1, -12))
+	local detailP = UI.panel(root, UDim2.new(0, 420, 0, 162), UDim2.new(0, 500, 1, -168))
 	local detail = UI.frame(detailP, UDim2.new(), UDim2.new(1, 0, 1, 0))
 
 	local buttons = {}
@@ -78,6 +116,22 @@ return function(App, root, args)
 				end, "Отказаться", C.red, function()
 					if App.act("invite", { tourId = a.tourId, accept = false }, "Вы отказались от участия") then
 						done()
+					end
+				end)
+			elseif a.type == "sign" then
+				two("Отозвать контракт", C.red, function()
+					if App.act("sign", { kind = a.kind, id = a.id, accept = false }, "Контракт отозван") then
+						done()
+					end
+				end, "Подписать контракт", C.blue, function()
+					local ok, r = App.act("sign", { kind = a.kind, id = a.id, accept = true }, nil, true)
+					if ok then
+						it.done = true
+						it.mustRespond = false
+						App.refreshHeader()
+						UI.dealSummary(r.summary or {}, function()
+							App.reload()
+						end)
 					end
 				end)
 			elseif a.type == "bid" then
@@ -135,51 +189,32 @@ return function(App, root, args)
 	end
 
 	-- правая колонка
-	local right = UI.frame(root, UDim2.new(0, 930, 0, 6), UDim2.new(0, 340, 1, -12))
-	local _, sumC = UI.panel(right, UDim2.new(), UDim2.new(1, 0, 0, 196), "Команда")
+	local right = UI.frame(root, UDim2.new(0, 930, 0, 162), UDim2.new(0, 340, 1, -168))
+	local _, sumC = UI.panel(right, UDim2.new(), UDim2.new(1, 0, 0, 150), "Команда")
 	local function stat(x, y, label, value, col)
-		UI.text(sumC, label, UDim2.new(0, x, 0, y), UDim2.new(0, 160, 0, 16), { TextSize = 11, TextColor3 = C.sub })
-		UI.text(sumC, value, UDim2.new(0, x, 0, y + 16), UDim2.new(0, 160, 0, 22), { Font = UI.BOLD, TextSize = 16, TextColor3 = col or C.text })
+		UI.text(sumC, label, UDim2.new(0, x, 0, y), UDim2.new(0, 160, 0, 14), { TextSize = 10, TextColor3 = C.sub })
+		UI.text(sumC, value, UDim2.new(0, x, 0, y + 14), UDim2.new(0, 160, 0, 20), { Font = UI.BOLD, TextSize = 14, TextColor3 = col or C.text })
 	end
 	stat(14, 0, "Мировой рейтинг", "#" .. tostring(data.rank or "-") .. " (" .. tostring(data.points or 0) .. ")")
 	stat(176, 0, "Цели сезона", data.board.level == "high" and "Высокие" or (data.board.level == "regular" and "Обычные" or "Не выбраны"), data.board.level and C.text or C.red)
-	stat(14, 44, "Сыгранность", data.cohesion .. " / " .. data.chemCap, data.cohesion >= 60 and C.green or C.yellow)
-	stat(176, 44, "Трофеи", tostring(data.trophies))
-	stat(14, 88, "Очки менеджера", tostring(data.managerScore), C.orange)
-	stat(176, 88, "Баланс", Util.shortMoney(data.balance), UI.moneyColor(data.balance))
-	UI.button(sumC, "Доверие владельца: " .. data.board.security .. "%  →", UDim2.new(0, 14, 0, 136), UDim2.new(1, -28, 0, 28), C.panel2, function()
+	stat(14, 38, "Сыгранность", data.cohesion .. " / " .. data.chemCap, data.cohesion >= 60 and C.green or C.yellow)
+	stat(176, 38, "Очки менеджера", tostring(data.managerScore), C.orange)
+	UI.button(sumC, "Доверие владельца: " .. data.board.security .. "%  →", UDim2.new(0, 14, 0, 82), UDim2.new(1, -28, 0, 28), C.panel2, function()
 		App.go("Board")
 	end, { TextSize = 12 })
 
-	local _, upC = UI.panel(right, UDim2.new(0, 0, 0, 204), UDim2.new(1, 0, 0, 214), "Ближайшие матчи")
-	if #data.upcoming == 0 then
-		UI.text(upC, "Нет матчей. Запишитесь на турнир!", UDim2.new(0, 14, 0, 4), UDim2.new(1, -28, 0, 22), { TextColor3 = C.sub, TextSize = 13 })
+	local _, wn = UI.panel(right, UDim2.new(0, 0, 0, 158), UDim2.new(1, 0, 1, -158), "Трансферы в мире")
+	local wl = UI.scroll(wn, UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, -34), 2)
+	if #(data.worldMoves or {}) == 0 then
+		UI.text(wl, "Пока тихо — новостей нет", nil, UDim2.new(1, 0, 0, 22), { TextSize = 12, TextColor3 = C.sub })
 	end
-	for i, m in ipairs(data.upcoming) do
-		local y = (i - 1) * 30
-		UI.text(upC, m.date, UDim2.new(0, 12, 0, y), UDim2.new(0, 50, 0, 28), { TextSize = 11, TextColor3 = C.sub })
-		if m.opp then
-			UI.teamBadge(upC, m.opp, UDim2.new(0, 62, 0, y + 3), 22)
-			UI.text(upC, m.opp.name, UDim2.new(0, 90, 0, y), UDim2.new(0, 130, 0, 28), { TextSize = 12, Font = UI.BOLD })
-		else
-			UI.text(upC, "Соперник не определён", UDim2.new(0, 62, 0, y), UDim2.new(0, 160, 0, 28), { TextSize = 11, TextColor3 = C.dim })
-		end
-		UI.text(upC, "BO" .. m.bo, UDim2.new(1, -52, 0, y), UDim2.new(0, 40, 0, 28), { TextSize = 11, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Right })
-	end
-
-	local _, recC = UI.panel(right, UDim2.new(0, 0, 0, 426), UDim2.new(1, 0, 1, -426), "Последние результаты")
-	local rl = UI.scroll(recC, UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, -6), 2)
-	if #data.recent == 0 then
-		UI.text(rl, "Пока нет сыгранных матчей", nil, UDim2.new(1, 0, 0, 24), { TextColor3 = C.sub, TextSize = 13 })
-	end
-	for i, r in ipairs(data.recent) do
-		local row = UI.frame(rl, nil, UDim2.new(1, -6, 0, 26), (i % 2 == 0) and C.rowAlt or C.row)
+	for i, mv in ipairs(data.worldMoves or {}) do
+		local row = UI.frame(wl, nil, UDim2.new(1, -6, 0, 34), (i % 2 == 0) and C.rowAlt or C.row)
 		row.LayoutOrder = i
-		local res = UI.frame(row, UDim2.new(0, 4, 0, 3), UDim2.new(0, 22, 0, 20), r.res == "W" and C.green or C.red)
-		UI.corner(res, 3)
-		UI.text(res, r.res == "W" and "В" or "П", UDim2.new(), UDim2.new(1, 0, 1, 0), { TextXAlignment = Enum.TextXAlignment.Center, Font = UI.BOLD, TextSize = 12 })
-		UI.text(row, r.score, UDim2.new(0, 32, 0, 0), UDim2.new(0, 36, 1, 0), { Font = UI.BOLD, TextSize = 12 })
-		UI.text(row, r.opp and r.opp.name or "?", UDim2.new(0, 70, 0, 0), UDim2.new(0, 170, 1, 0), { TextSize = 12 })
-		UI.text(row, r.date, UDim2.new(1, -54, 0, 0), UDim2.new(0, 50, 1, 0), { TextSize = 11, TextColor3 = C.dim, TextXAlignment = Enum.TextXAlignment.Right })
+		if mv.team then
+			UI.teamBadge(row, mv.team, UDim2.new(0, 4, 0, 6), 22)
+		end
+		UI.text(row, mv.text, UDim2.new(0, 32, 0, 2), UDim2.new(1, -36, 0, 30), { TextSize = 10, TextWrapped = true, TextTruncate = Enum.TextTruncate.None })
 	end
+	UI.text(wn, "💡 " .. (data.tip or ""), UDim2.new(0, 8, 1, -32), UDim2.new(1, -16, 0, 28), { TextSize = 10, TextColor3 = C.sub, TextWrapped = true, TextTruncate = Enum.TextTruncate.None })
 end

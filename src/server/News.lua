@@ -39,6 +39,22 @@ function News.pending(save)
 	return nil
 end
 
+-- журнал трансферов мира и движений состава команды
+function News.logMove(save, team, text)
+	save.worldMoves = save.worldMoves or {}
+	table.insert(save.worldMoves, 1, { day = save.day, text = text, teamId = team and team.id or nil })
+	while #save.worldMoves > 40 do
+		table.remove(save.worldMoves)
+	end
+	if team then
+		team.moves = team.moves or {}
+		table.insert(team.moves, 1, { day = save.day, text = text })
+		while #team.moves > 10 do
+			table.remove(team.moves)
+		end
+	end
+end
+
 function News.unread(save)
 	local n = 0
 	for _, it in ipairs(save.inbox) do

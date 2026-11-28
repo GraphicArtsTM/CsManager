@@ -145,22 +145,56 @@ end
 assert(Mock.hasText("ЛУЧШИЙ"), "нет всплывающего сравнения персонала")
 check("персонал: сравнение")
 
--- скаутинг и профиль чужого игрока
+-- скаутинг: фильтры, быстрый профиль, переговоры
 Mock.click("Скаутинг")
-Mock.click("Свободные агенты")
-check("скаутинг: свободные")
+Mock.click("Фильтры")
+check("скаутинг: окно фильтров")
+Mock.click("Свободные агенты", -1)
+Mock.click("Энтри", -1)
+Mock.click("Применить")
+check("скаутинг: фильтры применены")
+Mock.click("Сбросить")
+Mock.click("Фильтры")
+Mock.click("Свободные агенты", -1)
+Mock.click("Применить")
 local scoutRows = {}
 for _, b in ipairs(Mock.findButtons("Свободный агент", true)) do
-	scoutRows[#scoutRows + 1] = b
-end
-if #scoutRows > 0 then
-	rawget(scoutRows[1], "_props").MouseButton1Click:Fire()
-	check("профиль свободного агента")
-	if #Mock.findButtons("Предложить контракт") > 0 then
-		Mock.click("Предложить контракт")
-		check("переговоры со свободным агентом")
+	local sz = rawget(b, "_props").Size
+	if sz and sz.xs == 1 then
+		scoutRows[#scoutRows + 1] = b
 	end
 end
+assert(#scoutRows > 0, "нет свободных агентов в скаутинге")
+rawget(scoutRows[1], "_props").MouseButton1Click:Fire()
+check("скаутинг: быстрый профиль")
+Mock.click("Открыть полный профиль")
+check("профиль свободного агента")
+if #Mock.findButtons("Предложить контракт") > 0 then
+	Mock.click("Предложить контракт")
+	check("переговоры со свободным агентом")
+	Mock.click("Предложить")
+	check("переговоры: ответ игрока")
+end
+-- скаутинг персонала и переговоры с персоналом
+Mock.click("Скаутинг")
+Mock.click("Персонал", 1)
+check("скаутинг: персонал")
+Mock.click("Фильтры")
+Mock.click("Аналитик", -1)
+Mock.click("Заинтересованы", -1)
+Mock.click("Применить")
+check("скаутинг персонала: фильтр")
+Mock.click("Профиль")
+check("профиль специалиста")
+if #Mock.findButtons("Предложить контракт") > 0 then
+	Mock.click("Предложить контракт")
+	if Mock.hasText("Условия контракта") then
+		Mock.click("Предложить")
+		check("переговоры с персоналом")
+		Mock.click("Отозвать")
+	end
+end
+check("персонал: переговоры")
 
 -- финансы, база
 Mock.click("Финансы")
@@ -184,6 +218,16 @@ end
 check("турниры: запись")
 Mock.click("База")
 check("база")
+local upBtns = Mock.findButtons("Улучшить ·")
+if #upBtns > 0 then
+	rawget(upBtns[1], "_props").MouseButton1Click:Fire()
+	assert(Mock.hasText("ПОСЛЕ УЛУЧШЕНИЯ"), "нет окна сравнения улучшения")
+	Mock.click("Отмена", -1)
+end
+check("база: окно улучшения")
+Mock.click("Главная")
+assert(Mock.hasText("Трансферы в мире"), "нет блока трансферов мира")
+check("главная: календарь и новости")
 
 -- рейтинги через меню
 Mock.click("☰")

@@ -44,7 +44,7 @@ for i = 1, 40 do
   local r = Career.continue(save)
   if r == "respond" then
     local it = require(script.Parent.News).pending(save)
-    if it.action.type == "goals" then Career.Board.commit(save, "high") else Career.respondBid(save, it.action.bidId, false) end
+    if it.action.type == "goals" then Career.Board.commit(save, "high") elseif it.action.type == "sign" then require(script.Parent.Transfers).respondSign(save, it.action.kind, it.action.id, true) else Career.respondBid(save, it.action.bidId, false) end
     it.done = true
   elseif r == "match" then
     local live = Live.create(save)

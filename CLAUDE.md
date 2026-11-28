@@ -69,6 +69,10 @@ python3 -I tests/render_harness.py tests/test_screens.lua <папка_в_scratch
   (`Mock.uis`). Подписки на `UserInputService` отключай при уходе с экрана.
 - **Тренировки:** расписание `practice.schedule[7][3]`, качество — `Career.practiceQuality`.
   Старые веса `practice.focus` больше не используются для тренировок.
+- **Подписание контрактов отложенное:** `negConfirm`/`staffNegConfirm` только ставят
+  `pendingDay`; через 1–3 дня `Transfers.daily` (хук в `Career.dailyHooks`) шлёт письмо
+  `action.type = "sign"`, сделка выполняется в `Transfers.respondSign`. Career не может
+  требовать Transfers (цикл) — общие вещи клади в News/Ledger или используй хуки.
 - **Имена модулей:** модуль экрана и серверный модуль могут совпадать по имени
   (`Tournaments`). Харнесс различает их по родителю `Screens`; не ломай это.
 

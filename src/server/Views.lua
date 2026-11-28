@@ -158,6 +158,63 @@ function Views.header(save)
 	}
 end
 
+-- календарь на 7 дней: тренировки, матчи, турниры
+function Views.calendar(save, team)
+	local pr = save.practice
+	Career.ensureSchedule(pr)
+	local days = {}
+	local matches, events = {}, {}
+	for _, id in ipairs(save.tourOrder) do
+		local tour = save.tours[id]
+		if tour.status ~= "finished" then
+			for _, m in ipairs(tour.matches) do
+				if not m.done and (m.a == team.id or m.b == team.id) then
+					local oppId = m.a == team.id and m.b or m.a
+					matches[tostring(m.day)] = { opp = Views.teamRef(save, oppId), tour = tour.short or tour.name, bo = m.bo }
+				end
+			end
+			if Util.find(tour.teams, team.id) or tour.invites[team.id] == "accepted" then
+				local k = tostring(tour.startDay)
+				events[k] = events[k] or {}
+				table.insert(events[k], "Старт: " .. (tour.short or tour.name))
+			end
+			if tour.status == "invite" and tour.deadline and (tour.invites[team.id] == "pending") then
+				local k = tostring(tour.deadline)
+				events[k] = events[k] or {}
+				table.insert(events[k], "Дедлайн: " .. (tour.short or tour.name))
+			end
+		end
+	end
+	for i = 0, 6 do
+		local day = save.day + i
+		local t = Calendar.toDate(day)
+		local sessions = pr.schedule[t.wd] or {}
+		days[#days + 1] = {
+			weekday = Config.WEEKDAYS[t.wd],
+			date = Calendar.formatShort(day),
+			today = i == 0,
+			sessions = sessions,
+			match = matches[tostring(day)],
+			events = events[tostring(day)] or {},
+		}
+	end
+	return days
+end
+
+local TIPS = {
+	"Очки мирового рейтинга за турниры постепенно обесцениваются в течение года.",
+	"Усталые игроки хуже стреляют: планируйте отдых перед важными матчами.",
+	"Общий язык команды повышает предел сыгранности.",
+	"Вторая роль капитана помогает, если лидерства основного IGL не хватает.",
+	"Стратегии на карте выбираются капитаном в 75% раундов «на усмотрение».",
+	"LAN-турниры дают больше очков, но требуют денег и сил на перелёт.",
+	"Скаут показывает точные навыки и потенциал игрока.",
+	"Высокие цели сезона увеличивают бюджет, но владелец спросит строже.",
+}
+function Views.tip(save)
+	return TIPS[(save.day % #TIPS) + 1]
+end
+
 function Views.home(save)
 	local team = userTeam(save)
 	local inbox = {}
@@ -214,6 +271,18 @@ function Views.home(save)
 		balance = team.balance,
 		managerScore = save.manager.score or 0,
 		trophies = #team.trophies,
+		calendar = Views.calendar(save, team),
+		worldMoves = (function()
+			local r = {}
+			for i, mv in ipairs(save.worldMoves or {}) do
+				if i > 12 then
+					break
+				end
+				r[#r + 1] = { date = Calendar.formatShort(mv.day), text = mv.text, team = mv.teamId and Views.teamRef(save, mv.teamId) or nil }
+			end
+			return r
+		end)(),
+		tip = Views.tip(save),
 	}
 end
 
@@ -663,6 +732,51 @@ function Views.scouting(save, f)
 			if ok and q and q ~= "" and not string.find(string.lower(p.nick), q, 1, true) then
 				ok = false
 			end
+			-- расширенные фильтры
+			if ok and type(f.nations) == "table" and #f.nations > 0 and not Util.find(f.nations, p.country) then
+				ok = false
+			end
+			if ok and f.language and f.language ~= "all" and (p.langs[f.language] or 0) < 40 then
+				ok = false
+			end
+			if ok and f.mentality and f.mentality ~= "all" and Squad.prefMentality(p) ~= f.mentality then
+				ok = false
+			end
+			if ok and f.shortlisted and not save.shortlist[p.id] then
+				ok = false
+			end
+			if ok and f.free and p.teamId then
+				ok = false
+			end
+			if ok and f.benched then
+				local t = p.teamId and save.teams[p.teamId]
+				local idx = t and Util.find(t.roster, p.id)
+				if not idx or idx <= 5 then
+					ok = false
+				end
+			end
+			if ok and f.interested and Transfers.interest(save, p) < 50 then
+				ok = false
+			end
+			if ok and ((type(f.attPos) == "table" and #f.attPos > 0) or (type(f.defPos) == "table" and #f.defPos > 0)) then
+				local bp = Squad.bestPositions(p)
+				if type(f.attPos) == "table" and #f.attPos > 0 and not Util.find(f.attPos, bp.att) then
+					ok = false
+				end
+				if type(f.defPos) == "table" and #f.defPos > 0 and not Util.find(f.defPos, bp.def) then
+					ok = false
+				end
+			end
+			if ok and type(f.roles) == "table" and #f.roles > 0 then
+				local match = false
+				for _, r in ipairs(f.roles) do
+					if (r == "iglPrimary" and p.iglPref == "primary") or (r == "iglSecondary" and p.iglPref == "secondary") or (r == "iglNone" and p.iglPref == "none")
+						or (r == "sniperPrimary" and p.sniperPref == "primary") or (r == "sniperSecondary" and p.sniperPref == "secondary") or (r == "sniperNone" and p.sniperPref == "none") then
+						match = true
+					end
+				end
+				ok = match
+			end
 			if ok then
 				local st = Gen.stars(p)
 				if st + 0.5 >= minStars then
@@ -693,7 +807,159 @@ function Views.scouting(save, f)
 			assignments[#assignments + 1] = { pid = a.pid, nick = p.nick, days = math.max(0, a.endDay - save.day) }
 		end
 	end
-	return { rows = rows, total = #list, assignments = assignments, slots = Career.scoutSlots(save) }
+	return { rows = rows, total = #list, assignments = assignments, slots = Career.scoutSlots(save), nations = Views.nationList(), languages = Views.languageList() }
+end
+
+function Views.nationList()
+	local r = {}
+	for _, c in ipairs(Config.COUNTRIES) do
+		r[#r + 1] = { code = c.code, name = c.name, region = c.region }
+	end
+	table.sort(r, function(a, b)
+		return a.name < b.name
+	end)
+	return r
+end
+
+function Views.languageList()
+	local r = {}
+	for code, name in pairs(Config.LANGUAGES) do
+		r[#r + 1] = { id = code, name = name }
+	end
+	table.sort(r, function(a, b)
+		return a.name < b.name
+	end)
+	return r
+end
+
+-- поиск персонала
+function Views.scoutStaff(save, f)
+	f = f or {}
+	local team = userTeam(save)
+	local q = f.query and string.lower(f.query) or nil
+	local list = {}
+	save.staffShortlist = save.staffShortlist or {}
+	for _, s in pairs(save.staff) do
+		if s.teamId ~= team.id then
+			local ok = true
+			if f.free and s.teamId then
+				ok = false
+			end
+			if ok and f.shortlisted and not save.staffShortlist[s.id] then
+				ok = false
+			end
+			if ok and f.region and f.region ~= "all" then
+				local c = Config.COUNTRY_BY_CODE[s.country]
+				ok = c and c.region == f.region
+			end
+			if ok and type(f.nations) == "table" and #f.nations > 0 and not Util.find(f.nations, s.country) then
+				ok = false
+			end
+			if ok and f.language and f.language ~= "all" and (s.langs[f.language] or 0) < 40 then
+				ok = false
+			end
+			if ok and type(f.roles) == "table" and #f.roles > 0 and not Util.find(f.roles, s.bestRole) then
+				ok = false
+			end
+			if ok and f.interested and (s.rep or 0) - (team.rep or 0) > 1.8 then
+				ok = false
+			end
+			if ok and q and q ~= "" and not string.find(string.lower(s.nick), q, 1, true) then
+				ok = false
+			end
+			if ok then
+				list[#list + 1] = Views.staffRow(save, s)
+			end
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.bestScore > b.bestScore
+	end)
+	for _, r in ipairs(list) do
+		local s = save.staff[r.id]
+		r.team = s.teamId and Views.teamRef(save, s.teamId) or nil
+		r.shortlisted = save.staffShortlist[r.id] == true
+	end
+	return { rows = Util.slice(list, 1, 40), total = #list, nations = Views.nationList(), languages = Views.languageList(), roles = Config.STAFF_ROLES }
+end
+
+-- профиль специалиста
+function Views.staffProfile(save, sid)
+	local s = save.staff[sid]
+	if not s then
+		return nil
+	end
+	local team = userTeam(save)
+	local row = Views.staffRow(save, s)
+	local interests = {}
+	for _, r in ipairs(Config.STAFF_ROLES) do
+		interests[#interests + 1] = { role = r.id, name = r.name, v = s.interest[r.id] or 0 }
+	end
+	table.sort(interests, function(a, b)
+		return a.v > b.v
+	end)
+	local skills = {}
+	for _, sk in ipairs(Config.STAFF_SKILLS) do
+		skills[#skills + 1] = { name = sk.name, v = math.floor(s.skills[sk.id]) }
+	end
+	local langs = {}
+	for l, v in pairs(s.langs) do
+		langs[#langs + 1] = { name = Config.LANGUAGES[l] or l, v = v }
+	end
+	table.sort(langs, function(a, b)
+		return a.v > b.v
+	end)
+	save.staffShortlist = save.staffShortlist or {}
+	local neg = save.staffNegs and save.staffNegs[sid]
+	return {
+		row = row,
+		team = s.teamId and Views.teamRef(save, s.teamId) or nil,
+		isOwn = s.teamId == team.id,
+		interests = interests,
+		skills = skills,
+		langs = langs,
+		rep = Config.reputationName(s.rep),
+		history = s.history or {},
+		shortlisted = save.staffShortlist[sid] == true,
+		negotiating = neg ~= nil and not neg.blockedUntil,
+		prefMentality = (s.skills.discipline or 10) >= 13 and "Строгий" or ((s.skills.motivation or 10) >= 13 and "Свободный" or "Сбалансированный"),
+	}
+end
+
+function Views.staffNegotiation(save, sid)
+	local s = save.staff[sid]
+	local neg = save.staffNegs and save.staffNegs[sid]
+	if not s or not neg then
+		return nil
+	end
+	local d = Transfers.staffDemands(save, s)
+	local interests = {}
+	for _, r in ipairs(Config.STAFF_ROLES) do
+		interests[#interests + 1] = { role = r.id, name = r.name, v = s.interest[r.id] or 0 }
+	end
+	table.sort(interests, function(a, b)
+		return a.v > b.v
+	end)
+	return {
+		sid = sid,
+		nick = s.nick,
+		row = Views.staffRow(save, s),
+		patience = neg.patience,
+		agreed = neg.agreed,
+		pending = neg.pendingDay ~= nil,
+		blocked = neg.blockedUntil ~= nil,
+		message = neg.message,
+		offer = neg.offer,
+		feedback = neg.feedback,
+		preference = {
+			role = "Хочу должность «" .. Config.STAFF_ROLE_BY_ID[d.role].name .. "»",
+			salary = "Зарплата важна для меня",
+			expiry = "Хочу контракт до " .. Calendar.format(save.day + 365 * d.years),
+		},
+		interests = interests,
+		roles = Config.STAFF_ROLES,
+		day = save.day,
+	}
 end
 
 function Views.finances(save)
@@ -747,7 +1013,7 @@ function Views.org(save, teamId)
 	for _, r in ipairs(Config.STAFF_ROLES) do
 		local s = team.staff[r.id] and save.staff[team.staff[r.id]]
 		if s then
-			staff[#staff + 1] = { roleName = r.name, nick = s.nick, stars = Gen.staffStars(s), salary = s.contract and s.contract.salary }
+			staff[#staff + 1] = { id = s.id, roleName = r.name, nick = s.nick, stars = Gen.staffStars(s), salary = s.contract and s.contract.salary }
 		end
 	end
 	local fac = {}
@@ -768,7 +1034,28 @@ function Views.org(save, teamId)
 		trophies[#trophies + 1] = { name = t.name, date = Calendar.format(t.day) }
 	end
 	local country = Config.COUNTRY_BY_CODE[team.country]
+	local peak = team.rank or 999
+	for _, h in ipairs(team.rankHistory or {}) do
+		peak = math.min(peak, h.rank)
+	end
+	local tours = {}
+	for i = #save.tourOrder, 1, -1 do
+		local tour = save.tours[save.tourOrder[i]]
+		if Util.find(tour.teams, team.id) or tour.invites[team.id] == "accepted" then
+			tours[#tours + 1] = { name = tour.name, prize = tour.prize, date = Calendar.formatShort(tour.startDay), status = tour.status, place = tour.placements[team.id] }
+			if #tours >= 6 then
+				break
+			end
+		end
+	end
+	local moves = {}
+	for _, mv in ipairs(team.moves or {}) do
+		moves[#moves + 1] = { date = Calendar.formatShort(mv.day), text = mv.text }
+	end
 	return {
+		peakRank = peak,
+		tournaments = tours,
+		moves = moves,
 		team = Views.teamRef(save, team.id),
 		isUser = team.id == save.userTeamId,
 		countryName = country and country.name,
@@ -799,7 +1086,10 @@ function Views.facilities(save)
 			level = lvl,
 			maxLevel = f.maxLevel,
 			grade = Config.FACILITY_GRADES[lvl + 1] or "?",
-			bonus = f.id == "branding" and ("до " .. Career.maxSponsorStars(team) .. "★, слотов: " .. Career.maxSponsors(team)) or (f.id == "academy" and ("набор: " .. (lvl > 0 and (2 + lvl) or 0) .. " чел./год") or ("+" .. math.floor(lvl * f.per * 100) .. "%")),
+			bonus = f.id == "branding" and ("до " .. Util.round(Career.maxSponsorStars(team), 0.5) .. "★, слотов: " .. Career.maxSponsors(team)) or (f.id == "academy" and ("набор: " .. (lvl > 0 and (2 + lvl) or 0) .. " чел./год") or ("+" .. math.floor(lvl * f.per * 100) .. "%")),
+			nextBonus = lvl < f.maxLevel and (f.id == "branding" and ("слотов: " .. (1 + math.floor((lvl + 1) / 3)) .. ", до " .. Util.round(Util.clamp(1 + (lvl + 1) * 0.5 + (team.rep or 0) * 0.3, 1, 5), 0.5) .. "★") or (f.id == "academy" and ("набор: " .. (2 + lvl + 1) .. " чел./год") or ("+" .. math.floor((lvl + 1) * f.per * 100) .. "%"))) or nil,
+			nextGrade = Config.FACILITY_GRADES[lvl + 2],
+			nextUpkeep = lvl < f.maxLevel and (lvl + 1) * f.upkeep or nil,
 			upkeep = lvl * f.upkeep,
 			cost = lvl < f.maxLevel and Career.upgradeCost(team, f.id) or nil,
 		}
@@ -992,6 +1282,7 @@ function Views.negotiation(save, pid)
 		row = Views.playerRow(save, p),
 		patience = neg.patience,
 		agreed = neg.agreed,
+		pending = neg.pendingDay ~= nil,
 		blocked = neg.blockedUntil ~= nil,
 		message = neg.message,
 		offer = neg.offer,

@@ -126,15 +126,17 @@ return function(App, root, args)
 		end
 	end)
 	local confirm = UI.button(midC, "Подтвердить", UDim2.new(1, -174, 1, -52), UDim2.new(0, 160, 0, 38), C.green, function()
-		local ok = App.act("negConfirm", { pid = d.pid }, "Контракт подписан!")
+		local ok = App.act("negConfirm", { pid = d.pid }, "Игрок даст окончательный ответ через несколько дней", true)
 		if ok then
-			App.refreshHeader()
-			App.go("Squad", nil, true)
+			App.reload()
 		end
 	end)
-	UI.setEnabled(confirm, d.agreed == true)
-	if d.blocked then
+	UI.setEnabled(confirm, d.agreed == true and not d.pending)
+	if d.blocked or d.pending then
 		UI.setEnabled(suggest, false)
+	end
+	if d.pending then
+		UI.text(midC, "⏳ Ответ придёт во входящие через 1–3 дня", UDim2.new(0, 14, 1, -84), UDim2.new(1, -28, 0, 22), { TextSize = 13, TextColor3 = C.yellow, TextXAlignment = Enum.TextXAlignment.Center })
 	end
 
 	-- состав

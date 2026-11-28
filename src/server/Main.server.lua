@@ -929,6 +929,53 @@ handlers.negConfirm = function(_, session, args)
 	session.dirty = true
 	return { ok = ok, err = err }
 end
+handlers.sign = function(_, session, args)
+	local ok, res = Transfers.respondSign(requireSave(session), args.kind == "staff" and "staff" or "player", args.id, args.accept == true)
+	session.dirty = true
+	if not ok then
+		return { ok = false, err = res }
+	end
+	return { ok = true, summary = res }
+end
+handlers.scoutStaff = function(_, session, args)
+	return Views.scoutStaff(requireSave(session), args)
+end
+handlers.staffProfile = function(_, session, args)
+	return Views.staffProfile(requireSave(session), args.sid)
+end
+handlers.staffNegotiation = function(_, session, args)
+	return Views.staffNegotiation(requireSave(session), args.sid)
+end
+handlers.staffShortlist = function(_, session, args)
+	local save = requireSave(session)
+	save.staffShortlist = save.staffShortlist or {}
+	if save.staffShortlist[args.sid] then
+		save.staffShortlist[args.sid] = nil
+	else
+		save.staffShortlist[args.sid] = true
+	end
+	return { ok = true, on = save.staffShortlist[args.sid] == true }
+end
+handlers.staffNegStart = function(_, session, args)
+	local ok, res = Transfers.staffStart(requireSave(session), args.sid)
+	return { ok = ok, err = not ok and res or nil }
+end
+handlers.staffNegSuggest = function(_, session, args)
+	local save = requireSave(session)
+	local ok, err = Transfers.staffSuggest(save, args.sid, args.offer or {})
+	if not ok then
+		return { ok = false, err = err }
+	end
+	return { ok = true }
+end
+handlers.staffNegConfirm = function(_, session, args)
+	local ok, err = Transfers.staffConfirm(requireSave(session), args.sid)
+	return { ok = ok, err = err }
+end
+handlers.staffNegWithdraw = function(_, session, args)
+	Transfers.staffWithdraw(requireSave(session), args.sid)
+	return { ok = true }
+end
 handlers.negWithdraw = function(_, session, args)
 	Transfers.withdraw(requireSave(session), args.pid)
 	return { ok = true }

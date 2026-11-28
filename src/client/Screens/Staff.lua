@@ -138,21 +138,16 @@ return function(App, root)
 			return Util.shortMoney(r.salary)
 		end, align = "r" },
 		{ name = "", w = 86, render = function(cell, r)
-			UI.button(cell, "Нанять", UDim2.new(0, 6, 0, 3), UDim2.new(0, 74, 0, 24), C.green, function()
-				local box, close = UI.modal("Нанять " .. r.nick, 380, 360)
-				UI.text(box, "Выберите должность:", UDim2.new(), UDim2.new(1, 0, 0, 20), { TextColor3 = C.sub })
-				for i, ro in ipairs(roleOpts) do
-					local b = UI.button(box, "", UDim2.new(0, 0, 0, 26 + (i - 1) * 42), UDim2.new(1, 0, 0, 36), ro.id == r.bestRole and C.blue or C.panel2, function()
-						close()
-						if App.act("hireStaff", { sid = r.id, role = ro.id }, r.nick .. " нанят") then
-							App.refreshHeader()
-							App.reload()
-						end
-					end)
-					UI.text(b, ro.name, UDim2.new(0, 10, 0, 0), UDim2.new(0.6, 0, 1, 0), { TextSize = 13 })
-					UI.stars(b, r.roleStars[ro.id] or 0, UDim2.new(1, -86, 0, 11), 14)
+			UI.button(cell, "Переговоры", UDim2.new(0, 2, 0, 3), UDim2.new(0, 82, 0, 24), C.green, function()
+				local res = App.call("staffNegStart", { sid = r.id })
+				if res and res.ok then
+					App.go("StaffNegotiation", { sid = r.id })
+				elseif res then
+					UI.alert(res.err or "Отказ")
 				end
-			end, { TextSize = 12 })
+			end, { TextSize = 11 })
 		end },
-	}, d.free, { rowHeight = 32 })
+	}, d.free, { rowHeight = 32, onClick = function(r)
+		App.go("StaffProfile", { sid = r.id })
+	end })
 end

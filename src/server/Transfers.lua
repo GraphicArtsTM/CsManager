@@ -238,6 +238,9 @@ function Transfers.suggest(save, pid, offer)
 	if neg.blockedUntil then
 		return false, "Переговоры прекращены"
 	end
+	if neg.pendingDay then
+		return false, "Игрок уже обдумывает согласованные условия"
+	end
 	-- нормализация
 	offer.salary = math.max(0, math.floor(tonumber(offer.salary) or 0))
 	offer.bonus = math.max(0, math.floor(tonumber(offer.bonus) or 0))
@@ -270,12 +273,46 @@ function Transfers.suggest(save, pid, offer)
 	return true, neg
 end
 
+-- журнал движений: мир и команда (в News, чтобы им пользовалась и Career)
+Transfers.logMove = News.logMove
+
+local function rngOf(save)
+	return Util.newRng(save.rngState or 1)
+end
+
+-- согласованные условия: игрок даст окончательный ответ через 1–3 дня
 function Transfers.confirm(save, pid)
 	local neg = save.negotiations[pid]
 	local p = save.players[pid]
 	local team = userTeam(save)
 	if not neg or not neg.agreed then
 		return false, "Условия не согласованы"
+	end
+	local fee = 0
+	if p.teamId and p.teamId ~= team.id then
+		local b = save.buyouts and save.buyouts[pid]
+		fee = b and b.amount or 0
+	end
+	if team.balance < fee + neg.offer.bonus then
+		return false, "Недостаточно средств: нужно " .. Util.money(fee + neg.offer.bonus)
+	end
+	if neg.offer.status == "Star" and countStars(save, team, p.id) >= Config.MAX_STARS then
+		return false, "Лимит звёзд в команде"
+	end
+	local rng = rngOf(save)
+	neg.pendingDay = save.day + rng:int(1, 3)
+	save.rngState = rng.s
+	neg.message = "Это выглядит приемлемо. Я обдумаю условия и дам окончательный ответ через несколько дней."
+	return true
+end
+
+-- окончательное подписание игрока; возвращает сводку сделки
+function Transfers.finalizePlayer(save, pid)
+	local neg = save.negotiations[pid]
+	local p = save.players[pid]
+	local team = userTeam(save)
+	if not neg or not neg.agreed or not p then
+		return false, "Переговоры не найдены"
 	end
 	local offer = neg.offer
 	local fee = 0
@@ -290,6 +327,9 @@ function Transfers.confirm(save, pid)
 	if offer.status == "Star" and countStars(save, team, p.id) >= Config.MAX_STARS then
 		return false, "Лимит звёзд в команде"
 	end
+	if p.teamId ~= team.id and #team.roster >= Config.MAX_ROSTER then
+		return false, "Состав заполнен (макс. " .. Config.MAX_ROSTER .. ")"
+	end
 	team.balance = team.balance - total
 	local Ledger = require(script.Parent.Ledger)
 	Ledger.add(save, "buyoutOut", fee)
@@ -302,9 +342,11 @@ function Transfers.confirm(save, pid)
 			Career.releaseToFree(save, p, old)
 			-- ИИ найдёт замену в понедельник
 		end
+		local fromName = p.teamId and save.teams[p.teamId] and save.teams[p.teamId].name or nil
 		Gen.signContract(save, p, team, { salary = offer.salary, expiry = offer.expiry, status = offer.status, bonus = offer.bonus })
 		team.cohesion = team.cohesion * 0.8
 		save.known[pid] = 100
+		Transfers.logMove(save, team, team.name .. " подписывает " .. p.nick .. (fromName and (" из " .. fromName) or " (свободный агент)") .. (fee > 0 and (" за " .. Util.money(fee)) or ""))
 		News.add(save, "Новичок: " .. p.nick, p.nick .. " подписал контракт до " .. Calendar.format(offer.expiry) .. (fee > 0 and (". Выкуп: " .. Util.money(fee)) or "") .. ".", { kind = "transfer" })
 	else
 		p.contract.salary = offer.salary
@@ -325,7 +367,238 @@ function Transfers.confirm(save, pid)
 	if save.buyouts then
 		save.buyouts[pid] = nil
 	end
+	return true, {
+		title = team.name .. (isNew and " подписывает " or " продлевает контракт с ") .. p.nick,
+		rows = { { "Выкуп оплачен", -fee }, { "Бонус за подпись", -offer.bonus } },
+		total = -total,
+		balance = team.balance,
+	}
+end
+
+---------------------------------------------------------------------
+-- Переговоры с персоналом
+---------------------------------------------------------------------
+local STAFF_TERMS_YEARS = { 1, 2, 3, 4 }
+
+function Transfers.staffDemands(save, s)
+	local team = userTeam(save)
+	local best, bv = nil, -1
+	for _, r in ipairs(Config.STAFF_ROLES) do
+		local v = s.interest[r.id] or 0
+		if v > bv then
+			best, bv = r.id, v
+		end
+	end
+	local tmp = { skills = s.skills, role = best }
+	local salary = Gen.staffSalary(tmp) * (1 + math.max(0, (s.rep or 0) - (team.rep or 0)) * 0.1)
+	local years = (s.age or 40) >= 48 and 2 or 3
+	return { role = best, salary = Util.round(salary, 1000), years = years }
+end
+
+function Transfers.staffEvaluate(save, s, offer)
+	local d = Transfers.staffDemands(save, s)
+	local fb, ok = {}, true
+	local interest = s.interest[offer.role] or 0
+	local salaryNeed = d.salary
+	if offer.role == d.role or interest >= 70 then
+		fb.role = { ok = true, text = "Меня устраивает эта должность" }
+	elseif interest >= 45 then
+		fb.role = { ok = true, text = "Соглашусь, но за прибавку" }
+		salaryNeed = salaryNeed * 1.2
+	else
+		fb.role = { ok = false, text = "Эта должность мне не интересна" }
+		ok = false
+	end
+	if offer.salary >= salaryNeed * 0.95 then
+		fb.salary = { ok = true, text = "Зарплата меня устраивает" }
+	elseif offer.salary >= salaryNeed * 0.8 then
+		fb.salary = { ok = false, text = "Предложенной зарплаты недостаточно" }
+		ok = false
+	else
+		fb.salary = { ok = false, text = "Предложенная зарплата смехотворна" }
+		ok = false
+	end
+	local years = math.floor((offer.expiry - save.day) / 365 + 0.5)
+	if math.abs(years - d.years) <= 1 and years >= 1 then
+		fb.expiry = { ok = true, text = "Срок контракта меня устраивает" }
+	else
+		fb.expiry = { ok = false, text = "Срок контракта стоит изменить" }
+		ok = false
+	end
+	return ok, fb, d
+end
+
+function Transfers.staffStart(save, sid)
+	local s = save.staff[sid]
+	local team = userTeam(save)
+	if not s then
+		return false, "Специалист не найден"
+	end
+	if s.teamId == team.id then
+		return false, "Специалист уже работает у вас"
+	end
+	if s.teamId then
+		return false, "Специалист работает в другой команде"
+	end
+	if (s.rep or 0) - (team.rep or 0) > 1.8 then
+		return false, s.nick .. " считает вашу команду недостаточно престижной"
+	end
+	save.staffNegs = save.staffNegs or {}
+	local neg = save.staffNegs[sid]
+	if neg and neg.blockedUntil and neg.blockedUntil > save.day then
+		return false, s.nick .. " не хочет вести переговоры до " .. Calendar.format(neg.blockedUntil)
+	end
+	local d = Transfers.staffDemands(save, s)
+	neg = {
+		sid = sid,
+		patience = 3,
+		agreed = false,
+		offer = { role = d.role, salary = Util.round(d.salary * 0.85, 1000), expiry = save.day + 365 * d.years },
+		message = "Привет! С нетерпением жду вашего предложения.",
+	}
+	save.staffNegs[sid] = neg
+	return true, neg
+end
+
+function Transfers.staffSuggest(save, sid, offer)
+	local neg = save.staffNegs and save.staffNegs[sid]
+	local s = save.staff[sid]
+	if not neg or not s then
+		return false, "Переговоры не начаты"
+	end
+	if neg.blockedUntil or neg.pendingDay then
+		return false, "Сейчас нельзя изменить предложение"
+	end
+	offer.salary = math.max(0, math.floor(tonumber(offer.salary) or 0))
+	offer.expiry = math.floor(tonumber(offer.expiry) or save.day)
+	if not Config.STAFF_ROLE_BY_ID[offer.role or ""] then
+		offer.role = neg.offer.role
+	end
+	neg.offer = offer
+	local ok, fb = Transfers.staffEvaluate(save, s, offer)
+	neg.feedback = fb
+	if ok then
+		neg.agreed = true
+		neg.message = "Это приемлемо. Подтвердите — и я дам окончательный ответ через несколько дней."
+	else
+		neg.agreed = false
+		neg.patience = neg.patience - 1
+		if neg.patience <= 0 then
+			neg.blockedUntil = save.day + 30
+			neg.message = "Мы не договорились. Давайте вернёмся к разговору позже."
+		else
+			neg.message = "Мне нужно другое предложение. Посмотрите мои замечания."
+		end
+	end
+	return true, neg
+end
+
+function Transfers.staffConfirm(save, sid)
+	local neg = save.staffNegs and save.staffNegs[sid]
+	if not neg or not neg.agreed then
+		return false, "Условия не согласованы"
+	end
+	local rng = rngOf(save)
+	neg.pendingDay = save.day + rng:int(1, 3)
+	save.rngState = rng.s
+	neg.message = "Это выглядит приемлемо. Я обдумаю условия и дам окончательный ответ через несколько дней."
 	return true
+end
+
+function Transfers.staffWithdraw(save, sid)
+	if save.staffNegs and save.staffNegs[sid] and not save.staffNegs[sid].blockedUntil then
+		save.staffNegs[sid] = nil
+	end
+	return true
+end
+
+function Transfers.finalizeStaff(save, sid)
+	local neg = save.staffNegs and save.staffNegs[sid]
+	local s = save.staff[sid]
+	local team = userTeam(save)
+	if not neg or not s or s.teamId then
+		return false, "Специалист недоступен"
+	end
+	local role = neg.offer.role
+	local comp = 0
+	local prev = team.staff[role]
+	if prev then
+		local old = save.staff[prev]
+		if old then
+			comp = Util.round(old.contract.salary * 0.25, 1000)
+			team.balance = team.balance - comp
+			old.teamId = nil
+			old.role = nil
+			old.contract = nil
+			News.add(save, old.nick .. " уволен, чтобы освободить место для " .. s.nick, "Прежний сотрудник покинул должность «" .. Config.STAFF_ROLE_BY_ID[role].name .. "». Компенсация: " .. Util.money(comp) .. ".", { kind = "transfer", sender = team.name })
+		end
+	end
+	Gen.hireStaff(save, s, team, role, { salary = neg.offer.salary, expiry = neg.offer.expiry })
+	save.staffNegs[sid] = nil
+	Transfers.logMove(save, team, team.name .. " нанимает " .. s.nick .. " (" .. Config.STAFF_ROLE_BY_ID[role].name .. ")")
+	return true, {
+		title = team.name .. " подписывает " .. s.nick,
+		rows = { { "Компенсация уволенному", -comp } },
+		total = -comp,
+		balance = team.balance,
+	}
+end
+
+---------------------------------------------------------------------
+-- Ежедневно: окончательные ответы по согласованным контрактам
+-- (регистрируется хуком в Career, чтобы избежать циклической зависимости)
+---------------------------------------------------------------------
+function Transfers.daily(save)
+	for pid, neg in pairs(save.negotiations or {}) do
+		if neg.pendingDay and not neg.awaiting and save.day >= neg.pendingDay then
+			local p = save.players[pid]
+			if p then
+				neg.awaiting = true
+				local o = neg.offer
+				News.add(save, p.nick .. " готов подписать контракт", "Здравствуйте!\n\nЯ решил принять ваше предложение и готов подписать согласованный контракт. Что скажете?\n\nСтатус: " .. (Config.STATUS_NAME[o.status] or o.status) .. "\nЗарплата в год: " .. Util.money(o.salary) .. "\nКонтракт до: " .. Calendar.format(o.expiry) .. "\nБонус за подпись: " .. Util.money(o.bonus), { kind = "transfer", sender = p.nick, action = { type = "sign", kind = "player", id = pid }, mustRespond = true, important = true })
+			end
+		end
+	end
+	for sid, neg in pairs(save.staffNegs or {}) do
+		if neg.pendingDay and not neg.awaiting and save.day >= neg.pendingDay then
+			local s = save.staff[sid]
+			if s then
+				neg.awaiting = true
+				local o = neg.offer
+				News.add(save, s.nick .. " готов подписать контракт", "Здравствуйте!\n\nЯ решил принять ваше предложение и готов приступить к работе сразу после подписания. Что скажете?\n\nДолжность: " .. Config.STAFF_ROLE_BY_ID[o.role].name .. "\nЗарплата в год: " .. Util.money(o.salary) .. "\nКонтракт до: " .. Calendar.format(o.expiry), { kind = "transfer", sender = s.nick, action = { type = "sign", kind = "staff", id = sid }, mustRespond = true, important = true })
+			end
+		end
+	end
+end
+
+-- ответ на письмо «готов подписать»
+function Transfers.respondSign(save, kind, id, accept)
+	local ok, res
+	if accept then
+		if kind == "staff" then
+			ok, res = Transfers.finalizeStaff(save, id)
+		else
+			ok, res = Transfers.finalizePlayer(save, id)
+		end
+		if not ok then
+			return false, res
+		end
+	else
+		if kind == "staff" then
+			if save.staffNegs then
+				save.staffNegs[id] = nil
+			end
+		else
+			save.negotiations[id] = nil
+		end
+	end
+	for _, it in ipairs(save.inbox) do
+		if it.action and it.action.type == "sign" and it.action.id == id then
+			it.done = true
+			it.read = true
+		end
+	end
+	return true, res
 end
 
 function Transfers.withdraw(save, pid)
@@ -453,5 +726,8 @@ function Transfers.fireStaff(save, sid)
 	s.contract = nil
 	return true
 end
+
+Career.dailyHooks = Career.dailyHooks or {}
+table.insert(Career.dailyHooks, Transfers.daily)
 
 return Transfers

@@ -645,6 +645,7 @@ local function aiSign(save, rng, team, pool)
 	end
 	if best then
 		Gen.signContract(save, best, team, { years = rng:int(1, 3) })
+		News.logMove(save, team, team.name .. " подписывает свободного агента " .. best.nick)
 		team.cohesion = team.cohesion * 0.85
 		if save.known[best.id] == nil then
 			save.known[best.id] = nil
@@ -684,6 +685,7 @@ local function weeklyAiTransfers(save, rng)
 				if cand and worst then
 					Career.releaseToFree(save, worst, team)
 					Gen.signContract(save, cand, team, { years = 2 })
+					News.logMove(save, team, team.name .. " меняет " .. worst.nick .. " на " .. cand.nick)
 					team.cohesion = team.cohesion * 0.85
 				end
 			end
@@ -734,6 +736,8 @@ function Career.respondBid(save, bidId, accept)
 					return false, "Игрок уже не в команде"
 				end
 				local buyer = save.teams[b.teamId]
+				News.logMove(save, buyer, buyer.name .. " выкупает " .. p.nick .. " у " .. team.name .. " за " .. Util.money(b.amount))
+				News.logMove(save, team, p.nick .. " продан в " .. buyer.name)
 				Career.releaseToFree(save, p, team)
 				Gen.signContract(save, p, buyer, { years = 3, salary = Util.round(((p.contract and p.contract.salary) or Gen.salaryFor(Gen.abilityScore(p), p.rep)) * 1.2, 1000) })
 				team.balance = team.balance + b.amount
@@ -1059,6 +1063,9 @@ function Career.advanceDay(save)
 	dailyUserTraining(save, rng, todays ~= nil)
 	dailyContracts(save, rng)
 	dailyScouting(save)
+	for _, hook in ipairs(Career.dailyHooks or {}) do
+		hook(save)
+	end
 	if d.wd == 1 then
 		weeklyAiTransfers(save, rng)
 		Career.weeklyPractice(save)

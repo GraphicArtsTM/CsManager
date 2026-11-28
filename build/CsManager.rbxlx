@@ -1,8 +1,8 @@
 <roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
-<Item class="Workspace" referent="RBX0000002D"><Properties><string name="Name">Workspace</string></Properties></Item>
-<Item class="Lighting" referent="RBX0000002E"><Properties><string name="Name">Lighting</string><Color3 name="Ambient"><R>0.5</R><G>0.5</G><B>0.5</B></Color3><float name="Brightness">2</float></Properties></Item>
-<Item class="Players" referent="RBX0000002F"><Properties><string name="Name">Players</string><bool name="CharacterAutoLoads">false</bool></Properties></Item>
-<Item class="ReplicatedStorage" referent="RBX00000030"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX00000007"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX00000001"><Properties><string name="Name">Calendar</string><ProtectedString name="Source"><![CDATA[-- Calendar: день 0 = 1 января START_YEAR
+<Item class="Workspace" referent="RBX0000002F"><Properties><string name="Name">Workspace</string></Properties></Item>
+<Item class="Lighting" referent="RBX00000030"><Properties><string name="Name">Lighting</string><Color3 name="Ambient"><R>0.5</R><G>0.5</G><B>0.5</B></Color3><float name="Brightness">2</float></Properties></Item>
+<Item class="Players" referent="RBX00000031"><Properties><string name="Name">Players</string><bool name="CharacterAutoLoads">false</bool></Properties></Item>
+<Item class="ReplicatedStorage" referent="RBX00000032"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX00000007"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX00000001"><Properties><string name="Name">Calendar</string><ProtectedString name="Source"><![CDATA[-- Calendar: день 0 = 1 января START_YEAR
 local Config = require(script.Parent.Config)
 
 local Calendar = {}
@@ -2832,7 +2832,7 @@ end
 
 return Util
 ]]></ProtectedString></Properties></Item></Item></Item>
-<Item class="ServerScriptService" referent="RBX00000031"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Folder" referent="RBX00000014"><Properties><string name="Name">Server</string></Properties><Item class="ModuleScript" referent="RBX00000008"><Properties><string name="Name">Board</string><ProtectedString name="Source"><![CDATA[-- Board: цели владельца на сезон (обычные / высокие), оценка работы, доверие
+<Item class="ServerScriptService" referent="RBX00000033"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Folder" referent="RBX00000014"><Properties><string name="Name">Server</string></Properties><Item class="ModuleScript" referent="RBX00000008"><Properties><string name="Name">Board</string><ProtectedString name="Source"><![CDATA[-- Board: цели владельца на сезон (обычные / высокие), оценка работы, доверие
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Util = require(Shared.Util)
 local Config = require(Shared.Config)
@@ -3871,6 +3871,7 @@ local function aiSign(save, rng, team, pool)
 	end
 	if best then
 		Gen.signContract(save, best, team, { years = rng:int(1, 3) })
+		News.logMove(save, team, team.name .. " подписывает свободного агента " .. best.nick)
 		team.cohesion = team.cohesion * 0.85
 		if save.known[best.id] == nil then
 			save.known[best.id] = nil
@@ -3910,6 +3911,7 @@ local function weeklyAiTransfers(save, rng)
 				if cand and worst then
 					Career.releaseToFree(save, worst, team)
 					Gen.signContract(save, cand, team, { years = 2 })
+					News.logMove(save, team, team.name .. " меняет " .. worst.nick .. " на " .. cand.nick)
 					team.cohesion = team.cohesion * 0.85
 				end
 			end
@@ -3960,6 +3962,8 @@ function Career.respondBid(save, bidId, accept)
 					return false, "Игрок уже не в команде"
 				end
 				local buyer = save.teams[b.teamId]
+				News.logMove(save, buyer, buyer.name .. " выкупает " .. p.nick .. " у " .. team.name .. " за " .. Util.money(b.amount))
+				News.logMove(save, team, p.nick .. " продан в " .. buyer.name)
 				Career.releaseToFree(save, p, team)
 				Gen.signContract(save, p, buyer, { years = 3, salary = Util.round(((p.contract and p.contract.salary) or Gen.salaryFor(Gen.abilityScore(p), p.rep)) * 1.2, 1000) })
 				team.balance = team.balance + b.amount
@@ -4285,6 +4289,9 @@ function Career.advanceDay(save)
 	dailyUserTraining(save, rng, todays ~= nil)
 	dailyContracts(save, rng)
 	dailyScouting(save)
+	for _, hook in ipairs(Career.dailyHooks or {}) do
+		hook(save)
+	end
 	if d.wd == 1 then
 		weeklyAiTransfers(save, rng)
 		Career.weeklyPractice(save)
@@ -6494,6 +6501,53 @@ handlers.negConfirm = function(_, session, args)
 	session.dirty = true
 	return { ok = ok, err = err }
 end
+handlers.sign = function(_, session, args)
+	local ok, res = Transfers.respondSign(requireSave(session), args.kind == "staff" and "staff" or "player", args.id, args.accept == true)
+	session.dirty = true
+	if not ok then
+		return { ok = false, err = res }
+	end
+	return { ok = true, summary = res }
+end
+handlers.scoutStaff = function(_, session, args)
+	return Views.scoutStaff(requireSave(session), args)
+end
+handlers.staffProfile = function(_, session, args)
+	return Views.staffProfile(requireSave(session), args.sid)
+end
+handlers.staffNegotiation = function(_, session, args)
+	return Views.staffNegotiation(requireSave(session), args.sid)
+end
+handlers.staffShortlist = function(_, session, args)
+	local save = requireSave(session)
+	save.staffShortlist = save.staffShortlist or {}
+	if save.staffShortlist[args.sid] then
+		save.staffShortlist[args.sid] = nil
+	else
+		save.staffShortlist[args.sid] = true
+	end
+	return { ok = true, on = save.staffShortlist[args.sid] == true }
+end
+handlers.staffNegStart = function(_, session, args)
+	local ok, res = Transfers.staffStart(requireSave(session), args.sid)
+	return { ok = ok, err = not ok and res or nil }
+end
+handlers.staffNegSuggest = function(_, session, args)
+	local save = requireSave(session)
+	local ok, err = Transfers.staffSuggest(save, args.sid, args.offer or {})
+	if not ok then
+		return { ok = false, err = err }
+	end
+	return { ok = true }
+end
+handlers.staffNegConfirm = function(_, session, args)
+	local ok, err = Transfers.staffConfirm(requireSave(session), args.sid)
+	return { ok = ok, err = err }
+end
+handlers.staffNegWithdraw = function(_, session, args)
+	Transfers.staffWithdraw(requireSave(session), args.sid)
+	return { ok = true }
+end
 handlers.negWithdraw = function(_, session, args)
 	Transfers.withdraw(requireSave(session), args.pid)
 	return { ok = true }
@@ -6849,6 +6903,22 @@ function News.pending(save)
 		end
 	end
 	return nil
+end
+
+-- журнал трансферов мира и движений состава команды
+function News.logMove(save, team, text)
+	save.worldMoves = save.worldMoves or {}
+	table.insert(save.worldMoves, 1, { day = save.day, text = text, teamId = team and team.id or nil })
+	while #save.worldMoves > 40 do
+		table.remove(save.worldMoves)
+	end
+	if team then
+		team.moves = team.moves or {}
+		table.insert(team.moves, 1, { day = save.day, text = text })
+		while #team.moves > 10 do
+			table.remove(team.moves)
+		end
+	end
 end
 
 function News.unread(save)
@@ -8394,6 +8464,9 @@ function Transfers.suggest(save, pid, offer)
 	if neg.blockedUntil then
 		return false, "Переговоры прекращены"
 	end
+	if neg.pendingDay then
+		return false, "Игрок уже обдумывает согласованные условия"
+	end
 	-- нормализация
 	offer.salary = math.max(0, math.floor(tonumber(offer.salary) or 0))
 	offer.bonus = math.max(0, math.floor(tonumber(offer.bonus) or 0))
@@ -8426,12 +8499,46 @@ function Transfers.suggest(save, pid, offer)
 	return true, neg
 end
 
+-- журнал движений: мир и команда (в News, чтобы им пользовалась и Career)
+Transfers.logMove = News.logMove
+
+local function rngOf(save)
+	return Util.newRng(save.rngState or 1)
+end
+
+-- согласованные условия: игрок даст окончательный ответ через 1–3 дня
 function Transfers.confirm(save, pid)
 	local neg = save.negotiations[pid]
 	local p = save.players[pid]
 	local team = userTeam(save)
 	if not neg or not neg.agreed then
 		return false, "Условия не согласованы"
+	end
+	local fee = 0
+	if p.teamId and p.teamId ~= team.id then
+		local b = save.buyouts and save.buyouts[pid]
+		fee = b and b.amount or 0
+	end
+	if team.balance < fee + neg.offer.bonus then
+		return false, "Недостаточно средств: нужно " .. Util.money(fee + neg.offer.bonus)
+	end
+	if neg.offer.status == "Star" and countStars(save, team, p.id) >= Config.MAX_STARS then
+		return false, "Лимит звёзд в команде"
+	end
+	local rng = rngOf(save)
+	neg.pendingDay = save.day + rng:int(1, 3)
+	save.rngState = rng.s
+	neg.message = "Это выглядит приемлемо. Я обдумаю условия и дам окончательный ответ через несколько дней."
+	return true
+end
+
+-- окончательное подписание игрока; возвращает сводку сделки
+function Transfers.finalizePlayer(save, pid)
+	local neg = save.negotiations[pid]
+	local p = save.players[pid]
+	local team = userTeam(save)
+	if not neg or not neg.agreed or not p then
+		return false, "Переговоры не найдены"
 	end
 	local offer = neg.offer
 	local fee = 0
@@ -8446,6 +8553,9 @@ function Transfers.confirm(save, pid)
 	if offer.status == "Star" and countStars(save, team, p.id) >= Config.MAX_STARS then
 		return false, "Лимит звёзд в команде"
 	end
+	if p.teamId ~= team.id and #team.roster >= Config.MAX_ROSTER then
+		return false, "Состав заполнен (макс. " .. Config.MAX_ROSTER .. ")"
+	end
 	team.balance = team.balance - total
 	local Ledger = require(script.Parent.Ledger)
 	Ledger.add(save, "buyoutOut", fee)
@@ -8458,9 +8568,11 @@ function Transfers.confirm(save, pid)
 			Career.releaseToFree(save, p, old)
 			-- ИИ найдёт замену в понедельник
 		end
+		local fromName = p.teamId and save.teams[p.teamId] and save.teams[p.teamId].name or nil
 		Gen.signContract(save, p, team, { salary = offer.salary, expiry = offer.expiry, status = offer.status, bonus = offer.bonus })
 		team.cohesion = team.cohesion * 0.8
 		save.known[pid] = 100
+		Transfers.logMove(save, team, team.name .. " подписывает " .. p.nick .. (fromName and (" из " .. fromName) or " (свободный агент)") .. (fee > 0 and (" за " .. Util.money(fee)) or ""))
 		News.add(save, "Новичок: " .. p.nick, p.nick .. " подписал контракт до " .. Calendar.format(offer.expiry) .. (fee > 0 and (". Выкуп: " .. Util.money(fee)) or "") .. ".", { kind = "transfer" })
 	else
 		p.contract.salary = offer.salary
@@ -8481,7 +8593,238 @@ function Transfers.confirm(save, pid)
 	if save.buyouts then
 		save.buyouts[pid] = nil
 	end
+	return true, {
+		title = team.name .. (isNew and " подписывает " or " продлевает контракт с ") .. p.nick,
+		rows = { { "Выкуп оплачен", -fee }, { "Бонус за подпись", -offer.bonus } },
+		total = -total,
+		balance = team.balance,
+	}
+end
+
+---------------------------------------------------------------------
+-- Переговоры с персоналом
+---------------------------------------------------------------------
+local STAFF_TERMS_YEARS = { 1, 2, 3, 4 }
+
+function Transfers.staffDemands(save, s)
+	local team = userTeam(save)
+	local best, bv = nil, -1
+	for _, r in ipairs(Config.STAFF_ROLES) do
+		local v = s.interest[r.id] or 0
+		if v > bv then
+			best, bv = r.id, v
+		end
+	end
+	local tmp = { skills = s.skills, role = best }
+	local salary = Gen.staffSalary(tmp) * (1 + math.max(0, (s.rep or 0) - (team.rep or 0)) * 0.1)
+	local years = (s.age or 40) >= 48 and 2 or 3
+	return { role = best, salary = Util.round(salary, 1000), years = years }
+end
+
+function Transfers.staffEvaluate(save, s, offer)
+	local d = Transfers.staffDemands(save, s)
+	local fb, ok = {}, true
+	local interest = s.interest[offer.role] or 0
+	local salaryNeed = d.salary
+	if offer.role == d.role or interest >= 70 then
+		fb.role = { ok = true, text = "Меня устраивает эта должность" }
+	elseif interest >= 45 then
+		fb.role = { ok = true, text = "Соглашусь, но за прибавку" }
+		salaryNeed = salaryNeed * 1.2
+	else
+		fb.role = { ok = false, text = "Эта должность мне не интересна" }
+		ok = false
+	end
+	if offer.salary >= salaryNeed * 0.95 then
+		fb.salary = { ok = true, text = "Зарплата меня устраивает" }
+	elseif offer.salary >= salaryNeed * 0.8 then
+		fb.salary = { ok = false, text = "Предложенной зарплаты недостаточно" }
+		ok = false
+	else
+		fb.salary = { ok = false, text = "Предложенная зарплата смехотворна" }
+		ok = false
+	end
+	local years = math.floor((offer.expiry - save.day) / 365 + 0.5)
+	if math.abs(years - d.years) <= 1 and years >= 1 then
+		fb.expiry = { ok = true, text = "Срок контракта меня устраивает" }
+	else
+		fb.expiry = { ok = false, text = "Срок контракта стоит изменить" }
+		ok = false
+	end
+	return ok, fb, d
+end
+
+function Transfers.staffStart(save, sid)
+	local s = save.staff[sid]
+	local team = userTeam(save)
+	if not s then
+		return false, "Специалист не найден"
+	end
+	if s.teamId == team.id then
+		return false, "Специалист уже работает у вас"
+	end
+	if s.teamId then
+		return false, "Специалист работает в другой команде"
+	end
+	if (s.rep or 0) - (team.rep or 0) > 1.8 then
+		return false, s.nick .. " считает вашу команду недостаточно престижной"
+	end
+	save.staffNegs = save.staffNegs or {}
+	local neg = save.staffNegs[sid]
+	if neg and neg.blockedUntil and neg.blockedUntil > save.day then
+		return false, s.nick .. " не хочет вести переговоры до " .. Calendar.format(neg.blockedUntil)
+	end
+	local d = Transfers.staffDemands(save, s)
+	neg = {
+		sid = sid,
+		patience = 3,
+		agreed = false,
+		offer = { role = d.role, salary = Util.round(d.salary * 0.85, 1000), expiry = save.day + 365 * d.years },
+		message = "Привет! С нетерпением жду вашего предложения.",
+	}
+	save.staffNegs[sid] = neg
+	return true, neg
+end
+
+function Transfers.staffSuggest(save, sid, offer)
+	local neg = save.staffNegs and save.staffNegs[sid]
+	local s = save.staff[sid]
+	if not neg or not s then
+		return false, "Переговоры не начаты"
+	end
+	if neg.blockedUntil or neg.pendingDay then
+		return false, "Сейчас нельзя изменить предложение"
+	end
+	offer.salary = math.max(0, math.floor(tonumber(offer.salary) or 0))
+	offer.expiry = math.floor(tonumber(offer.expiry) or save.day)
+	if not Config.STAFF_ROLE_BY_ID[offer.role or ""] then
+		offer.role = neg.offer.role
+	end
+	neg.offer = offer
+	local ok, fb = Transfers.staffEvaluate(save, s, offer)
+	neg.feedback = fb
+	if ok then
+		neg.agreed = true
+		neg.message = "Это приемлемо. Подтвердите — и я дам окончательный ответ через несколько дней."
+	else
+		neg.agreed = false
+		neg.patience = neg.patience - 1
+		if neg.patience <= 0 then
+			neg.blockedUntil = save.day + 30
+			neg.message = "Мы не договорились. Давайте вернёмся к разговору позже."
+		else
+			neg.message = "Мне нужно другое предложение. Посмотрите мои замечания."
+		end
+	end
+	return true, neg
+end
+
+function Transfers.staffConfirm(save, sid)
+	local neg = save.staffNegs and save.staffNegs[sid]
+	if not neg or not neg.agreed then
+		return false, "Условия не согласованы"
+	end
+	local rng = rngOf(save)
+	neg.pendingDay = save.day + rng:int(1, 3)
+	save.rngState = rng.s
+	neg.message = "Это выглядит приемлемо. Я обдумаю условия и дам окончательный ответ через несколько дней."
 	return true
+end
+
+function Transfers.staffWithdraw(save, sid)
+	if save.staffNegs and save.staffNegs[sid] and not save.staffNegs[sid].blockedUntil then
+		save.staffNegs[sid] = nil
+	end
+	return true
+end
+
+function Transfers.finalizeStaff(save, sid)
+	local neg = save.staffNegs and save.staffNegs[sid]
+	local s = save.staff[sid]
+	local team = userTeam(save)
+	if not neg or not s or s.teamId then
+		return false, "Специалист недоступен"
+	end
+	local role = neg.offer.role
+	local comp = 0
+	local prev = team.staff[role]
+	if prev then
+		local old = save.staff[prev]
+		if old then
+			comp = Util.round(old.contract.salary * 0.25, 1000)
+			team.balance = team.balance - comp
+			old.teamId = nil
+			old.role = nil
+			old.contract = nil
+			News.add(save, old.nick .. " уволен, чтобы освободить место для " .. s.nick, "Прежний сотрудник покинул должность «" .. Config.STAFF_ROLE_BY_ID[role].name .. "». Компенсация: " .. Util.money(comp) .. ".", { kind = "transfer", sender = team.name })
+		end
+	end
+	Gen.hireStaff(save, s, team, role, { salary = neg.offer.salary, expiry = neg.offer.expiry })
+	save.staffNegs[sid] = nil
+	Transfers.logMove(save, team, team.name .. " нанимает " .. s.nick .. " (" .. Config.STAFF_ROLE_BY_ID[role].name .. ")")
+	return true, {
+		title = team.name .. " подписывает " .. s.nick,
+		rows = { { "Компенсация уволенному", -comp } },
+		total = -comp,
+		balance = team.balance,
+	}
+end
+
+---------------------------------------------------------------------
+-- Ежедневно: окончательные ответы по согласованным контрактам
+-- (регистрируется хуком в Career, чтобы избежать циклической зависимости)
+---------------------------------------------------------------------
+function Transfers.daily(save)
+	for pid, neg in pairs(save.negotiations or {}) do
+		if neg.pendingDay and not neg.awaiting and save.day >= neg.pendingDay then
+			local p = save.players[pid]
+			if p then
+				neg.awaiting = true
+				local o = neg.offer
+				News.add(save, p.nick .. " готов подписать контракт", "Здравствуйте!\n\nЯ решил принять ваше предложение и готов подписать согласованный контракт. Что скажете?\n\nСтатус: " .. (Config.STATUS_NAME[o.status] or o.status) .. "\nЗарплата в год: " .. Util.money(o.salary) .. "\nКонтракт до: " .. Calendar.format(o.expiry) .. "\nБонус за подпись: " .. Util.money(o.bonus), { kind = "transfer", sender = p.nick, action = { type = "sign", kind = "player", id = pid }, mustRespond = true, important = true })
+			end
+		end
+	end
+	for sid, neg in pairs(save.staffNegs or {}) do
+		if neg.pendingDay and not neg.awaiting and save.day >= neg.pendingDay then
+			local s = save.staff[sid]
+			if s then
+				neg.awaiting = true
+				local o = neg.offer
+				News.add(save, s.nick .. " готов подписать контракт", "Здравствуйте!\n\nЯ решил принять ваше предложение и готов приступить к работе сразу после подписания. Что скажете?\n\nДолжность: " .. Config.STAFF_ROLE_BY_ID[o.role].name .. "\nЗарплата в год: " .. Util.money(o.salary) .. "\nКонтракт до: " .. Calendar.format(o.expiry), { kind = "transfer", sender = s.nick, action = { type = "sign", kind = "staff", id = sid }, mustRespond = true, important = true })
+			end
+		end
+	end
+end
+
+-- ответ на письмо «готов подписать»
+function Transfers.respondSign(save, kind, id, accept)
+	local ok, res
+	if accept then
+		if kind == "staff" then
+			ok, res = Transfers.finalizeStaff(save, id)
+		else
+			ok, res = Transfers.finalizePlayer(save, id)
+		end
+		if not ok then
+			return false, res
+		end
+	else
+		if kind == "staff" then
+			if save.staffNegs then
+				save.staffNegs[id] = nil
+			end
+		else
+			save.negotiations[id] = nil
+		end
+	end
+	for _, it in ipairs(save.inbox) do
+		if it.action and it.action.type == "sign" and it.action.id == id then
+			it.done = true
+			it.read = true
+		end
+	end
+	return true, res
 end
 
 function Transfers.withdraw(save, pid)
@@ -8609,6 +8952,9 @@ function Transfers.fireStaff(save, sid)
 	s.contract = nil
 	return true
 end
+
+Career.dailyHooks = Career.dailyHooks or {}
+table.insert(Career.dailyHooks, Transfers.daily)
 
 return Transfers
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000013"><Properties><string name="Name">Views</string><ProtectedString name="Source"><![CDATA[-- Views: данные для экранов клиента
@@ -8771,6 +9117,63 @@ function Views.header(save)
 	}
 end
 
+-- календарь на 7 дней: тренировки, матчи, турниры
+function Views.calendar(save, team)
+	local pr = save.practice
+	Career.ensureSchedule(pr)
+	local days = {}
+	local matches, events = {}, {}
+	for _, id in ipairs(save.tourOrder) do
+		local tour = save.tours[id]
+		if tour.status ~= "finished" then
+			for _, m in ipairs(tour.matches) do
+				if not m.done and (m.a == team.id or m.b == team.id) then
+					local oppId = m.a == team.id and m.b or m.a
+					matches[tostring(m.day)] = { opp = Views.teamRef(save, oppId), tour = tour.short or tour.name, bo = m.bo }
+				end
+			end
+			if Util.find(tour.teams, team.id) or tour.invites[team.id] == "accepted" then
+				local k = tostring(tour.startDay)
+				events[k] = events[k] or {}
+				table.insert(events[k], "Старт: " .. (tour.short or tour.name))
+			end
+			if tour.status == "invite" and tour.deadline and (tour.invites[team.id] == "pending") then
+				local k = tostring(tour.deadline)
+				events[k] = events[k] or {}
+				table.insert(events[k], "Дедлайн: " .. (tour.short or tour.name))
+			end
+		end
+	end
+	for i = 0, 6 do
+		local day = save.day + i
+		local t = Calendar.toDate(day)
+		local sessions = pr.schedule[t.wd] or {}
+		days[#days + 1] = {
+			weekday = Config.WEEKDAYS[t.wd],
+			date = Calendar.formatShort(day),
+			today = i == 0,
+			sessions = sessions,
+			match = matches[tostring(day)],
+			events = events[tostring(day)] or {},
+		}
+	end
+	return days
+end
+
+local TIPS = {
+	"Очки мирового рейтинга за турниры постепенно обесцениваются в течение года.",
+	"Усталые игроки хуже стреляют: планируйте отдых перед важными матчами.",
+	"Общий язык команды повышает предел сыгранности.",
+	"Вторая роль капитана помогает, если лидерства основного IGL не хватает.",
+	"Стратегии на карте выбираются капитаном в 75% раундов «на усмотрение».",
+	"LAN-турниры дают больше очков, но требуют денег и сил на перелёт.",
+	"Скаут показывает точные навыки и потенциал игрока.",
+	"Высокие цели сезона увеличивают бюджет, но владелец спросит строже.",
+}
+function Views.tip(save)
+	return TIPS[(save.day % #TIPS) + 1]
+end
+
 function Views.home(save)
 	local team = userTeam(save)
 	local inbox = {}
@@ -8827,6 +9230,18 @@ function Views.home(save)
 		balance = team.balance,
 		managerScore = save.manager.score or 0,
 		trophies = #team.trophies,
+		calendar = Views.calendar(save, team),
+		worldMoves = (function()
+			local r = {}
+			for i, mv in ipairs(save.worldMoves or {}) do
+				if i > 12 then
+					break
+				end
+				r[#r + 1] = { date = Calendar.formatShort(mv.day), text = mv.text, team = mv.teamId and Views.teamRef(save, mv.teamId) or nil }
+			end
+			return r
+		end)(),
+		tip = Views.tip(save),
 	}
 end
 
@@ -9276,6 +9691,51 @@ function Views.scouting(save, f)
 			if ok and q and q ~= "" and not string.find(string.lower(p.nick), q, 1, true) then
 				ok = false
 			end
+			-- расширенные фильтры
+			if ok and type(f.nations) == "table" and #f.nations > 0 and not Util.find(f.nations, p.country) then
+				ok = false
+			end
+			if ok and f.language and f.language ~= "all" and (p.langs[f.language] or 0) < 40 then
+				ok = false
+			end
+			if ok and f.mentality and f.mentality ~= "all" and Squad.prefMentality(p) ~= f.mentality then
+				ok = false
+			end
+			if ok and f.shortlisted and not save.shortlist[p.id] then
+				ok = false
+			end
+			if ok and f.free and p.teamId then
+				ok = false
+			end
+			if ok and f.benched then
+				local t = p.teamId and save.teams[p.teamId]
+				local idx = t and Util.find(t.roster, p.id)
+				if not idx or idx <= 5 then
+					ok = false
+				end
+			end
+			if ok and f.interested and Transfers.interest(save, p) < 50 then
+				ok = false
+			end
+			if ok and ((type(f.attPos) == "table" and #f.attPos > 0) or (type(f.defPos) == "table" and #f.defPos > 0)) then
+				local bp = Squad.bestPositions(p)
+				if type(f.attPos) == "table" and #f.attPos > 0 and not Util.find(f.attPos, bp.att) then
+					ok = false
+				end
+				if type(f.defPos) == "table" and #f.defPos > 0 and not Util.find(f.defPos, bp.def) then
+					ok = false
+				end
+			end
+			if ok and type(f.roles) == "table" and #f.roles > 0 then
+				local match = false
+				for _, r in ipairs(f.roles) do
+					if (r == "iglPrimary" and p.iglPref == "primary") or (r == "iglSecondary" and p.iglPref == "secondary") or (r == "iglNone" and p.iglPref == "none")
+						or (r == "sniperPrimary" and p.sniperPref == "primary") or (r == "sniperSecondary" and p.sniperPref == "secondary") or (r == "sniperNone" and p.sniperPref == "none") then
+						match = true
+					end
+				end
+				ok = match
+			end
 			if ok then
 				local st = Gen.stars(p)
 				if st + 0.5 >= minStars then
@@ -9306,7 +9766,159 @@ function Views.scouting(save, f)
 			assignments[#assignments + 1] = { pid = a.pid, nick = p.nick, days = math.max(0, a.endDay - save.day) }
 		end
 	end
-	return { rows = rows, total = #list, assignments = assignments, slots = Career.scoutSlots(save) }
+	return { rows = rows, total = #list, assignments = assignments, slots = Career.scoutSlots(save), nations = Views.nationList(), languages = Views.languageList() }
+end
+
+function Views.nationList()
+	local r = {}
+	for _, c in ipairs(Config.COUNTRIES) do
+		r[#r + 1] = { code = c.code, name = c.name, region = c.region }
+	end
+	table.sort(r, function(a, b)
+		return a.name < b.name
+	end)
+	return r
+end
+
+function Views.languageList()
+	local r = {}
+	for code, name in pairs(Config.LANGUAGES) do
+		r[#r + 1] = { id = code, name = name }
+	end
+	table.sort(r, function(a, b)
+		return a.name < b.name
+	end)
+	return r
+end
+
+-- поиск персонала
+function Views.scoutStaff(save, f)
+	f = f or {}
+	local team = userTeam(save)
+	local q = f.query and string.lower(f.query) or nil
+	local list = {}
+	save.staffShortlist = save.staffShortlist or {}
+	for _, s in pairs(save.staff) do
+		if s.teamId ~= team.id then
+			local ok = true
+			if f.free and s.teamId then
+				ok = false
+			end
+			if ok and f.shortlisted and not save.staffShortlist[s.id] then
+				ok = false
+			end
+			if ok and f.region and f.region ~= "all" then
+				local c = Config.COUNTRY_BY_CODE[s.country]
+				ok = c and c.region == f.region
+			end
+			if ok and type(f.nations) == "table" and #f.nations > 0 and not Util.find(f.nations, s.country) then
+				ok = false
+			end
+			if ok and f.language and f.language ~= "all" and (s.langs[f.language] or 0) < 40 then
+				ok = false
+			end
+			if ok and type(f.roles) == "table" and #f.roles > 0 and not Util.find(f.roles, s.bestRole) then
+				ok = false
+			end
+			if ok and f.interested and (s.rep or 0) - (team.rep or 0) > 1.8 then
+				ok = false
+			end
+			if ok and q and q ~= "" and not string.find(string.lower(s.nick), q, 1, true) then
+				ok = false
+			end
+			if ok then
+				list[#list + 1] = Views.staffRow(save, s)
+			end
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.bestScore > b.bestScore
+	end)
+	for _, r in ipairs(list) do
+		local s = save.staff[r.id]
+		r.team = s.teamId and Views.teamRef(save, s.teamId) or nil
+		r.shortlisted = save.staffShortlist[r.id] == true
+	end
+	return { rows = Util.slice(list, 1, 40), total = #list, nations = Views.nationList(), languages = Views.languageList(), roles = Config.STAFF_ROLES }
+end
+
+-- профиль специалиста
+function Views.staffProfile(save, sid)
+	local s = save.staff[sid]
+	if not s then
+		return nil
+	end
+	local team = userTeam(save)
+	local row = Views.staffRow(save, s)
+	local interests = {}
+	for _, r in ipairs(Config.STAFF_ROLES) do
+		interests[#interests + 1] = { role = r.id, name = r.name, v = s.interest[r.id] or 0 }
+	end
+	table.sort(interests, function(a, b)
+		return a.v > b.v
+	end)
+	local skills = {}
+	for _, sk in ipairs(Config.STAFF_SKILLS) do
+		skills[#skills + 1] = { name = sk.name, v = math.floor(s.skills[sk.id]) }
+	end
+	local langs = {}
+	for l, v in pairs(s.langs) do
+		langs[#langs + 1] = { name = Config.LANGUAGES[l] or l, v = v }
+	end
+	table.sort(langs, function(a, b)
+		return a.v > b.v
+	end)
+	save.staffShortlist = save.staffShortlist or {}
+	local neg = save.staffNegs and save.staffNegs[sid]
+	return {
+		row = row,
+		team = s.teamId and Views.teamRef(save, s.teamId) or nil,
+		isOwn = s.teamId == team.id,
+		interests = interests,
+		skills = skills,
+		langs = langs,
+		rep = Config.reputationName(s.rep),
+		history = s.history or {},
+		shortlisted = save.staffShortlist[sid] == true,
+		negotiating = neg ~= nil and not neg.blockedUntil,
+		prefMentality = (s.skills.discipline or 10) >= 13 and "Строгий" or ((s.skills.motivation or 10) >= 13 and "Свободный" or "Сбалансированный"),
+	}
+end
+
+function Views.staffNegotiation(save, sid)
+	local s = save.staff[sid]
+	local neg = save.staffNegs and save.staffNegs[sid]
+	if not s or not neg then
+		return nil
+	end
+	local d = Transfers.staffDemands(save, s)
+	local interests = {}
+	for _, r in ipairs(Config.STAFF_ROLES) do
+		interests[#interests + 1] = { role = r.id, name = r.name, v = s.interest[r.id] or 0 }
+	end
+	table.sort(interests, function(a, b)
+		return a.v > b.v
+	end)
+	return {
+		sid = sid,
+		nick = s.nick,
+		row = Views.staffRow(save, s),
+		patience = neg.patience,
+		agreed = neg.agreed,
+		pending = neg.pendingDay ~= nil,
+		blocked = neg.blockedUntil ~= nil,
+		message = neg.message,
+		offer = neg.offer,
+		feedback = neg.feedback,
+		preference = {
+			role = "Хочу должность «" .. Config.STAFF_ROLE_BY_ID[d.role].name .. "»",
+			salary = "Зарплата важна для меня",
+			expiry = "Хочу контракт до " .. Calendar.format(save.day + 365 * d.years),
+		},
+		interests = interests,
+		roles = Config.STAFF_ROLES,
+		day = save.day,
+	}
 end
 
 function Views.finances(save)
@@ -9360,7 +9972,7 @@ function Views.org(save, teamId)
 	for _, r in ipairs(Config.STAFF_ROLES) do
 		local s = team.staff[r.id] and save.staff[team.staff[r.id]]
 		if s then
-			staff[#staff + 1] = { roleName = r.name, nick = s.nick, stars = Gen.staffStars(s), salary = s.contract and s.contract.salary }
+			staff[#staff + 1] = { id = s.id, roleName = r.name, nick = s.nick, stars = Gen.staffStars(s), salary = s.contract and s.contract.salary }
 		end
 	end
 	local fac = {}
@@ -9381,7 +9993,28 @@ function Views.org(save, teamId)
 		trophies[#trophies + 1] = { name = t.name, date = Calendar.format(t.day) }
 	end
 	local country = Config.COUNTRY_BY_CODE[team.country]
+	local peak = team.rank or 999
+	for _, h in ipairs(team.rankHistory or {}) do
+		peak = math.min(peak, h.rank)
+	end
+	local tours = {}
+	for i = #save.tourOrder, 1, -1 do
+		local tour = save.tours[save.tourOrder[i]]
+		if Util.find(tour.teams, team.id) or tour.invites[team.id] == "accepted" then
+			tours[#tours + 1] = { name = tour.name, prize = tour.prize, date = Calendar.formatShort(tour.startDay), status = tour.status, place = tour.placements[team.id] }
+			if #tours >= 6 then
+				break
+			end
+		end
+	end
+	local moves = {}
+	for _, mv in ipairs(team.moves or {}) do
+		moves[#moves + 1] = { date = Calendar.formatShort(mv.day), text = mv.text }
+	end
 	return {
+		peakRank = peak,
+		tournaments = tours,
+		moves = moves,
 		team = Views.teamRef(save, team.id),
 		isUser = team.id == save.userTeamId,
 		countryName = country and country.name,
@@ -9412,7 +10045,10 @@ function Views.facilities(save)
 			level = lvl,
 			maxLevel = f.maxLevel,
 			grade = Config.FACILITY_GRADES[lvl + 1] or "?",
-			bonus = f.id == "branding" and ("до " .. Career.maxSponsorStars(team) .. "★, слотов: " .. Career.maxSponsors(team)) or (f.id == "academy" and ("набор: " .. (lvl > 0 and (2 + lvl) or 0) .. " чел./год") or ("+" .. math.floor(lvl * f.per * 100) .. "%")),
+			bonus = f.id == "branding" and ("до " .. Util.round(Career.maxSponsorStars(team), 0.5) .. "★, слотов: " .. Career.maxSponsors(team)) or (f.id == "academy" and ("набор: " .. (lvl > 0 and (2 + lvl) or 0) .. " чел./год") or ("+" .. math.floor(lvl * f.per * 100) .. "%")),
+			nextBonus = lvl < f.maxLevel and (f.id == "branding" and ("слотов: " .. (1 + math.floor((lvl + 1) / 3)) .. ", до " .. Util.round(Util.clamp(1 + (lvl + 1) * 0.5 + (team.rep or 0) * 0.3, 1, 5), 0.5) .. "★") or (f.id == "academy" and ("набор: " .. (2 + lvl + 1) .. " чел./год") or ("+" .. math.floor((lvl + 1) * f.per * 100) .. "%"))) or nil,
+			nextGrade = Config.FACILITY_GRADES[lvl + 2],
+			nextUpkeep = lvl < f.maxLevel and (lvl + 1) * f.upkeep or nil,
 			upkeep = lvl * f.upkeep,
 			cost = lvl < f.maxLevel and Career.upgradeCost(team, f.id) or nil,
 		}
@@ -9605,6 +10241,7 @@ function Views.negotiation(save, pid)
 		row = Views.playerRow(save, p),
 		patience = neg.patience,
 		agreed = neg.agreed,
+		pending = neg.pendingDay ~= nil,
 		blocked = neg.blockedUntil ~= nil,
 		message = neg.message,
 		offer = neg.offer,
@@ -9624,7 +10261,7 @@ end
 
 return Views
 ]]></ProtectedString></Properties></Item></Item></Item>
-<Item class="StarterPlayer" referent="RBX00000033"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX00000032"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="Folder" referent="RBX0000002C"><Properties><string name="Name">Client</string></Properties><Item class="LocalScript" referent="RBX00000015"><Properties><string name="Name">App</string><ProtectedString name="Source"><![CDATA[-- App: клиент CLUTCH: Esports Manager
+<Item class="StarterPlayer" referent="RBX00000035"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX00000034"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="Folder" referent="RBX0000002E"><Properties><string name="Name">Client</string></Properties><Item class="LocalScript" referent="RBX00000015"><Properties><string name="Name">App</string><ProtectedString name="Source"><![CDATA[-- App: клиент CLUTCH: Esports Manager
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
@@ -10773,7 +11410,7 @@ function QuickProfile.open(App, pid)
 end
 
 return QuickProfile
-]]></ProtectedString></Properties></Item><Item class="Folder" referent="RBX0000002A"><Properties><string name="Name">Screens</string></Properties><Item class="ModuleScript" referent="RBX00000019"><Properties><string name="Name">Board</string><ProtectedString name="Source"><![CDATA[-- Board: доверие владельца, разбивка оценок, цели, тренеры других команд
+]]></ProtectedString></Properties></Item><Item class="Folder" referent="RBX0000002C"><Properties><string name="Name">Screens</string></Properties><Item class="ModuleScript" referent="RBX00000019"><Properties><string name="Name">Board</string><ProtectedString name="Source"><![CDATA[-- Board: доверие владельца, разбивка оценок, цели, тренеры других команд
 return function(App, root)
 	local UI = App.UI
 	local C = UI.C
@@ -10885,10 +11522,31 @@ return function(App, root)
 		end, { TextSize = 13 })
 		UI.setEnabled(down, f.level > 0)
 		local up = UI.button(card, f.cost and ("Улучшить · " .. Util.shortMoney(f.cost)) or "Максимум", UDim2.new(1, -144, 0, 22), UDim2.new(0, 132, 0, 32), C.green, function()
-			if App.act("upgrade", { id = f.id }, "Улучшено!") then
-				App.refreshHeader()
-				App.reload()
+			-- окно сравнения: сейчас → после улучшения
+			local box, close = UI.modal("Улучшить: " .. f.name, 520, 300)
+			local function col(x, title, grade, level, bonus, upkeep, accent)
+				local g = UI.frame(box, UDim2.new(0, x, 0, 4), UDim2.new(0, 34, 0, 34), accent)
+				UI.corner(g, 17)
+				UI.text(g, grade or "?", UDim2.new(), UDim2.new(1, 0, 1, 0), { Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.bg })
+				UI.text(box, title, UDim2.new(0, x + 42, 0, 2), UDim2.new(0, 180, 0, 16), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.sub })
+				UI.text(box, "Уровень " .. level .. " из " .. f.maxLevel, UDim2.new(0, x + 42, 0, 18), UDim2.new(0, 180, 0, 18), { TextSize = 13 })
+				UI.text(box, string.upper(f.effect), UDim2.new(0, x, 0, 52), UDim2.new(0, 220, 0, 28), { TextSize = 10, TextColor3 = C.sub, TextWrapped = true, TextTruncate = Enum.TextTruncate.None })
+				UI.text(box, bonus or "-", UDim2.new(0, x, 0, 82), UDim2.new(0, 220, 0, 20), { TextSize = 14, Font = UI.BOLD, TextColor3 = C.green })
+				UI.text(box, "СОДЕРЖАНИЕ В МЕСЯЦ", UDim2.new(0, x, 0, 110), UDim2.new(0, 220, 0, 14), { TextSize = 10, TextColor3 = C.sub })
+				UI.text(box, Util.money(upkeep or 0), UDim2.new(0, x, 0, 126), UDim2.new(0, 220, 0, 18), { TextSize = 13 })
 			end
+			col(0, "СЕЙЧАС", f.grade, f.level, f.bonus, f.upkeep, f.level >= 1 and C.yellow or C.panel2)
+			UI.text(box, "→", UDim2.new(0.5, -20, 0, 70), UDim2.new(0, 40, 0, 30), { TextSize = 24, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.sub })
+			col(268, "ПОСЛЕ УЛУЧШЕНИЯ", f.nextGrade, f.level + 1, f.nextBonus, f.nextUpkeep, C.green)
+			UI.text(box, "Стоимость улучшения: " .. Util.money(f.cost), UDim2.new(0, 0, 0, 162), UDim2.new(1, 0, 0, 20), { TextSize = 14, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = d.balance >= f.cost and C.text or C.red })
+			UI.button(box, "Отмена", UDim2.new(0, 0, 1, -36), UDim2.new(0.48, 0, 0, 34), C.panel2, close)
+			UI.button(box, "Улучшить", UDim2.new(0.52, 0, 1, -36), UDim2.new(0.48, 0, 0, 34), C.green, function()
+				close()
+				if App.act("upgrade", { id = f.id }, "Улучшено!", true) then
+					App.refreshHeader()
+					App.reload()
+				end
+			end, { Font = UI.BOLD })
 		end, { TextSize = 13 })
 		UI.setEnabled(up, f.cost ~= nil and d.balance >= f.cost)
 	end
@@ -11098,7 +11756,45 @@ return function(App, root, args)
 	}
 
 	-- входящие
-	local inboxP = UI.panel(root, UDim2.new(0, 10, 0, 6), UDim2.new(0, 400, 1, -12))
+	-- календарь недели
+	local cal = UI.panel(root, UDim2.new(0, 10, 0, 6), UDim2.new(1, -20, 0, 150))
+	local FOC = { mechanics = { "🔫", "Механика" }, mental = { "🧠", "Ментал" }, maps = { "🗺️", "Маппул" }, cohesion = { "🤝", "Сыгранность" }, rest = { "🌿", "Отдых" } }
+	local cw = math.floor((1260 - 20) / 7)
+	for i, day in ipairs(data.calendar or {}) do
+		local x = 10 + (i - 1) * cw
+		local col = UI.frame(cal, UDim2.new(0, x, 0, 6), UDim2.new(0, cw - 6, 0, 138), day.today and C.blue:Lerp(C.panel, 0.7) or C.bg2)
+		col.BackgroundTransparency = 0.2
+		UI.corner(col, 4)
+		UI.text(col, string.upper(day.weekday), UDim2.new(0, 8, 0, 4), UDim2.new(1, -16, 0, 14), { TextSize = 10, Font = UI.BOLD, TextColor3 = day.today and C.yellow or C.sub })
+		UI.text(col, day.date, UDim2.new(0, 8, 0, 18), UDim2.new(1, -16, 0, 14), { TextSize = 11 })
+		if day.match then
+			local mc = UI.frame(col, UDim2.new(0, 6, 0, 38), UDim2.new(1, -12, 0, 60), C.orange:Lerp(C.panel, 0.35))
+			UI.corner(mc, 4)
+			UI.text(mc, "МАТЧ · BO" .. day.match.bo, UDim2.new(0, 6, 0, 2), UDim2.new(1, -12, 0, 14), { TextSize = 9, Font = UI.BOLD })
+			if day.match.opp then
+				UI.teamBadge(mc, day.match.opp, UDim2.new(0, 6, 0, 20), 20)
+				UI.text(mc, day.match.opp.name, UDim2.new(0, 30, 0, 18), UDim2.new(1, -36, 0, 24), { TextSize = 11, Font = UI.BOLD, TextWrapped = true, TextTruncate = Enum.TextTruncate.None })
+			else
+				UI.text(mc, "Соперник не определён", UDim2.new(0, 6, 0, 20), UDim2.new(1, -12, 0, 18), { TextSize = 10 })
+			end
+			UI.text(mc, day.match.tour, UDim2.new(0, 6, 0, 42), UDim2.new(1, -12, 0, 14), { TextSize = 9, TextColor3 = C.sub })
+		else
+			for k, sid in ipairs(day.sessions or {}) do
+				local fo = FOC[sid] or FOC.rest
+				local srow = UI.frame(col, UDim2.new(0, 6, 0, 38 + (k - 1) * 21), UDim2.new(1, -12, 0, 19), sid == "rest" and C.panel2 or C.blue:Lerp(C.panel, 0.45))
+				UI.corner(srow, 3)
+				UI.text(srow, fo[1] .. " " .. fo[2], UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, 0), { TextSize = 10 })
+			end
+		end
+		for k, ev in ipairs(day.events or {}) do
+			if k > 2 then
+				break
+			end
+			UI.text(col, "📌 " .. ev, UDim2.new(0, 8, 0, 102 + (k - 1) * 16), UDim2.new(1, -16, 0, 15), { TextSize = 9, TextColor3 = C.yellow })
+		end
+	end
+
+	local inboxP = UI.panel(root, UDim2.new(0, 10, 0, 162), UDim2.new(0, 400, 1, -168))
 	UI.text(inboxP, "✉  Входящие", UDim2.new(0, 12, 0, 6), UDim2.new(0, 200, 0, 22), { Font = UI.BOLD, TextSize = 14 })
 	UI.button(inboxP, "Прочитать всё", UDim2.new(1, -124, 0, 6), UDim2.new(0, 114, 0, 22), C.panel2, function()
 		App.call("readNews", { all = true }, true)
@@ -11107,7 +11803,7 @@ return function(App, root, args)
 	end, { TextSize = 11 })
 	local list = UI.scroll(inboxP, UDim2.new(0, 6, 0, 34), UDim2.new(1, -12, 1, -40), 3)
 
-	local detailP = UI.panel(root, UDim2.new(0, 420, 0, 6), UDim2.new(0, 500, 1, -12))
+	local detailP = UI.panel(root, UDim2.new(0, 420, 0, 162), UDim2.new(0, 500, 1, -168))
 	local detail = UI.frame(detailP, UDim2.new(), UDim2.new(1, 0, 1, 0))
 
 	local buttons = {}
@@ -11158,6 +11854,22 @@ return function(App, root, args)
 				end, "Отказаться", C.red, function()
 					if App.act("invite", { tourId = a.tourId, accept = false }, "Вы отказались от участия") then
 						done()
+					end
+				end)
+			elseif a.type == "sign" then
+				two("Отозвать контракт", C.red, function()
+					if App.act("sign", { kind = a.kind, id = a.id, accept = false }, "Контракт отозван") then
+						done()
+					end
+				end, "Подписать контракт", C.blue, function()
+					local ok, r = App.act("sign", { kind = a.kind, id = a.id, accept = true }, nil, true)
+					if ok then
+						it.done = true
+						it.mustRespond = false
+						App.refreshHeader()
+						UI.dealSummary(r.summary or {}, function()
+							App.reload()
+						end)
 					end
 				end)
 			elseif a.type == "bid" then
@@ -11215,53 +11927,34 @@ return function(App, root, args)
 	end
 
 	-- правая колонка
-	local right = UI.frame(root, UDim2.new(0, 930, 0, 6), UDim2.new(0, 340, 1, -12))
-	local _, sumC = UI.panel(right, UDim2.new(), UDim2.new(1, 0, 0, 196), "Команда")
+	local right = UI.frame(root, UDim2.new(0, 930, 0, 162), UDim2.new(0, 340, 1, -168))
+	local _, sumC = UI.panel(right, UDim2.new(), UDim2.new(1, 0, 0, 150), "Команда")
 	local function stat(x, y, label, value, col)
-		UI.text(sumC, label, UDim2.new(0, x, 0, y), UDim2.new(0, 160, 0, 16), { TextSize = 11, TextColor3 = C.sub })
-		UI.text(sumC, value, UDim2.new(0, x, 0, y + 16), UDim2.new(0, 160, 0, 22), { Font = UI.BOLD, TextSize = 16, TextColor3 = col or C.text })
+		UI.text(sumC, label, UDim2.new(0, x, 0, y), UDim2.new(0, 160, 0, 14), { TextSize = 10, TextColor3 = C.sub })
+		UI.text(sumC, value, UDim2.new(0, x, 0, y + 14), UDim2.new(0, 160, 0, 20), { Font = UI.BOLD, TextSize = 14, TextColor3 = col or C.text })
 	end
 	stat(14, 0, "Мировой рейтинг", "#" .. tostring(data.rank or "-") .. " (" .. tostring(data.points or 0) .. ")")
 	stat(176, 0, "Цели сезона", data.board.level == "high" and "Высокие" or (data.board.level == "regular" and "Обычные" or "Не выбраны"), data.board.level and C.text or C.red)
-	stat(14, 44, "Сыгранность", data.cohesion .. " / " .. data.chemCap, data.cohesion >= 60 and C.green or C.yellow)
-	stat(176, 44, "Трофеи", tostring(data.trophies))
-	stat(14, 88, "Очки менеджера", tostring(data.managerScore), C.orange)
-	stat(176, 88, "Баланс", Util.shortMoney(data.balance), UI.moneyColor(data.balance))
-	UI.button(sumC, "Доверие владельца: " .. data.board.security .. "%  →", UDim2.new(0, 14, 0, 136), UDim2.new(1, -28, 0, 28), C.panel2, function()
+	stat(14, 38, "Сыгранность", data.cohesion .. " / " .. data.chemCap, data.cohesion >= 60 and C.green or C.yellow)
+	stat(176, 38, "Очки менеджера", tostring(data.managerScore), C.orange)
+	UI.button(sumC, "Доверие владельца: " .. data.board.security .. "%  →", UDim2.new(0, 14, 0, 82), UDim2.new(1, -28, 0, 28), C.panel2, function()
 		App.go("Board")
 	end, { TextSize = 12 })
 
-	local _, upC = UI.panel(right, UDim2.new(0, 0, 0, 204), UDim2.new(1, 0, 0, 214), "Ближайшие матчи")
-	if #data.upcoming == 0 then
-		UI.text(upC, "Нет матчей. Запишитесь на турнир!", UDim2.new(0, 14, 0, 4), UDim2.new(1, -28, 0, 22), { TextColor3 = C.sub, TextSize = 13 })
+	local _, wn = UI.panel(right, UDim2.new(0, 0, 0, 158), UDim2.new(1, 0, 1, -158), "Трансферы в мире")
+	local wl = UI.scroll(wn, UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, -34), 2)
+	if #(data.worldMoves or {}) == 0 then
+		UI.text(wl, "Пока тихо — новостей нет", nil, UDim2.new(1, 0, 0, 22), { TextSize = 12, TextColor3 = C.sub })
 	end
-	for i, m in ipairs(data.upcoming) do
-		local y = (i - 1) * 30
-		UI.text(upC, m.date, UDim2.new(0, 12, 0, y), UDim2.new(0, 50, 0, 28), { TextSize = 11, TextColor3 = C.sub })
-		if m.opp then
-			UI.teamBadge(upC, m.opp, UDim2.new(0, 62, 0, y + 3), 22)
-			UI.text(upC, m.opp.name, UDim2.new(0, 90, 0, y), UDim2.new(0, 130, 0, 28), { TextSize = 12, Font = UI.BOLD })
-		else
-			UI.text(upC, "Соперник не определён", UDim2.new(0, 62, 0, y), UDim2.new(0, 160, 0, 28), { TextSize = 11, TextColor3 = C.dim })
-		end
-		UI.text(upC, "BO" .. m.bo, UDim2.new(1, -52, 0, y), UDim2.new(0, 40, 0, 28), { TextSize = 11, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Right })
-	end
-
-	local _, recC = UI.panel(right, UDim2.new(0, 0, 0, 426), UDim2.new(1, 0, 1, -426), "Последние результаты")
-	local rl = UI.scroll(recC, UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, -6), 2)
-	if #data.recent == 0 then
-		UI.text(rl, "Пока нет сыгранных матчей", nil, UDim2.new(1, 0, 0, 24), { TextColor3 = C.sub, TextSize = 13 })
-	end
-	for i, r in ipairs(data.recent) do
-		local row = UI.frame(rl, nil, UDim2.new(1, -6, 0, 26), (i % 2 == 0) and C.rowAlt or C.row)
+	for i, mv in ipairs(data.worldMoves or {}) do
+		local row = UI.frame(wl, nil, UDim2.new(1, -6, 0, 34), (i % 2 == 0) and C.rowAlt or C.row)
 		row.LayoutOrder = i
-		local res = UI.frame(row, UDim2.new(0, 4, 0, 3), UDim2.new(0, 22, 0, 20), r.res == "W" and C.green or C.red)
-		UI.corner(res, 3)
-		UI.text(res, r.res == "W" and "В" or "П", UDim2.new(), UDim2.new(1, 0, 1, 0), { TextXAlignment = Enum.TextXAlignment.Center, Font = UI.BOLD, TextSize = 12 })
-		UI.text(row, r.score, UDim2.new(0, 32, 0, 0), UDim2.new(0, 36, 1, 0), { Font = UI.BOLD, TextSize = 12 })
-		UI.text(row, r.opp and r.opp.name or "?", UDim2.new(0, 70, 0, 0), UDim2.new(0, 170, 1, 0), { TextSize = 12 })
-		UI.text(row, r.date, UDim2.new(1, -54, 0, 0), UDim2.new(0, 50, 1, 0), { TextSize = 11, TextColor3 = C.dim, TextXAlignment = Enum.TextXAlignment.Right })
+		if mv.team then
+			UI.teamBadge(row, mv.team, UDim2.new(0, 4, 0, 6), 22)
+		end
+		UI.text(row, mv.text, UDim2.new(0, 32, 0, 2), UDim2.new(1, -36, 0, 30), { TextSize = 10, TextWrapped = true, TextTruncate = Enum.TextTruncate.None })
 	end
+	UI.text(wn, "💡 " .. (data.tip or ""), UDim2.new(0, 8, 1, -32), UDim2.new(1, -16, 0, 28), { TextSize = 10, TextColor3 = C.sub, TextWrapped = true, TextTruncate = Enum.TextTruncate.None })
 end
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001D"><Properties><string name="Name">Match</string><ProtectedString name="Source"><![CDATA[-- Match: просмотр матча в реальном времени (вид сверху)
 local RunService = game:GetService("RunService")
@@ -12057,15 +12750,17 @@ return function(App, root, args)
 		end
 	end)
 	local confirm = UI.button(midC, "Подтвердить", UDim2.new(1, -174, 1, -52), UDim2.new(0, 160, 0, 38), C.green, function()
-		local ok = App.act("negConfirm", { pid = d.pid }, "Контракт подписан!")
+		local ok = App.act("negConfirm", { pid = d.pid }, "Игрок даст окончательный ответ через несколько дней", true)
 		if ok then
-			App.refreshHeader()
-			App.go("Squad", nil, true)
+			App.reload()
 		end
 	end)
-	UI.setEnabled(confirm, d.agreed == true)
-	if d.blocked then
+	UI.setEnabled(confirm, d.agreed == true and not d.pending)
+	if d.blocked or d.pending then
 		UI.setEnabled(suggest, false)
+	end
+	if d.pending then
+		UI.text(midC, "⏳ Ответ придёт во входящие через 1–3 дня", UDim2.new(0, 14, 1, -84), UDim2.new(1, -28, 0, 22), { TextSize = 13, TextColor3 = C.yellow, TextXAlignment = Enum.TextXAlignment.Center })
 	end
 
 	-- состав
@@ -12077,103 +12772,157 @@ return function(App, root, args)
 		UI.text(rightC, p.status, UDim2.new(0, 150, 0, y), UDim2.new(0, 96, 0, 22), { TextSize = 12, TextColor3 = p.status == "Звезда" and C.yellow or C.sub })
 	end
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001F"><Properties><string name="Name">Org</string><ProtectedString name="Source"><![CDATA[-- Org: организация (своя или чужая)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001F"><Properties><string name="Name">Org</string><ProtectedString name="Source"><![CDATA[-- Org: организация (своя или чужая) — инфо, база, рейтинг, состав, персонал, турниры, форма, движения
 return function(App, root, args)
 	local UI = App.UI
 	local C = UI.C
+	local Art = UI.Art
 	local Util = App.Util
 	local d = App.call("org", { teamId = args.teamId })
 	if not d then
 		return
 	end
 
-	local _, infoC = UI.panel(root, UDim2.new(0, 10, 0, 6), UDim2.new(0, 400, 1, -12))
-	UI.teamBadge(infoC, d.team, UDim2.new(0, 14, 0, 14), 56)
-	UI.text(infoC, d.team.name, UDim2.new(0, 82, 0, 14), UDim2.new(1, -96, 0, 28), { Font = UI.BOLD, TextSize = 20 })
-	UI.text(infoC, "#" .. tostring(d.rank) .. " · " .. tostring(d.points) .. " очк.", UDim2.new(0, 82, 0, 44), UDim2.new(1, -96, 0, 20), { TextColor3 = C.orange })
-	local function kv(y, k, v)
-		UI.text(infoC, k, UDim2.new(0, 14, 0, y), UDim2.new(0, 170, 0, 20), { TextSize = 12, TextColor3 = C.sub })
-		UI.text(infoC, v, UDim2.new(0, 190, 0, y), UDim2.new(0, 196, 0, 20), { TextSize = 13 })
+	-- левая колонка: инфо и база
+	local _, infoC = UI.panel(root, UDim2.new(0, 10, 0, 6), UDim2.new(0, 330, 0, 290))
+	UI.teamBadge(infoC, d.team, UDim2.new(0, 14, 0, 6), 50)
+	UI.text(infoC, d.team.name, UDim2.new(0, 74, 0, 6), UDim2.new(1, -150, 0, 24), { Font = UI.BOLD, TextSize = 17 })
+	UI.text(infoC, "#" .. tostring(d.rank) .. " · " .. tostring(d.points) .. " очк.", UDim2.new(0, 74, 0, 32), UDim2.new(1, -150, 0, 18), { TextColor3 = C.orange, TextSize = 13 })
+	UI.flag(infoC, d.team.country, UDim2.new(1, -44, 0, 10), 28, 18)
+	UI.text(infoC, d.countryName or "", UDim2.new(1, -150, 0, 32), UDim2.new(0, 136, 0, 16), { TextSize = 11, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Right })
+	local function kv(x, y, k, v)
+		UI.text(infoC, k, UDim2.new(0, x, 0, y), UDim2.new(0, 150, 0, 13), { TextSize = 9, TextColor3 = C.sub, Font = UI.BOLD })
+		UI.text(infoC, v, UDim2.new(0, x, 0, y + 13), UDim2.new(0, 150, 0, 16), { TextSize = 12 })
 	end
-	kv(86, "Страна / регион", (d.countryName or "-") .. " / " .. d.regionName)
-	kv(108, "Репутация", d.rep)
-	kv(130, "Финансы", d.balanceClass)
-	kv(152, "Фанаты", tostring(d.fans))
-	UI.title(infoC, "Инфраструктура", UDim2.new(0, 14, 0, 184))
+	kv(14, 66, "РЕГИОН", d.regionName)
+	kv(170, 66, "ФИНАНСЫ", d.balanceClass)
+	kv(14, 100, "РЕПУТАЦИЯ", d.rep)
+	kv(170, 100, "ФАНАТЫ", tostring(d.fans))
 	for i, f in ipairs(d.facilities) do
 		local col = (i - 1) % 2
 		local row = math.floor((i - 1) / 2)
-		local x, y = 14 + col * 190, 206 + row * 30
-		local g = UI.frame(infoC, UDim2.new(0, x, 0, y), UDim2.new(0, 28, 0, 22), f.level >= 3 and C.green or (f.level >= 1 and C.yellow or C.panel2))
+		local x, y = 14 + col * 156, 142 + row * 28
+		local g = UI.frame(infoC, UDim2.new(0, x, 0, y), UDim2.new(0, 26, 0, 22), f.level >= 3 and C.green or (f.level >= 1 and C.yellow or C.panel2))
 		UI.corner(g, 3)
-		UI.text(g, f.grade, UDim2.new(), UDim2.new(1, 0, 1, 0), { Font = UI.BOLD, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.bg })
-		UI.text(infoC, f.name, UDim2.new(0, x + 34, 0, y), UDim2.new(0, 150, 0, 22), { TextSize = 12 })
+		UI.text(g, f.grade, UDim2.new(), UDim2.new(1, 0, 1, 0), { Font = UI.BOLD, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.bg })
+		UI.text(infoC, f.name, UDim2.new(0, x + 32, 0, y), UDim2.new(0, 120, 0, 22), { TextSize = 11 })
 	end
-	UI.title(infoC, "Трофеи (" .. #d.trophies .. ")", UDim2.new(0, 14, 0, 310))
-	for i, t in ipairs(d.trophies) do
-		if i > 8 then
+	-- последние матчи полосой
+	UI.title(infoC, "Последние матчи", UDim2.new(0, 14, 0, 230))
+	for i, r in ipairs(d.recent) do
+		if i > 10 then
 			break
 		end
-		UI.text(infoC, "🏆 " .. t.name, UDim2.new(0, 14, 0, 310 + i * 22), UDim2.new(1, -28, 0, 20), { TextSize = 12, TextColor3 = C.yellow })
+		local sq = UI.frame(infoC, UDim2.new(0, 14 + (i - 1) * 30, 0, 250), UDim2.new(0, 26, 0, 18), r.res == "W" and C.green or C.red)
+		UI.corner(sq, 3)
+		UI.text(sq, r.score, UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 9, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center })
+	end
+	if #d.recent == 0 then
+		UI.text(infoC, "Матчей ещё не было", UDim2.new(0, 14, 0, 250), UDim2.new(1, -28, 0, 18), { TextSize = 11, TextColor3 = C.dim })
 	end
 
-	local _, rC = UI.panel(root, UDim2.new(0, 420, 0, 6), UDim2.new(0, 520, 0, 300), "Игроки")
-	UI.table(rC, UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, -6), {
-		{ name = "Игрок", w = 150, render = function(cell, r)
-			UI.flag(cell, r.country, UDim2.new(0, 0, 0, 5))
-			UI.text(cell, r.nick, UDim2.new(0, 32, 0, 0), UDim2.new(1, -32, 1, 0), { Font = UI.BOLD, TextSize = 13 })
-		end },
-		{ name = "Возр.", w = 44, key = "age", align = "c" },
-		{ name = "Умение", w = 86, render = function(cell, r)
-			UI.starRange(cell, r.stars, UDim2.new(0, 0, 0, 6), 14)
-		end },
-		{ name = "Зарплата", w = 90, key = function(r)
-			return r.salary and Util.shortMoney(r.salary) or "-"
-		end, align = "r" },
-		{ name = "Контракт", w = 120, key = "expiry", align = "r" },
-	}, d.roster, { onClick = function(r)
-		App.openPlayer(r.id)
-	end })
-
-	local _, sC = UI.panel(root, UDim2.new(0, 420, 0, 312), UDim2.new(0, 520, 1, -318), "Персонал")
-	for i, s in ipairs(d.staff) do
-		local y = (i - 1) * 28
-		UI.text(sC, s.roleName, UDim2.new(0, 14, 0, y), UDim2.new(0, 170, 0, 24), { TextSize = 12, TextColor3 = C.sub })
-		UI.text(sC, s.nick, UDim2.new(0, 190, 0, y), UDim2.new(0, 150, 0, 24), { TextSize = 13, Font = UI.BOLD })
-		UI.stars(sC, s.stars, UDim2.new(0, 350, 0, y + 5), 14)
-	end
-
-	local _, hC = UI.panel(root, UDim2.new(0, 950, 0, 6), UDim2.new(0, 320, 0, 300), "Рейтинг по месяцам")
+	-- рейтинг: график, текущее и пиковое место
+	local _, hC = UI.panel(root, UDim2.new(0, 10, 0, 302), UDim2.new(0, 330, 1, -308), "Рейтинг")
+	UI.text(hC, "ТЕКУЩЕЕ", UDim2.new(0, 14, 0, 0), UDim2.new(0, 100, 0, 13), { TextSize = 9, TextColor3 = C.sub, Font = UI.BOLD })
+	UI.text(hC, "#" .. tostring(d.rank), UDim2.new(0, 14, 0, 13), UDim2.new(0, 100, 0, 20), { TextSize = 16, Font = UI.BOLD })
+	UI.text(hC, "ЛУЧШЕЕ", UDim2.new(1, -114, 0, 0), UDim2.new(0, 100, 0, 13), { TextSize = 9, TextColor3 = C.sub, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Right })
+	UI.text(hC, "#" .. tostring(d.peakRank), UDim2.new(1, -114, 0, 13), UDim2.new(0, 100, 0, 20), { TextSize = 16, Font = UI.BOLD, TextColor3 = C.yellow, TextXAlignment = Enum.TextXAlignment.Right })
+	local chart = UI.frame(hC, UDim2.new(0, 14, 0, 42), UDim2.new(1, -28, 1, -54), C.bg2)
+	chart.BackgroundTransparency = 0.3
 	if #d.rankHistory < 2 then
-		UI.text(hC, "История появится со временем", UDim2.new(0, 14, 0, 4), UDim2.new(1, -28, 0, 22), { TextColor3 = C.sub, TextSize = 12 })
+		UI.text(chart, "История появится со временем", UDim2.new(), UDim2.new(1, 0, 1, 0), { TextColor3 = C.sub, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Center })
 	else
-		local chart = UI.frame(hC, UDim2.new(0, 14, 0, 4), UDim2.new(1, -28, 1, -40), C.bg2)
 		local maxR = 1
 		for _, h in ipairs(d.rankHistory) do
 			maxR = math.max(maxR, h.rank)
 		end
 		local n = #d.rankHistory
 		for i, h in ipairs(d.rankHistory) do
-			local x = (i - 1) / math.max(1, n - 1)
-			local y = (h.rank - 1) / math.max(1, maxR - 1)
-			local dot = UI.frame(chart, UDim2.new(x, -3, y, -3), UDim2.new(0, 6, 0, 6), C.orange)
+			local dot = UI.frame(chart, UDim2.new((i - 1) / math.max(1, n - 1), -3, (h.rank - 1) / math.max(1, maxR - 1), -3), UDim2.new(0, 6, 0, 6), C.orange)
 			UI.corner(dot, 3)
 		end
-		UI.text(hC, "лучший: #1 вверху · худший: #" .. maxR .. " внизу", UDim2.new(0, 14, 1, -30), UDim2.new(1, -28, 0, 20), { TextSize = 11, TextColor3 = C.sub })
 	end
 
-	local _, recC = UI.panel(root, UDim2.new(0, 950, 0, 312), UDim2.new(0, 320, 1, -318), "Последние матчи")
-	for i, r in ipairs(d.recent) do
-		if i > 9 then
+	-- центр: игроки и персонал
+	local _, rC = UI.panel(root, UDim2.new(0, 350, 0, 6), UDim2.new(0, 540, 0, 270), "Игроки")
+	UI.table(rC, UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, -6), {
+		{ name = "Игрок", w = 150, render = function(cell, r)
+			UI.avatar(cell, r.id, UDim2.new(0, 0, 0, 1), 24)
+			UI.text(cell, r.nick, UDim2.new(0, 30, 0, 0), UDim2.new(1, -30, 1, 0), { Font = UI.BOLD, TextSize = 12 })
+		end },
+		{ name = "Нац.", w = 32, render = function(cell, r)
+			UI.flag(cell, r.country, UDim2.new(0, 0, 0, 6), 22, 14)
+		end },
+		{ name = "Возр.", w = 40, key = "age", align = "c" },
+		{ name = "Умение", w = 80, render = function(cell, r)
+			UI.starRange(cell, r.stars, UDim2.new(0, 0, 0, 6), 13)
+		end },
+		{ name = "Зарплата", w = 70, key = function(r)
+			return r.salary and Util.shortMoney(r.salary) or "-"
+		end, align = "r" },
+		{ name = "Контракт", w = 100, key = "expiry", align = "r" },
+		{ name = "Роли", w = 50, render = function(cell, r)
+			local x = 4
+			if r.igl then
+				local b = UI.frame(cell, UDim2.new(0, x, 0, 6), UDim2.new(0, 18, 0, 14), C.yellow)
+				UI.corner(b, 7)
+				UI.text(b, "C", UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 9, Font = UI.BOLD, TextColor3 = C.bg, TextXAlignment = Enum.TextXAlignment.Center })
+				x = x + 20
+			end
+			if r.sniper then
+				local b = UI.frame(cell, UDim2.new(0, x, 0, 6), UDim2.new(0, 18, 0, 14), C.teal)
+				UI.corner(b, 7)
+				UI.text(b, "S", UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 9, Font = UI.BOLD, TextColor3 = C.bg, TextXAlignment = Enum.TextXAlignment.Center })
+			end
+		end },
+	}, d.roster, { rowHeight = 26, onClick = function(r)
+		App.openPlayer(r.id)
+	end })
+
+	local _, sC = UI.panel(root, UDim2.new(0, 350, 0, 282), UDim2.new(0, 540, 1, -288), "Персонал")
+	for i, s in ipairs(d.staff) do
+		local y = (i - 1) * 30
+		if s.id then
+			UI.avatar(sC, s.id, UDim2.new(0, 14, 0, y), 24)
+		end
+		UI.text(sC, s.nick, UDim2.new(0, 46, 0, y), UDim2.new(0, 140, 0, 24), { TextSize = 12, Font = UI.BOLD })
+		UI.stars(sC, s.stars, UDim2.new(0, 190, 0, y + 6), 12)
+		UI.text(sC, s.roleName, UDim2.new(0, 270, 0, y), UDim2.new(0, 160, 0, 24), { TextSize = 12, TextColor3 = C.sub })
+		UI.text(sC, s.salary and Util.shortMoney(s.salary) or "", UDim2.new(1, -90, 0, y), UDim2.new(0, 76, 0, 24), { TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right })
+	end
+	if #d.staff == 0 then
+		UI.text(sC, "Персонала нет", UDim2.new(0, 14, 0, 0), UDim2.new(1, -28, 0, 22), { TextSize = 12, TextColor3 = C.dim })
+	end
+
+	-- правая колонка: турниры, трофеи и форма, движения
+	local _, tC = UI.panel(root, UDim2.new(0, 900, 0, 6), UDim2.new(0, 370, 0, 196), "Турниры")
+	if #d.tournaments == 0 then
+		UI.text(tC, "Нет турниров", UDim2.new(0, 14, 0, 0), UDim2.new(1, -28, 0, 20), { TextSize = 12, TextColor3 = C.dim })
+	end
+	for i, t in ipairs(d.tournaments) do
+		local y = (i - 1) * 26
+		UI.text(tC, t.name, UDim2.new(0, 14, 0, y), UDim2.new(0, 200, 0, 22), { TextSize = 11 })
+		UI.text(tC, Util.shortMoney(t.prize or 0), UDim2.new(0, 214, 0, y), UDim2.new(0, 60, 0, 22), { TextSize = 11, TextColor3 = C.green })
+		local res = t.place and ("#" .. t.place) or t.date
+		UI.text(tC, res, UDim2.new(1, -90, 0, y), UDim2.new(0, 76, 0, 22), { TextSize = 11, TextColor3 = t.place == 1 and C.yellow or C.sub, TextXAlignment = Enum.TextXAlignment.Right })
+	end
+
+	local _, shC = UI.panel(root, UDim2.new(0, 900, 0, 208), UDim2.new(0, 370, 0, 200), "Трофеи и форма")
+	UI.text(shC, "🏆 " .. #d.trophies .. (#d.trophies > 0 and (" · последний: " .. d.trophies[#d.trophies].name) or ""), UDim2.new(0, 14, 0, 0), UDim2.new(1, -28, 0, 18), { TextSize = 11, TextColor3 = C.yellow })
+	Art.shirt(shC, d.team.color, UDim2.new(0, 40, 0, 26), 130, nil, d.team.emblem)
+	Art.shirt(shC, d.team.color, UDim2.new(0, 200, 0, 26), 130, d.team.short)
+
+	local _, mvC = UI.panel(root, UDim2.new(0, 900, 0, 414), UDim2.new(0, 370, 1, -420), "Движения состава")
+	if #d.moves == 0 then
+		UI.text(mvC, "Изменений состава пока не было", UDim2.new(0, 14, 0, 0), UDim2.new(1, -28, 0, 20), { TextSize = 12, TextColor3 = C.dim })
+	end
+	for i, mv in ipairs(d.moves) do
+		if i > 5 then
 			break
 		end
-		local y = (i - 1) * 26
-		local res = UI.frame(recC, UDim2.new(0, 12, 0, y + 3), UDim2.new(0, 20, 0, 20), r.res == "W" and C.green or C.red)
-		UI.corner(res, 3)
-		UI.text(res, r.res == "W" and "В" or "П", UDim2.new(), UDim2.new(1, 0, 1, 0), { TextXAlignment = Enum.TextXAlignment.Center, TextSize = 11, Font = UI.BOLD })
-		UI.text(recC, r.score, UDim2.new(0, 38, 0, y), UDim2.new(0, 36, 0, 26), { TextSize = 12, Font = UI.BOLD })
-		UI.text(recC, r.opp and r.opp.name or "?", UDim2.new(0, 76, 0, y), UDim2.new(0, 160, 0, 26), { TextSize = 12 })
-		UI.text(recC, r.date, UDim2.new(1, -58, 0, y), UDim2.new(0, 50, 0, 26), { TextSize = 11, TextColor3 = C.dim, TextXAlignment = Enum.TextXAlignment.Right })
+		local y = (i - 1) * 30
+		UI.text(mvC, mv.date, UDim2.new(0, 14, 0, y), UDim2.new(0, 50, 0, 28), { TextSize = 10, TextColor3 = C.dim })
+		UI.text(mvC, mv.text, UDim2.new(0, 64, 0, y), UDim2.new(1, -78, 0, 28), { TextSize = 10, TextWrapped = true, TextTruncate = Enum.TextTruncate.None })
 	end
 end
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000020"><Properties><string name="Name">Player</string><ProtectedString name="Source"><![CDATA[-- Player: профиль игрока
@@ -12804,113 +13553,310 @@ return function(App, root, args)
 		UI.text(me, "Очки начисляются за места на турнирах, трофеи, победы и выполненные цели сезона. Множитель зависит от стартовых навыков менеджера: чем они ниже, тем больше очков.", UDim2.new(0, 14, 0, 84), UDim2.new(1, -28, 0, 90), { TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextSize = 12, TextColor3 = C.sub, TextYAlignment = Enum.TextYAlignment.Top })
 	end
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000024"><Properties><string name="Name">Scouting</string><ProtectedString name="Source"><![CDATA[-- Scouting: поиск игроков
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000024"><Properties><string name="Name">Scouting</string><ProtectedString name="Source"><![CDATA[-- Scouting: поиск игроков и персонала, фильтры, задания скаутов
 return function(App, root, args)
 	local UI = App.UI
 	local C = UI.C
 	local Util = App.Util
-	local filters = args.filters or { mode = "all", region = "all", sort = "ability", minStars = 0, maxAge = 99, query = "" }
+	local Config = require(App.Shared:WaitForChild("Config"))
+	local QuickProfile = require(script.Parent.Parent:WaitForChild("QuickProfile"))
+	local tab = args.tab or "players"
+	local f = args.filters or { region = "all", language = "all", mentality = "all", nations = {}, attPos = {}, defPos = {}, roles = {}, sort = "ability", maxAge = 99, query = "" }
+
+	local function reload(newF, newTab)
+		App.go("Scouting", { tab = newTab or tab, filters = newF or f }, true)
+	end
+
+	-- активные фильтры (счётчик)
+	local active = 0
+	for _, k in ipairs({ "shortlisted", "interested", "benched", "free" }) do
+		if f[k] then
+			active = active + 1
+		end
+	end
+	active = active + #(f.nations or {}) + #(f.attPos or {}) + #(f.defPos or {}) + #(f.roles or {})
+	for _, k in ipairs({ "region", "language", "mentality" }) do
+		if f[k] and f[k] ~= "all" then
+			active = active + 1
+		end
+	end
 
 	local top = UI.panel(root, UDim2.new(0, 10, 0, 6), UDim2.new(0, 1000, 0, 44))
-	local modes = { { "all", "Все игроки" }, { "free", "Свободные агенты" }, { "short", "Шортлист" } }
-	for i, m in ipairs(modes) do
-		UI.button(top, m[2], UDim2.new(0, 8 + (i - 1) * 150, 0, 7), UDim2.new(0, 144, 0, 30), filters.mode == m[1] and C.blue or C.panel2, function()
-			filters.mode = m[1]
-			App.go("Scouting", { filters = filters }, true)
-		end, { TextSize = 13 })
-	end
-	local regions = { { id = "all", name = "Все регионы" }, { id = "EU", name = "Европа" }, { id = "CIS", name = "СНГ" }, { id = "NA", name = "Сев. Америка" }, { id = "SA", name = "Юж. Америка" }, { id = "AS", name = "Азия" }, { id = "OC", name = "Океания" } }
-	UI.dropdown(top, regions, filters.region, function(v)
-		filters.region = v
-		App.go("Scouting", { filters = filters }, true)
-	end, UDim2.new(0, 462, 0, 7), UDim2.new(0, 140, 0, 30), { TextSize = 12 })
-	local sorts = { { id = "ability", name = "По умению" }, { id = "potential", name = "По потенциалу" }, { id = "age", name = "По возрасту" }, { id = "value", name = "По стоимости" } }
-	UI.dropdown(top, sorts, filters.sort, function(v)
-		filters.sort = v
-		App.go("Scouting", { filters = filters }, true)
-	end, UDim2.new(0, 608, 0, 7), UDim2.new(0, 140, 0, 30), { TextSize = 12 })
-	local ages = { { id = 99, name = "Любой возраст" }, { id = 21, name = "До 21" }, { id = 24, name = "До 24" }, { id = 28, name = "До 28" } }
-	UI.dropdown(top, ages, filters.maxAge, function(v)
-		filters.maxAge = v
-		App.go("Scouting", { filters = filters }, true)
-	end, UDim2.new(0, 754, 0, 7), UDim2.new(0, 120, 0, 30), { TextSize = 12 })
-	local search = UI.input(top, "Поиск по нику", UDim2.new(0, 880, 0, 7), UDim2.new(0, 112, 0, 30), filters.query)
-	search.FocusLost:Connect(function(enter)
-		filters.query = search.Text
-		App.go("Scouting", { filters = filters }, true)
+	UI.button(top, "👥 Игроки", UDim2.new(0, 8, 0, 7), UDim2.new(0, 140, 0, 30), tab == "players" and C.blue or C.panel2, function()
+		reload(nil, "players")
+	end, { TextSize = 13 })
+	UI.button(top, "🧑‍🏫 Персонал", UDim2.new(0, 154, 0, 7), UDim2.new(0, 140, 0, 30), tab == "staff" and C.blue or C.panel2, function()
+		reload({ region = "all", language = "all", nations = {}, roles = {}, query = "" }, "staff")
+	end, { TextSize = 13 })
+	local search = UI.input(top, "Поиск по нику", UDim2.new(0, 310, 0, 7), UDim2.new(0, 200, 0, 30), f.query)
+	search.FocusLost:Connect(function()
+		f.query = search.Text
+		reload()
 	end)
+	if tab == "players" then
+		local sorts = { { id = "ability", name = "По умению" }, { id = "potential", name = "По потенциалу" }, { id = "age", name = "По возрасту" }, { id = "value", name = "По стоимости" } }
+		UI.dropdown(top, sorts, f.sort or "ability", function(v)
+			f.sort = v
+			reload()
+		end, UDim2.new(0, 520, 0, 7), UDim2.new(0, 140, 0, 30), { TextSize = 12 })
+		local ages = { { id = 99, name = "Любой возраст" }, { id = 21, name = "До 21" }, { id = 24, name = "До 24" }, { id = 28, name = "До 28" } }
+		UI.dropdown(top, ages, f.maxAge or 99, function(v)
+			f.maxAge = v
+			reload()
+		end, UDim2.new(0, 666, 0, 7), UDim2.new(0, 120, 0, 30), { TextSize = 12 })
+	end
 
-	local d = App.call("scouting", filters)
+	local d
+	if tab == "players" then
+		d = App.call("scouting", f)
+	else
+		d = App.call("scoutStaff", f)
+	end
 	if not d then
 		return
 	end
-	local _, listC = UI.panel(root, UDim2.new(0, 10, 0, 56), UDim2.new(0, 1000, 1, -62), "Игроки (" .. d.total .. ")")
-	local STATUS = { Star = "Звезда", Regular = "Основной", Rotation = "Ротация" }
-	UI.table(listC, UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, -6), {
-		{ name = "Игрок", w = 160, render = function(cell, r)
-			UI.flag(cell, r.country, UDim2.new(0, 0, 0, 5))
-			UI.text(cell, r.nick, UDim2.new(0, 32, 0, 0), UDim2.new(1, -32, 1, 0), { Font = UI.BOLD, TextSize = 13 })
-		end },
-		{ name = "Команда", w = 150, key = function(r)
-			return r.team or "Свободный агент"
-		end, color = function(r)
-			return r.team and C.text or C.green
-		end },
-		{ name = "Возр.", w = 46, key = "age", align = "c" },
-		{ name = "Умение", w = 86, render = function(cell, r)
-			UI.starRange(cell, r.stars, UDim2.new(0, 0, 0, 6), 14)
-		end },
-		{ name = "Потенциал", w = 86, render = function(cell, r)
-			UI.starRange(cell, r.pot, UDim2.new(0, 0, 0, 6), 14, C.starPot)
-		end },
-		{ name = "Репутация", w = 110, key = "rep" },
-		{ name = "Стоимость", w = 90, key = function(r)
-			return Util.shortMoney(r.value)
-		end, align = "r" },
-		{ name = "Зарплата", w = 80, key = function(r)
-			return r.salary and Util.shortMoney(r.salary) or "-"
-		end, align = "r" },
-		{ name = "", w = 40, render = function(cell, r)
-			UI.button(cell, r.shortlisted and "★" or "☆", UDim2.new(0, 4, 0, 2), UDim2.new(0, 26, 0, 22), C.panel2, function(b)
-				local res = App.call("shortlist", { pid = r.id })
-				if res then
-					b.Text = res.on and "★" or "☆"
-				end
-			end, { TextColor3 = C.yellow })
-		end },
-		{ name = "", w = 110, render = function(cell, r)
-			if r.known >= 100 then
-				UI.text(cell, "Изучен", UDim2.new(0, 8, 0, 0), UDim2.new(1, -8, 1, 0), { TextColor3 = C.green, TextSize = 12 })
-			elseif r.scouting then
-				UI.text(cell, "В работе: " .. r.scouting .. " дн.", UDim2.new(0, 8, 0, 0), UDim2.new(1, -8, 1, 0), { TextColor3 = C.yellow, TextSize = 12 })
-			else
-				UI.button(cell, "Скаут", UDim2.new(0, 8, 0, 2), UDim2.new(0, 90, 0, 22), C.blue, function()
-					if App.act("scout", { pid = r.id }, "Скаут отправлен") then
-						App.go("Scouting", { filters = filters }, true)
-					end
-				end, { TextSize = 12 })
-			end
-		end },
-	}, d.rows, { rowHeight = 28, onClick = function(r)
-		App.openPlayer(r.id)
-	end })
 
+	---------------------------------------------------------------------
+	-- окно фильтров
+	---------------------------------------------------------------------
+	local function openFilters()
+		local box, close = UI.modal("Фильтры", 900, 560)
+		local nf = {}
+		for k, v in pairs(f) do
+			nf[k] = type(v) == "table" and Util.copy(v) or v
+		end
+		local function listToggle(key, id, on)
+			nf[key] = nf[key] or {}
+			local i = table.find(nf[key], id)
+			if on and not i then
+				table.insert(nf[key], id)
+			elseif not on and i then
+				table.remove(nf[key], i)
+			end
+		end
+		local left = UI.frame(box, UDim2.new(), UDim2.new(0, 500, 1, -48))
+		local function dd(y, label, opts, key)
+			UI.text(left, string.upper(label), UDim2.new(0, 0, 0, y), UDim2.new(0, 240, 0, 14), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.sub })
+			UI.dropdown(left, opts, nf[key] or "all", function(v)
+				nf[key] = v
+			end, UDim2.new(0, 0, 0, y + 16), UDim2.new(0, 480, 0, 26), { TextSize = 12 })
+		end
+		local regions = { { id = "all", name = "Все" }, { id = "EU", name = "Европа" }, { id = "CIS", name = "СНГ" }, { id = "NA", name = "Сев. Америка" }, { id = "SA", name = "Юж. Америка" }, { id = "AS", name = "Азия" }, { id = "OC", name = "Океания" } }
+		dd(0, "Регион", regions, "region")
+		local langs = { { id = "all", name = "Любой" } }
+		for _, l in ipairs(d.languages or {}) do
+			langs[#langs + 1] = l
+		end
+		dd(48, "Язык", langs, "language")
+		local y = 96
+		if tab == "players" then
+			local ments = { { id = "all", name = "Любой" } }
+			for _, m in ipairs(Config.MENTALITY) do
+				ments[#ments + 1] = { id = m, name = Config.MENTALITY_NAME[m] }
+			end
+			dd(96, "Менталитет", ments, "mentality")
+			y = 146
+		end
+		UI.text(left, "ОБЩИЕ ФИЛЬТРЫ", UDim2.new(0, 0, 0, y), UDim2.new(0, 240, 0, 14), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.sub })
+		local general = { { "shortlisted", "В шортлисте" }, { "interested", "Заинтересованы" }, { "free", "Свободные агенты" } }
+		if tab == "players" then
+			table.insert(general, 3, { "benched", "В запасе у своей команды" })
+		end
+		for i, g in ipairs(general) do
+			local col = (i - 1) % 2
+			local row = math.floor((i - 1) / 2)
+			UI.checkbox(left, g[2], nf[g[1]] == true, function(v)
+				nf[g[1]] = v or nil
+			end, UDim2.new(0, col * 240, 0, y + 18 + row * 24), 230)
+		end
+		y = y + 18 + math.ceil(#general / 2) * 24 + 10
+		if tab == "players" then
+			UI.text(left, "ЛУЧШАЯ ПОЗИЦИЯ В АТАКЕ", UDim2.new(0, 0, 0, y), UDim2.new(0, 240, 0, 14), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.sub })
+			UI.text(left, "ЛУЧШАЯ ПОЗИЦИЯ В ЗАЩИТЕ", UDim2.new(0, 240, 0, y), UDim2.new(0, 240, 0, 14), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.sub })
+			for i, pos in ipairs(Config.ATT_POSITIONS) do
+				UI.checkbox(left, Config.POSITION_NAME[pos], table.find(nf.attPos or {}, pos) ~= nil, function(v)
+					listToggle("attPos", pos, v)
+				end, UDim2.new(0, 0, 0, y + 16 + (i - 1) * 22), 230)
+			end
+			for i, pos in ipairs(Config.DEF_POSITIONS) do
+				UI.checkbox(left, Config.POSITION_NAME[pos], table.find(nf.defPos or {}, pos) ~= nil, function(v)
+					listToggle("defPos", pos, v)
+				end, UDim2.new(0, 240, 0, y + 16 + (i - 1) * 22), 230)
+			end
+			y = y + 16 + 4 * 22 + 8
+			UI.text(left, "РОЛИ", UDim2.new(0, 0, 0, y), UDim2.new(0, 240, 0, 14), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.sub })
+			local roles = { { "iglPrimary", "Основной IGL" }, { "sniperPrimary", "Основной снайпер" }, { "iglSecondary", "Второй IGL" }, { "sniperSecondary", "Второй снайпер" }, { "iglNone", "Без роли IGL" }, { "sniperNone", "Без роли снайпера" } }
+			for i, r in ipairs(roles) do
+				local col = (i - 1) % 2
+				local row = math.floor((i - 1) / 2)
+				UI.checkbox(left, r[2], table.find(nf.roles or {}, r[1]) ~= nil, function(v)
+					listToggle("roles", r[1], v)
+				end, UDim2.new(0, col * 240, 0, y + 16 + row * 22), 230)
+			end
+		else
+			UI.text(left, "ЛУЧШАЯ ДОЛЖНОСТЬ", UDim2.new(0, 0, 0, y), UDim2.new(0, 240, 0, 14), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.sub })
+			for i, r in ipairs(Config.STAFF_ROLES) do
+				local col = (i - 1) % 2
+				local row = math.floor((i - 1) / 2)
+				UI.checkbox(left, r.name, table.find(nf.roles or {}, r.id) ~= nil, function(v)
+					listToggle("roles", r.id, v)
+				end, UDim2.new(0, col * 240, 0, y + 16 + row * 22), 230)
+			end
+		end
+		-- страны
+		UI.text(box, "СТРАНЫ", UDim2.new(0, 520, 0, 0), UDim2.new(0, 200, 0, 14), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.sub })
+		local nl = UI.scroll(box, UDim2.new(0, 520, 0, 18), UDim2.new(0, 348, 1, -70), 1)
+		for i, n in ipairs(d.nations or {}) do
+			local row = UI.frame(nl, nil, UDim2.new(1, -8, 0, 26), (i % 2 == 0) and C.rowAlt or C.row)
+			row.LayoutOrder = i
+			UI.checkbox(row, "", table.find(nf.nations or {}, n.code) ~= nil, function(v)
+				listToggle("nations", n.code, v)
+			end, UDim2.new(0, 6, 0, 2), 320)
+			UI.flag(row, n.code, UDim2.new(0, 30, 0, 6), 22, 14)
+			UI.text(row, n.name, UDim2.new(0, 60, 0, 0), UDim2.new(1, -66, 1, 0), { TextSize = 12 })
+		end
+		UI.button(box, "Сбросить фильтры", UDim2.new(0, 0, 1, -36), UDim2.new(0, 220, 0, 34), C.panel2, function()
+			close()
+			reload({ region = "all", language = "all", mentality = "all", nations = {}, attPos = {}, defPos = {}, roles = {}, sort = f.sort, maxAge = 99, query = "" })
+		end)
+		UI.button(box, "Применить", UDim2.new(1, -220, 1, -36), UDim2.new(0, 220, 0, 34), C.green, function()
+			close()
+			reload(nf)
+		end, { Font = UI.BOLD })
+	end
+	UI.button(top, "⚙ Фильтры" .. (active > 0 and (" (" .. active .. ")") or ""), UDim2.new(0, 800, 0, 7), UDim2.new(0, 100, 0, 30), active > 0 and C.orange or C.panel2, openFilters, { TextSize = 12 })
+	UI.button(top, "Сбросить", UDim2.new(0, 906, 0, 7), UDim2.new(0, 86, 0, 30), C.panel2, function()
+		reload({ region = "all", language = "all", mentality = "all", nations = {}, attPos = {}, defPos = {}, roles = {}, sort = f.sort, maxAge = 99, query = "" })
+	end, { TextSize = 12 })
+
+	---------------------------------------------------------------------
+	-- таблица
+	---------------------------------------------------------------------
+	local _, listC = UI.panel(root, UDim2.new(0, 10, 0, 56), UDim2.new(0, 1000, 1, -62), (tab == "players" and "Игроки" or "Персонал") .. " (" .. d.total .. ")")
+	if tab == "players" then
+		UI.table(listC, UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, -6), {
+			{ name = "Игрок", w = 150, render = function(cell, r)
+				UI.avatar(cell, r.id, UDim2.new(0, 0, 0, 2), 24)
+				UI.text(cell, r.nick, UDim2.new(0, 30, 0, 0), UDim2.new(1, -30, 1, 0), { Font = UI.BOLD, TextSize = 13 })
+			end },
+			{ name = "Нац.", w = 34, render = function(cell, r)
+				UI.flag(cell, r.country, UDim2.new(0, 0, 0, 7), 22, 14)
+			end },
+			{ name = "Команда", w = 140, render = function(cell, r)
+				if r.teamId then
+					UI.text(cell, r.team or "", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), { TextSize = 12 })
+				else
+					UI.text(cell, "Свободный агент", UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 12, TextColor3 = C.green })
+				end
+			end },
+			{ name = "Возр.", w = 40, key = "age", align = "c" },
+			{ name = "Умение", w = 80, render = function(cell, r)
+				UI.starRange(cell, r.stars, UDim2.new(0, 0, 0, 7), 13)
+			end },
+			{ name = "Потенциал", w = 80, render = function(cell, r)
+				UI.starRange(cell, r.pot, UDim2.new(0, 0, 0, 7), 13, C.starPot)
+			end },
+			{ name = "Репутация", w = 100, key = "rep" },
+			{ name = "Стоимость", w = 84, key = function(r)
+				return Util.shortMoney(r.value)
+			end, align = "r" },
+			{ name = "Зарплата", w = 74, key = function(r)
+				return r.salary and Util.shortMoney(r.salary) or "—"
+			end, align = "r" },
+			{ name = "Контракт", w = 90, key = function(r)
+				return r.expiry or "—"
+			end, align = "r" },
+			{ name = "", w = 30, render = function(cell, r)
+				UI.button(cell, r.shortlisted and "★" or "☆", UDim2.new(0, 2, 0, 2), UDim2.new(0, 24, 0, 22), C.panel2, function(b)
+					local res = App.call("shortlist", { pid = r.id })
+					if res then
+						b.Text = res.on and "★" or "☆"
+					end
+				end, { TextColor3 = C.yellow })
+			end },
+			{ name = "", w = 86, render = function(cell, r)
+				if r.known >= 100 then
+					UI.text(cell, "✓ Изучен", UDim2.new(0, 6, 0, 0), UDim2.new(1, -6, 1, 0), { TextColor3 = C.green, TextSize = 12 })
+				elseif r.scouting then
+					UI.text(cell, "⏳ " .. r.scouting .. " дн.", UDim2.new(0, 6, 0, 0), UDim2.new(1, -6, 1, 0), { TextColor3 = C.yellow, TextSize = 12 })
+				else
+					UI.button(cell, "🔍 Скаут", UDim2.new(0, 4, 0, 2), UDim2.new(0, 78, 0, 22), C.blue, function()
+						if App.act("scout", { pid = r.id }, "Скаут отправлен") then
+							reload()
+						end
+					end, { TextSize = 11 })
+				end
+			end },
+		}, d.rows, { rowHeight = 28, onClick = function(r)
+			QuickProfile.open(App, r.id)
+		end })
+	else
+		UI.table(listC, UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, -6), {
+			{ name = "Специалист", w = 150, render = function(cell, r)
+				UI.avatar(cell, r.id, UDim2.new(0, 0, 0, 2), 24)
+				UI.text(cell, r.nick, UDim2.new(0, 30, 0, 0), UDim2.new(1, -30, 1, 0), { Font = UI.BOLD, TextSize = 13 })
+			end },
+			{ name = "Нац.", w = 34, render = function(cell, r)
+				UI.flag(cell, r.country, UDim2.new(0, 0, 0, 7), 22, 14)
+			end },
+			{ name = "Команда", w = 140, key = function(r)
+				return r.team and r.team.name or "Свободен"
+			end, color = function(r)
+				return r.team and C.text or C.green
+			end },
+			{ name = "Возр.", w = 40, key = "age", align = "c" },
+			{ name = "Лучшая должность", w = 150, key = "bestRoleName" },
+			{ name = "Умение", w = 80, render = function(cell, r)
+				UI.stars(cell, r.stars, UDim2.new(0, 0, 0, 7), 13)
+			end },
+			{ name = "Потенциал", w = 80, render = function(cell, r)
+				UI.stars(cell, r.pot or r.stars, UDim2.new(0, 0, 0, 7), 13, C.starPot)
+			end },
+			{ name = "Репутация", w = 100, key = "rep" },
+			{ name = "Зарплата", w = 80, key = function(r)
+				return Util.shortMoney(r.salary)
+			end, align = "r" },
+			{ name = "", w = 30, render = function(cell, r)
+				UI.button(cell, r.shortlisted and "★" or "☆", UDim2.new(0, 2, 0, 2), UDim2.new(0, 24, 0, 22), C.panel2, function(b)
+					local res = App.call("staffShortlist", { sid = r.id })
+					if res then
+						b.Text = res.on and "★" or "☆"
+					end
+				end, { TextColor3 = C.yellow })
+			end },
+			{ name = "", w = 90, render = function(cell, r)
+				UI.button(cell, "Профиль", UDim2.new(0, 4, 0, 2), UDim2.new(0, 80, 0, 22), C.blue, function()
+					App.go("StaffProfile", { sid = r.id })
+				end, { TextSize = 11 })
+			end },
+		}, d.rows, { rowHeight = 28, onClick = function(r)
+			App.go("StaffProfile", { sid = r.id })
+		end })
+	end
+
+	-- задания скаутов
 	local _, asC = UI.panel(root, UDim2.new(0, 1020, 0, 6), UDim2.new(0, 250, 1, -12), "Задания скаутов")
-	for i = 1, d.slots do
-		local a = d.assignments[i]
+	local assignments = d.assignments or {}
+	if tab == "staff" then
+		local sd = App.call("scouting", { mode = "short" }, true)
+		assignments = sd and sd.assignments or {}
+		d.slots = sd and sd.slots or 2
+	end
+	for i = 1, d.slots or 2 do
+		local a = assignments[i]
 		local slot = UI.frame(asC, UDim2.new(0, 10, 0, (i - 1) * 40), UDim2.new(1, -20, 0, 34), C.panel2)
 		UI.corner(slot, 4)
 		if a then
 			UI.text(slot, a.nick .. " | " .. a.days .. " дн.", UDim2.new(0, 10, 0, 0), UDim2.new(1, -46, 1, 0), { TextSize = 13 })
 			UI.button(slot, "✕", UDim2.new(1, -30, 0, 6), UDim2.new(0, 22, 0, 22), C.red, function()
 				App.call("cancelScout", { pid = a.pid })
-				App.go("Scouting", { filters = filters }, true)
+				reload()
 			end, { TextSize = 11 })
 		else
 			UI.text(slot, "Свободно", UDim2.new(), UDim2.new(1, 0, 1, 0), { TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.dim })
 		end
 	end
-	UI.text(asC, "Наймите скаута, чтобы получить больше слотов и ускорить изучение игроков. Изученные игроки показывают точные навыки и потенциал.", UDim2.new(0, 10, 0, d.slots * 40 + 10), UDim2.new(1, -20, 0, 90), { TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextSize = 12, TextColor3 = C.sub, TextYAlignment = Enum.TextYAlignment.Top })
+	UI.text(asC, "Изученные скаутом игроки показывают точные навыки и потенциал. Нажмите на строку, чтобы открыть быстрый профиль.", UDim2.new(0, 10, 0, (d.slots or 2) * 40 + 10), UDim2.new(1, -20, 0, 90), { TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextSize = 12, TextColor3 = C.sub, TextYAlignment = Enum.TextYAlignment.Top })
 end
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000025"><Properties><string name="Name">Squad</string><ProtectedString name="Source"><![CDATA[-- Squad: состав, роли команды, язык, сыгранность, проблемы и трансферы
 return function(App, root)
@@ -13292,25 +14238,217 @@ return function(App, root)
 			return Util.shortMoney(r.salary)
 		end, align = "r" },
 		{ name = "", w = 86, render = function(cell, r)
-			UI.button(cell, "Нанять", UDim2.new(0, 6, 0, 3), UDim2.new(0, 74, 0, 24), C.green, function()
-				local box, close = UI.modal("Нанять " .. r.nick, 380, 360)
-				UI.text(box, "Выберите должность:", UDim2.new(), UDim2.new(1, 0, 0, 20), { TextColor3 = C.sub })
-				for i, ro in ipairs(roleOpts) do
-					local b = UI.button(box, "", UDim2.new(0, 0, 0, 26 + (i - 1) * 42), UDim2.new(1, 0, 0, 36), ro.id == r.bestRole and C.blue or C.panel2, function()
-						close()
-						if App.act("hireStaff", { sid = r.id, role = ro.id }, r.nick .. " нанят") then
-							App.refreshHeader()
-							App.reload()
-						end
-					end)
-					UI.text(b, ro.name, UDim2.new(0, 10, 0, 0), UDim2.new(0.6, 0, 1, 0), { TextSize = 13 })
-					UI.stars(b, r.roleStars[ro.id] or 0, UDim2.new(1, -86, 0, 11), 14)
+			UI.button(cell, "Переговоры", UDim2.new(0, 2, 0, 3), UDim2.new(0, 82, 0, 24), C.green, function()
+				local res = App.call("staffNegStart", { sid = r.id })
+				if res and res.ok then
+					App.go("StaffNegotiation", { sid = r.id })
+				elseif res then
+					UI.alert(res.err or "Отказ")
 				end
-			end, { TextSize = 12 })
+			end, { TextSize = 11 })
 		end },
-	}, d.free, { rowHeight = 32 })
+	}, d.free, { rowHeight = 32, onClick = function(r)
+		App.go("StaffProfile", { sid = r.id })
+	end })
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000027"><Properties><string name="Name">Start</string><ProtectedString name="Source"><![CDATA[-- Start: главное меню, слоты сохранений, выбор команды, создание организации и менеджера
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000027"><Properties><string name="Name">StaffNegotiation</string><ProtectedString name="Source"><![CDATA[-- StaffNegotiation: переговоры с персоналом (должность, зарплата, срок)
+return function(App, root, args)
+	local UI = App.UI
+	local C = UI.C
+	local Util = App.Util
+	local Calendar = require(App.Shared:WaitForChild("Calendar"))
+	local d = App.call("staffNegotiation", { sid = args.sid })
+	if not d then
+		UI.text(root, "Переговоры не найдены", UDim2.new(0, 20, 0, 20), UDim2.new(1, -40, 0, 30))
+		return
+	end
+	local offer = { role = d.offer.role, salary = d.offer.salary, expiry = d.offer.expiry }
+
+	-- слева: специалист, реплика, терпение, интересы
+	local _, leftC = UI.panel(root, UDim2.new(0, 10, 0, 6), UDim2.new(0, 300, 1, -12))
+	UI.avatar(leftC, d.sid, UDim2.new(0, 14, 0, 8), 64)
+	UI.text(leftC, d.nick, UDim2.new(0, 14, 0, 76), UDim2.new(0, 64, 0, 16), { TextSize = 11, TextXAlignment = Enum.TextXAlignment.Center })
+	local bub = UI.frame(leftC, UDim2.new(0, 90, 0, 8), UDim2.new(1, -104, 0, 74), C.panel2)
+	UI.corner(bub, 6)
+	UI.text(bub, d.message, UDim2.new(0, 8, 0, 6), UDim2.new(1, -16, 1, -12), { TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextYAlignment = Enum.TextYAlignment.Top, TextSize = 12, TextColor3 = d.agreed and C.green or C.text })
+	UI.title(leftC, "Терпение", UDim2.new(0, 14, 0, 100))
+	UI.bar(leftC, math.min(1, d.patience / 3), d.patience > 1 and C.green or C.red, UDim2.new(0, 14, 0, 120), UDim2.new(1, -28, 0, 8))
+	UI.title(leftC, "Интерес к должностям", UDim2.new(0, 14, 0, 142), UDim2.new(1, -28, 0, 16))
+	for i, it in ipairs(d.interests) do
+		local y = 164 + (i - 1) * 38
+		UI.text(leftC, it.name, UDim2.new(0, 14, 0, y), UDim2.new(1, -28, 0, 16), { TextSize = 11 })
+		UI.bar(leftC, it.v / 100, it.v >= 70 and C.green or (it.v >= 45 and C.yellow or C.orange), UDim2.new(0, 14, 0, y + 19), UDim2.new(1, -28, 0, 6))
+	end
+
+	-- условия
+	local _, midC = UI.panel(root, UDim2.new(0, 320, 0, 6), UDim2.new(0, 950, 1, -12), "Условия контракта")
+	local cols = { { "ПУНКТ", 14 }, { "ПРЕДЛОЖЕНИЕ", 160 }, { "ОТВЕТ", 440 }, { "ПОЖЕЛАНИЕ", 690 } }
+	for _, c in ipairs(cols) do
+		UI.text(midC, c[1], UDim2.new(0, c[2], 0, 0), UDim2.new(0, 200, 0, 16), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.sub })
+	end
+	local rowsHolder = UI.frame(midC, UDim2.new(0, 0, 0, 22), UDim2.new(1, 0, 1, -100))
+	local ROLE_IDS, ROLE_NAMES = {}, {}
+	for _, r in ipairs(d.roles) do
+		ROLE_IDS[#ROLE_IDS + 1] = r.id
+		ROLE_NAMES[r.id] = r.name
+	end
+	local renderRows
+	renderRows = function()
+		UI.clear(rowsHolder)
+		local terms = {
+			{ key = "role", name = "Должность", text = ROLE_NAMES[offer.role], step = function(dir)
+				local i = table.find(ROLE_IDS, offer.role) or 1
+				i = ((i - 1 + dir) % #ROLE_IDS) + 1
+				offer.role = ROLE_IDS[i]
+			end },
+			{ key = "salary", name = "Зарплата / год", text = Util.money(offer.salary), step = function(dir)
+				local s = offer.salary >= 100000 and 5000 or 1000
+				offer.salary = math.max(0, offer.salary + dir * s)
+			end },
+			{ key = "expiry", name = "Срок", text = Calendar.format(offer.expiry), step = function(dir)
+				local years = math.floor((offer.expiry - d.day) / 365 + 0.5)
+				years = math.clamp(years + dir, 1, 5)
+				offer.expiry = d.day + years * 365
+			end },
+		}
+		for i, t in ipairs(terms) do
+			local y = (i - 1) * 64
+			UI.text(rowsHolder, t.name, UDim2.new(0, 14, 0, y), UDim2.new(0, 140, 0, 44), { TextSize = 13 })
+			local box = UI.frame(rowsHolder, UDim2.new(0, 160, 0, y + 6), UDim2.new(0, 260, 0, 32), C.panel2)
+			UI.corner(box, 4)
+			UI.text(box, t.text, UDim2.new(0, 10, 0, 0), UDim2.new(1, -80, 1, 0), { TextSize = 13, Font = UI.BOLD })
+			if not d.pending and not d.blocked then
+				UI.button(box, "◀", UDim2.new(1, -62, 0, 4), UDim2.new(0, 26, 0, 24), C.blue, function()
+					t.step(-1)
+					renderRows()
+				end, { TextSize = 11 })
+				UI.button(box, "▶", UDim2.new(1, -32, 0, 4), UDim2.new(0, 26, 0, 24), C.blue, function()
+					t.step(1)
+					renderRows()
+				end, { TextSize = 11 })
+			end
+			local fb = d.feedback and d.feedback[t.key]
+			if fb then
+				local icon = UI.frame(rowsHolder, UDim2.new(0, 440, 0, y + 14), UDim2.new(0, 16, 0, 16), fb.ok and C.green or C.red)
+				UI.corner(icon, 8)
+				UI.text(icon, fb.ok and "✓" or "✕", UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 10, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center })
+			end
+			UI.text(rowsHolder, fb and fb.text or "Жду вашего предложения", UDim2.new(0, 462, 0, y), UDim2.new(0, 220, 0, 44), { TextSize = 12, TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextColor3 = fb and (fb.ok and C.green or C.red) or C.sub })
+			UI.text(rowsHolder, d.preference[t.key] or "", UDim2.new(0, 690, 0, y), UDim2.new(0, 240, 0, 44), { TextSize = 12, TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextColor3 = C.sub })
+		end
+	end
+	renderRows()
+	if d.pending then
+		UI.text(midC, "⏳ Окончательный ответ придёт во входящие через 1–3 дня", UDim2.new(0, 14, 1, -84), UDim2.new(1, -28, 0, 22), { TextSize = 13, TextColor3 = C.yellow, TextXAlignment = Enum.TextXAlignment.Center })
+	end
+	UI.button(midC, "Отозвать", UDim2.new(0, 14, 1, -52), UDim2.new(0, 170, 0, 38), C.red, function()
+		App.call("staffNegWithdraw", { sid = d.sid })
+		App.back()
+	end)
+	local suggest = UI.button(midC, "Предложить", UDim2.new(0.5, -95, 1, -52), UDim2.new(0, 190, 0, 38), C.blue, function()
+		local res = App.call("staffNegSuggest", { sid = d.sid, offer = offer })
+		if res and res.ok then
+			App.reload()
+		elseif res then
+			UI.toast(res.err, C.red)
+		end
+	end)
+	local confirm = UI.button(midC, "Подтвердить", UDim2.new(1, -184, 1, -52), UDim2.new(0, 170, 0, 38), C.green, function()
+		if App.act("staffNegConfirm", { sid = d.sid }, "Специалист даст ответ через несколько дней", true) then
+			App.reload()
+		end
+	end)
+	UI.setEnabled(confirm, d.agreed == true and not d.pending)
+	UI.setEnabled(suggest, not d.pending and not d.blocked)
+end
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000028"><Properties><string name="Name">StaffProfile</string><ProtectedString name="Source"><![CDATA[-- StaffProfile: профиль специалиста (интерес к должностям, навыки, языки)
+return function(App, root, args)
+	local UI = App.UI
+	local C = UI.C
+	local Util = App.Util
+	local d = App.call("staffProfile", { sid = args.sid })
+	if not d then
+		return
+	end
+	local r = d.row
+
+	local head = UI.panel(root, UDim2.new(0, 10, 0, 6), UDim2.new(1, -20, 0, 100))
+	UI.avatar(head, r.id, UDim2.new(0, 14, 0, 12), 74)
+	UI.flag(head, r.country, UDim2.new(0, 98, 0, 16), 22, 14)
+	UI.text(head, r.nick, UDim2.new(0, 126, 0, 10), UDim2.new(0, 220, 0, 26), { Font = UI.BOLD, TextSize = 20 })
+	UI.text(head, "Возраст: " .. r.age, UDim2.new(0, 98, 0, 42), UDim2.new(0, 200, 0, 18), { TextSize = 13, TextColor3 = C.sub })
+	UI.text(head, d.team and d.team.name or "Свободный агент", UDim2.new(0, 98, 0, 62), UDim2.new(0, 220, 0, 18), { TextSize = 13, TextColor3 = d.team and C.text or C.green })
+	local function kv(x, y, k, v)
+		UI.text(head, k, UDim2.new(0, x, 0, y), UDim2.new(0, 160, 0, 14), { TextSize = 10, TextColor3 = C.sub, Font = UI.BOLD })
+		UI.text(head, v or "-", UDim2.new(0, x, 0, y + 14), UDim2.new(0, 180, 0, 18), { TextSize = 13 })
+	end
+	UI.text(head, "УМЕНИЕ", UDim2.new(0, 360, 0, 12), UDim2.new(0, 100, 0, 14), { TextSize = 10, TextColor3 = C.sub, Font = UI.BOLD })
+	UI.stars(head, r.stars, UDim2.new(0, 360, 0, 28), 15)
+	UI.text(head, "ПОТЕНЦИАЛ", UDim2.new(0, 360, 0, 52), UDim2.new(0, 100, 0, 14), { TextSize = 10, TextColor3 = C.sub, Font = UI.BOLD })
+	UI.stars(head, r.pot or r.stars, UDim2.new(0, 360, 0, 68), 15, C.starPot)
+	kv(480, 12, "РЕПУТАЦИЯ", d.rep)
+	kv(480, 52, "СТИЛЬ РАБОТЫ", d.prefMentality)
+	kv(660, 12, "ЗАРПЛАТА (ОЖИДАЕТ)", Util.money(r.salary))
+	kv(660, 52, "ДОЛЖНОСТЬ", r.roleName or "—")
+
+	local bx = 1260 - 20 - 230
+	if not d.isOwn then
+		UI.button(head, d.negotiating and "Продолжить переговоры" or "📝 Предложить контракт", UDim2.new(0, bx, 0, 12), UDim2.new(0, 220, 0, 32), C.green, function()
+			if d.negotiating then
+				App.go("StaffNegotiation", { sid = r.id })
+				return
+			end
+			local res = App.call("staffNegStart", { sid = r.id })
+			if res and res.ok then
+				App.go("StaffNegotiation", { sid = r.id })
+			elseif res then
+				UI.alert(res.err or "Отказ")
+			end
+		end, { TextSize = 13 })
+		UI.button(head, d.shortlisted and "Убрать из шортлиста" or "★ В шортлист", UDim2.new(0, bx, 0, 52), UDim2.new(0, 220, 0, 32), C.blue, function()
+			App.call("staffShortlist", { sid = r.id })
+			App.reload()
+		end, { TextSize = 13 })
+	end
+
+	-- интерес к должностям
+	local _, ic = UI.panel(root, UDim2.new(0, 10, 0, 112), UDim2.new(0, 300, 1, -118), "Интерес к должностям")
+	for i, it in ipairs(d.interests) do
+		local y = (i - 1) * 46
+		UI.text(ic, it.name, UDim2.new(0, 14, 0, y), UDim2.new(1, -28, 0, 18), { TextSize = 12 })
+		local col = it.v >= 70 and C.green or (it.v >= 45 and C.yellow or C.orange)
+		UI.bar(ic, it.v / 100, col, UDim2.new(0, 14, 0, y + 22), UDim2.new(1, -28, 0, 8))
+	end
+
+	-- навыки
+	local _, sc = UI.panel(root, UDim2.new(0, 320, 0, 112), UDim2.new(0, 420, 1, -118), "Навыки")
+	for i, sk in ipairs(d.skills) do
+		local col = (i - 1) % 2
+		local row = math.floor((i - 1) / 2)
+		local x, y = 14 + col * 200, row * 52
+		UI.text(sc, sk.name, UDim2.new(0, x, 0, y), UDim2.new(0, 190, 0, 16), { TextSize = 12, TextColor3 = C.sub })
+		UI.skillBox(sc, { lo = sk.v, hi = sk.v }, UDim2.new(0, x, 0, y + 18), UDim2.new(0, 180, 0, 24))
+	end
+
+	-- языки и карьера
+	local _, lc = UI.panel(root, UDim2.new(0, 750, 0, 112), UDim2.new(0, 520, 1, -118), "Языки и карьера")
+	for i, l in ipairs(d.langs) do
+		if i > 4 then
+			break
+		end
+		local y = (i - 1) * 26
+		UI.text(lc, l.name, UDim2.new(0, 14, 0, y), UDim2.new(0, 150, 0, 20), { TextSize = 12 })
+		UI.bar(lc, l.v / 100, C.green, UDim2.new(0, 170, 0, y + 7), UDim2.new(0, 200, 0, 6))
+	end
+	UI.title(lc, "История работы", UDim2.new(0, 14, 0, 120))
+	if #d.history == 0 then
+		UI.text(lc, "Нет записей", UDim2.new(0, 14, 0, 142), UDim2.new(1, -28, 0, 18), { TextSize = 12, TextColor3 = C.dim })
+	end
+	for i, h in ipairs(d.history) do
+		UI.text(lc, h.team or "", UDim2.new(0, 14, 0, 120 + i * 22), UDim2.new(1, -28, 0, 18), { TextSize = 12 })
+	end
+end
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000029"><Properties><string name="Name">Start</string><ProtectedString name="Source"><![CDATA[-- Start: главное меню, слоты сохранений, выбор команды, создание организации и менеджера
 return function(App, root, args)
 	local UI = App.UI
 	local C = UI.C
@@ -13853,7 +14991,7 @@ return function(App, root, args)
 
 	showMenu()
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000028"><Properties><string name="Name">Tactics</string><ProtectedString name="Source"><![CDATA[-- Tactics: расстановка по картам, перетаскивание позиций, стратегии, общие настройки
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000002A"><Properties><string name="Name">Tactics</string><ProtectedString name="Source"><![CDATA[-- Tactics: расстановка по картам, перетаскивание позиций, стратегии, общие настройки
 local UserInputService = game:GetService("UserInputService")
 
 return function(App, root, args)
@@ -14258,7 +15396,7 @@ return function(App, root, args)
 	setting(956, "РАЗБРОС", Config.SPREAD, Config.SPREAD_NAME, d.attack.spread or "Balanced", "spread", orangeD)
 	setting(1104, "ФОРС-БАЙ", Config.FREQ, Config.FREQ_NAME, d.attack.forceBuy, "attForce", orangeD)
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000029"><Properties><string name="Name">Tournaments</string><ProtectedString name="Source"><![CDATA[-- Tournaments: таблица турниров с регистрацией, затратами и деталями
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000002B"><Properties><string name="Name">Tournaments</string><ProtectedString name="Source"><![CDATA[-- Tournaments: таблица турниров с регистрацией, затратами и деталями
 return function(App, root, args)
 	local UI = App.UI
 	local C = UI.C
@@ -14443,7 +15581,7 @@ return function(App, root, args)
 		showDetail(t.id)
 	end, empty = "Нет турниров по этому фильтру" })
 end
-]]></ProtectedString></Properties></Item></Item><Item class="ModuleScript" referent="RBX0000002B"><Properties><string name="Name">UI</string><ProtectedString name="Source"><![CDATA[-- UI: компоненты интерфейса (тёмная тема менеджера)
+]]></ProtectedString></Properties></Item></Item><Item class="ModuleScript" referent="RBX0000002D"><Properties><string name="Name">UI</string><ProtectedString name="Source"><![CDATA[-- UI: компоненты интерфейса (тёмная тема менеджера)
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -14879,6 +16017,58 @@ function UI.modal(titleText, w, h)
 	return content, close, box
 end
 
+local SharedUtil = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Util"))
+function UI.money(n)
+	return SharedUtil.money(n)
+end
+
+-- флажок: возвращает кнопку; onChange(newValue)
+function UI.checkbox(parent, label, value, onChange, pos, width)
+	local b = make("TextButton", {
+		Position = pos or UDim2.new(),
+		Size = UDim2.new(0, width or 180, 0, 22),
+		BackgroundTransparency = 1,
+		Text = "",
+		Parent = parent,
+	})
+	local box = UI.frame(b, UDim2.new(0, 0, 0, 3), UDim2.new(0, 16, 0, 16), value and C.blue or C.bg2)
+	UI.corner(box, 3)
+	UI.stroke(box, C.line)
+	local mark = UI.text(box, value and "✓" or "", UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 12, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center })
+	UI.text(b, label, UDim2.new(0, 24, 0, 0), UDim2.new(1, -24, 1, 0), { TextSize = 12 })
+	b.MouseButton1Click:Connect(function()
+		value = not value
+		box.BackgroundColor3 = value and C.blue or C.bg2
+		mark.Text = value and "✓" or ""
+		if onChange then
+			onChange(value)
+		end
+	end)
+	return b
+end
+
+-- итог сделки: { title, rows = {{label, amount}}, total, balance }
+function UI.dealSummary(sum, onClose)
+	local content, close = UI.modal("Сделка заключена", 460, 300)
+	UI.text(content, sum.title or "", UDim2.new(), UDim2.new(1, 0, 0, 28), { Font = UI.BOLD, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Center })
+	local y = 44
+	for _, r in ipairs(sum.rows or {}) do
+		UI.text(content, string.upper(r[1]), UDim2.new(0, 20, 0, y), UDim2.new(0.6, 0, 0, 18), { TextSize = 11, TextColor3 = C.sub })
+		UI.text(content, (r[2] > 0 and "+" or "") .. UI.money(r[2]), UDim2.new(0.6, 0, 0, y), UDim2.new(0.4, -20, 0, 18), { TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = r[2] < 0 and C.red or C.green })
+		y = y + 24
+	end
+	UI.text(content, "ИТОГО", UDim2.new(0, 0, 0, y + 10), UDim2.new(1, 0, 0, 16), { TextSize = 11, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Center })
+	UI.text(content, UI.money(sum.total or 0), UDim2.new(0, 0, 0, y + 26), UDim2.new(1, 0, 0, 20), { TextSize = 14, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = (sum.total or 0) < 0 and C.red or C.green })
+	UI.text(content, "НОВЫЙ БАЛАНС", UDim2.new(0, 0, 0, y + 54), UDim2.new(1, 0, 0, 16), { TextSize = 11, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Center })
+	UI.text(content, UI.money(sum.balance or 0), UDim2.new(0, 0, 0, y + 70), UDim2.new(1, 0, 0, 22), { TextSize = 16, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = (sum.balance or 0) >= 0 and C.green or C.red })
+	UI.button(content, "Продолжить", UDim2.new(0, 0, 1, -34), UDim2.new(1, 0, 0, 32), C.blue, function()
+		close()
+		if onClose then
+			onClose()
+		end
+	end)
+end
+
 function UI.alert(text, title)
 	local content, close = UI.modal(title or "Внимание", 460, 180)
 	UI.text(content, text, UDim2.new(), UDim2.new(1, 0, 0, 80), { TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextTruncate = Enum.TextTruncate.None })
@@ -14969,5 +16159,5 @@ end
 
 return UI
 ]]></ProtectedString></Properties></Item></Item></Item></Item>
-<Item class="StarterGui" referent="RBX00000034"><Properties><string name="Name">StarterGui</string></Properties></Item>
+<Item class="StarterGui" referent="RBX00000036"><Properties><string name="Name">StarterGui</string></Properties></Item>
 </roblox>

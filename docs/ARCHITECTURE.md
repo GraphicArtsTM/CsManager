@@ -82,6 +82,8 @@ tours     = { [trid] = { name, short, kind(league|cup|major|qual), tier, region,
               invites{tid→pending|accepted|declined}, band{lo,hi}, deadline, qualOf/qualId, prize, ptsMul, bo } }
 tourOrder, rankingOrder, inbox[{id,day,title,body,kind,sender,action,mustRespond,read,done}]
 board     = { security, offer{regular,high}, goals{…}, prev, history[] }
+negotiations{pid→{…, pendingDay, awaiting}}, staffNegs{sid→{patience, offer{role,salary,expiry}, feedback, pendingDay}},
+staffShortlist{sid→true}, worldMoves[{day,text,teamId}] (team.moves — последние 10),
 practice{intensity, schedule[7][3], maps[], auto, autoPreset, famSnap{map}, abSnap{pid}}, known{pid→0..100}, shortlist, scouting[], negotiations{}, buyouts{}, bids[],
 sponsorOffers[], finHistory[], ledger{year→{prize,…}}, userResults[], leagueSeasons{}, majors{}
 ```
@@ -99,12 +101,13 @@ DataStore `ClutchCareer_v1`: `p_<userId>` — профиль (слоты, нас
   `scouting`, `finances`, `org`, `facilities`, `tournaments`, `tournament`, `rankings`,
   `board`, `negotiation`
 - **Время и почта:** `continue` (→ `ok|news|match|respond|fired`), `readNews`, `invite`,
-  `bid`, `commitGoals`
+  `bid`, `commitGoals`, `sign` (ответ на «готов подписать»: kind player|staff, accept)
 - **Тактика/состав:** `setSlot`, `setSitePref`, `setTactic`, `setRole`, `clearRole`,
   `setLanguage`, `setSpot`, `resetSpots`, `addStrat`, `removeStrat`, `copyTactics`,
   `autoTactics`, `swapRoster`, `setPractice` (schedule/preset/auto/intensity/maps)
 - **Персонал/скаутинг/трансферы:** `hireStaff`, `fireStaff`, `scout`, `cancelScout`,
-  `shortlist`, `negStart`, `negSuggest`, `negConfirm`, `negWithdraw`, `buyout`, `release`, `setStatus`
+  `shortlist`, `scoutStaff`, `staffProfile`, `staffShortlist`, `staffNegotiation`,
+  `staffNegStart`, `staffNegSuggest`, `staffNegConfirm`, `staffNegWithdraw`, `negStart`, `negSuggest`, `negConfirm`, `negWithdraw`, `buyout`, `release`, `setStatus`
 - **Финансы/база:** `sponsorAccept`, `sponsorDecline`, `upgrade`, `downgrade`,
   `academyPromote`, `academyRelease`
 - **Матч:** `matchStart`, `matchPre`, `veto`, `mapStart`, `round`, `timeout`, `simMap`, `matchFinish`

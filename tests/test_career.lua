@@ -26,7 +26,8 @@ while save.day < 400 and guard < 2000 do
     local News = require(script.Parent.News)
     local it = News.pending(save)
     if it.action.type == "goals" then Career.Board.commit(save, (save.day % 2 == 0) and "regular" or "high")
-    elseif it.action.type == "bid" then Career.respondBid(save, it.action.bidId, false) end
+    elseif it.action.type == "bid" then Career.respondBid(save, it.action.bidId, false)
+    elseif it.action.type == "sign" then require(script.Parent.Transfers).respondSign(save, it.action.kind, it.action.id, true) end
     it.done = true
   elseif r == "match" then
     local live = Live.create(save)
@@ -73,6 +74,27 @@ if ok then
   local ok2, n2 = Transfers.suggest(save, p.id, { status = d.status, salary = d.salary, expiry = save.day + 365*d.years, igl = d.igl, sniper = d.sniper, bonus = d.bonus })
   print("suggest", ok2, n2.agreed, n2.message)
   print("confirm", Transfers.confirm(save, p.id))
+  for _ = 1, 4 do Career.advanceDay(save) end
+  local it = require(script.Parent.News).pending(save)
+  print("pending sign", it and it.title)
+  if it and it.action.type == "sign" then
+    local ok, sum = Transfers.respondSign(save, it.action.kind, it.action.id, true)
+    print("signed", ok, ok and sum.title or sum)
+  end
+  -- персонал: переговоры и подписание
+  local free
+  for _, st in pairs(save.staff) do if not st.teamId and (st.rep or 0) < 2 then free = st break end end
+  local okS, negS = Transfers.staffStart(save, free.id)
+  local dS = Transfers.staffDemands(save, free)
+  print("staff neg", okS, Transfers.staffSuggest(save, free.id, { role = dS.role, salary = dS.salary, expiry = save.day + 365 * dS.years }))
+  print("staff confirm", Transfers.staffConfirm(save, free.id))
+  for _ = 1, 4 do Career.advanceDay(save) end
+  local it2 = require(script.Parent.News).pending(save)
+  if it2 and it2.action.type == "sign" then
+    local ok2, sum2 = Transfers.respondSign(save, it2.action.kind, it2.action.id, true)
+    print("staff signed", ok2, ok2 and sum2.title or sum2)
+  end
+  print("world moves", save.worldMoves and #save.worldMoves, save.worldMoves and save.worldMoves[1] and save.worldMoves[1].text)
 end
 for i = 1, 5 do print(save.inbox[i].title) end
 -- json size estimate

@@ -434,6 +434,58 @@ function UI.modal(titleText, w, h)
 	return content, close, box
 end
 
+local SharedUtil = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Util"))
+function UI.money(n)
+	return SharedUtil.money(n)
+end
+
+-- флажок: возвращает кнопку; onChange(newValue)
+function UI.checkbox(parent, label, value, onChange, pos, width)
+	local b = make("TextButton", {
+		Position = pos or UDim2.new(),
+		Size = UDim2.new(0, width or 180, 0, 22),
+		BackgroundTransparency = 1,
+		Text = "",
+		Parent = parent,
+	})
+	local box = UI.frame(b, UDim2.new(0, 0, 0, 3), UDim2.new(0, 16, 0, 16), value and C.blue or C.bg2)
+	UI.corner(box, 3)
+	UI.stroke(box, C.line)
+	local mark = UI.text(box, value and "✓" or "", UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 12, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center })
+	UI.text(b, label, UDim2.new(0, 24, 0, 0), UDim2.new(1, -24, 1, 0), { TextSize = 12 })
+	b.MouseButton1Click:Connect(function()
+		value = not value
+		box.BackgroundColor3 = value and C.blue or C.bg2
+		mark.Text = value and "✓" or ""
+		if onChange then
+			onChange(value)
+		end
+	end)
+	return b
+end
+
+-- итог сделки: { title, rows = {{label, amount}}, total, balance }
+function UI.dealSummary(sum, onClose)
+	local content, close = UI.modal("Сделка заключена", 460, 300)
+	UI.text(content, sum.title or "", UDim2.new(), UDim2.new(1, 0, 0, 28), { Font = UI.BOLD, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Center })
+	local y = 44
+	for _, r in ipairs(sum.rows or {}) do
+		UI.text(content, string.upper(r[1]), UDim2.new(0, 20, 0, y), UDim2.new(0.6, 0, 0, 18), { TextSize = 11, TextColor3 = C.sub })
+		UI.text(content, (r[2] > 0 and "+" or "") .. UI.money(r[2]), UDim2.new(0.6, 0, 0, y), UDim2.new(0.4, -20, 0, 18), { TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = r[2] < 0 and C.red or C.green })
+		y = y + 24
+	end
+	UI.text(content, "ИТОГО", UDim2.new(0, 0, 0, y + 10), UDim2.new(1, 0, 0, 16), { TextSize = 11, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Center })
+	UI.text(content, UI.money(sum.total or 0), UDim2.new(0, 0, 0, y + 26), UDim2.new(1, 0, 0, 20), { TextSize = 14, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = (sum.total or 0) < 0 and C.red or C.green })
+	UI.text(content, "НОВЫЙ БАЛАНС", UDim2.new(0, 0, 0, y + 54), UDim2.new(1, 0, 0, 16), { TextSize = 11, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Center })
+	UI.text(content, UI.money(sum.balance or 0), UDim2.new(0, 0, 0, y + 70), UDim2.new(1, 0, 0, 22), { TextSize = 16, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = (sum.balance or 0) >= 0 and C.green or C.red })
+	UI.button(content, "Продолжить", UDim2.new(0, 0, 1, -34), UDim2.new(1, 0, 0, 32), C.blue, function()
+		close()
+		if onClose then
+			onClose()
+		end
+	end)
+end
+
 function UI.alert(text, title)
 	local content, close = UI.modal(title or "Внимание", 460, 180)
 	UI.text(content, text, UDim2.new(), UDim2.new(1, 0, 0, 80), { TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextTruncate = Enum.TextTruncate.None })
