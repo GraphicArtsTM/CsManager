@@ -17,9 +17,12 @@ return function(App, root)
 	App.setChrome(false)
 
 	local TOP = 36
-	local MAPPX = 556
-	local MAPX = math.floor((1280 - MAPPX) / 2)
-	local CARDY = TOP + MAPPX + 2
+	local CARDY = 720 - 128
+	local VIEWW, VIEWH = 1280, CARDY - TOP - 2
+	local ZOOMS = { 1, 1.45, 1.85, 2.4 }
+	local zoomIdx = 3
+	local follow = true
+	local MAPPX = math.floor(VIEWH * ZOOMS[zoomIdx])
 	local S = MAPPX / 100
 	local CEN = Enum.TextXAlignment.Center
 	local RIGHT = Enum.TextXAlignment.Right
@@ -191,13 +194,39 @@ return function(App, root)
 	---------------------------------------------------------------------
 	-- Карта
 	---------------------------------------------------------------------
-	local mapFrame = UI.frame(root, UDim2.new(0, MAPX, 0, TOP), UDim2.new(0, MAPPX, 0, MAPPX), C.bg)
-	MapRender.draw(mapFrame, info.mapId, { labels = true, labelSize = 9, siteSize = 56 })
+	local mapView = UI.frame(root, UDim2.new(0, 0, 0, TOP), UDim2.new(0, VIEWW, 0, VIEWH), C.bg)
+	mapView.ClipsDescendants = true
+	local mapFrame = UI.frame(mapView, UDim2.new(0, 0, 0, 0), UDim2.new(0, MAPPX, 0, MAPPX), C.bg)
+	local mapData = MapRender.draw(mapFrame, info.mapId, { labels = true, labelSize = 10, siteSize = 90 })
+	mapView.BackgroundColor3 = Color3.fromRGB(mapData.wall[1] * 0.8, mapData.wall[2] * 0.8, mapData.wall[3] * 0.8)
+	-- камера: плавно следит за действием
+	local camX, camY = 50, 50
+	local function applyCamera()
+		local ox, oy
+		if MAPPX <= VIEWW then
+			ox = math.floor((VIEWW - MAPPX) / 2)
+		else
+			ox = math.clamp(math.floor(VIEWW / 2 - camX * S), VIEWW - MAPPX, 0)
+		end
+		if MAPPX <= VIEWH then
+			oy = math.floor((VIEWH - MAPPX) / 2)
+		else
+			oy = math.clamp(math.floor(VIEWH / 2 - camY * S), VIEWH - MAPPX, 0)
+		end
+		mapFrame.Position = UDim2.new(0, ox, 0, oy)
+	end
+	local function setZoom(i)
+		zoomIdx = math.clamp(i, 1, #ZOOMS)
+		MAPPX = math.floor(VIEWH * ZOOMS[zoomIdx])
+		S = MAPPX / 100
+		mapFrame.Size = UDim2.new(0, MAPPX, 0, MAPPX)
+		applyCamera()
+	end
 	local fx = UI.frame(mapFrame, UDim2.new(), UDim2.new(1, 0, 1, 0))
 	fx.ZIndex = 18
 	local marks = UI.frame(mapFrame, UDim2.new(), UDim2.new(1, 0, 1, 0)) -- кровь, дым, гильзы
 	marks.ZIndex = 17
-	local banner = UI.frame(mapFrame, UDim2.new(0.5, -150, 0.5, -40), UDim2.new(0, 300, 0, 80), C.panel)
+	local banner = UI.frame(mapView, UDim2.new(0.5, -160, 0.5, -44), UDim2.new(0, 320, 0, 84), C.panel)
 	banner.ZIndex = 40
 	banner.Visible = false
 	UI.corner(banner, 4)
@@ -209,12 +238,12 @@ return function(App, root)
 		local team = slot <= 5 and 1 or 2
 		local pi = slot <= 5 and slot or slot - 5
 		local pinfo = info.players[team][pi]
-		local dot = UI.frame(mapFrame, UDim2.new(0, 0, 0, 0), UDim2.new(0, 14, 0, 14), sideColor(slot))
+		local dot = UI.frame(mapFrame, UDim2.new(0, 0, 0, 0), UDim2.new(0, 18, 0, 18), sideColor(slot))
 		dot.AnchorPoint = Vector2.new(0.5, 0.5)
 		dot.ZIndex = 22
-		UI.corner(dot, 7)
+		UI.corner(dot, 9)
 		UI.stroke(dot, team == 1 and Color3.new(1, 1, 1) or Color3.fromRGB(30, 30, 30), team == 1 and 2 or 1)
-		local name = UI.text(mapFrame, pinfo.nick, UDim2.new(), UDim2.new(0, 90, 0, 12), { TextSize = 9, Font = UI.BOLD, TextXAlignment = CEN, TextStrokeTransparency = 0.4, ZIndex = 23 })
+		local name = UI.text(mapFrame, pinfo.nick, UDim2.new(), UDim2.new(0, 90, 0, 12), { TextSize = 10, Font = UI.BOLD, TextXAlignment = CEN, TextStrokeTransparency = 0.4, ZIndex = 23 })
 		name.AnchorPoint = Vector2.new(0.5, 0)
 		local bombMark = UI.frame(dot, UDim2.new(1, -4, 0, -4), UDim2.new(0, 7, 0, 7), C.red)
 		bombMark.ZIndex = 24
@@ -232,11 +261,30 @@ return function(App, root)
 	bombIcon.Visible = false
 	UI.stroke(bombIcon, Color3.new(1, 1, 1), 1)
 
+	local zoomBar = UI.frame(root, UDim2.new(1, -168, 0, CARDY - 42), UDim2.new(0, 160, 0, 34), C.panel)
+	zoomBar.BackgroundTransparency = 0.1
+	zoomBar.ZIndex = 30
+	UI.corner(zoomBar, 4)
+	UI.button(zoomBar, "−", UDim2.new(0, 4, 0, 4), UDim2.new(0, 30, 0, 26), C.panel2, function()
+		setZoom(zoomIdx - 1)
+	end, { Font = UI.BOLD, TextSize = 16 })
+	UI.button(zoomBar, "+", UDim2.new(0, 38, 0, 4), UDim2.new(0, 30, 0, 26), C.panel2, function()
+		setZoom(zoomIdx + 1)
+	end, { Font = UI.BOLD, TextSize = 16 })
+	local followBtn
+	followBtn = UI.button(zoomBar, "Камера: за игрой", UDim2.new(0, 72, 0, 4), UDim2.new(0, 84, 0, 26), C.blue, function()
+		follow = not follow
+		followBtn.Text = follow and "Камера: за игрой" or "Камера: стоп"
+		followBtn.BackgroundColor3 = follow and C.blue or C.panel2
+	end, { TextSize = 9, TextWrapped = true })
+
 	---------------------------------------------------------------------
 	-- Слева: капитан и лента событий
 	---------------------------------------------------------------------
-	local leftCol = UI.frame(root, UDim2.new(0, 8, 0, TOP + 6), UDim2.new(0, MAPX - 16, 0, MAPPX - 12))
+	local leftCol = UI.frame(root, UDim2.new(0, 8, 0, TOP + 8), UDim2.new(0, 330, 0, VIEWH - 60))
+	leftCol.ZIndex = 30
 	local iglCard = UI.frame(leftCol, UDim2.new(), UDim2.new(1, 0, 0, 62), C.panel)
+	iglCard.BackgroundTransparency = 0.08
 	UI.corner(iglCard, 4)
 	local iglAvatarHolder = UI.frame(iglCard, UDim2.new(0, 6, 0, 6), UDim2.new(0, 50, 0, 50))
 	local iglName = UI.text(iglCard, "КАПИТАН", UDim2.new(0, 62, 0, 4), UDim2.new(1, -70, 0, 14), { TextSize = 9, TextColor3 = C.sub })
@@ -259,7 +307,7 @@ return function(App, root)
 		feedN = feedN + 1
 		local chip = UI.make("TextLabel", {
 			BackgroundColor3 = C.panel,
-			BackgroundTransparency = 0.05,
+			BackgroundTransparency = 0.12,
 			Size = UDim2.new(1, 0, 0, 20),
 			RichText = true,
 			Font = UI.FONT,
@@ -277,7 +325,7 @@ return function(App, root)
 				items[#items + 1] = ch
 			end
 		end
-		if #items > 18 then
+		if #items > 12 then
 			table.sort(items, function(a, b)
 				return a.LayoutOrder > b.LayoutOrder
 			end)
@@ -290,9 +338,10 @@ return function(App, root)
 	---------------------------------------------------------------------
 	-- Справа: шанс, серия, ход карты
 	---------------------------------------------------------------------
-	local rx = MAPX + MAPPX + 8
-	local rightCol = UI.frame(root, UDim2.new(0, rx, 0, TOP + 6), UDim2.new(0, 1280 - rx - 8, 0, MAPPX - 12))
+	local rightCol = UI.frame(root, UDim2.new(0, 1280 - 318, 0, TOP + 8), UDim2.new(0, 310, 0, VIEWH - 60))
 	local probCard = UI.frame(rightCol, UDim2.new(), UDim2.new(1, 0, 0, 62), C.panel)
+	probCard.BackgroundTransparency = 0.08
+	rightCol.ZIndex = 30
 	UI.corner(probCard, 4)
 	UI.text(probCard, "ШАНС НА КАРТЕ", UDim2.new(0, 10, 0, 4), UDim2.new(0, 160, 0, 14), { TextSize = 9, TextColor3 = C.sub })
 	local probLbl = UI.text(probCard, "—", UDim2.new(0, 10, 0, 18), UDim2.new(0, 120, 0, 26), { TextSize = 22, Font = UI.BOLD })
@@ -306,6 +355,7 @@ return function(App, root)
 		end
 	end
 	local histCard = UI.frame(rightCol, UDim2.new(0, 0, 0, 70), UDim2.new(1, 0, 0, 132), C.panel)
+	histCard.BackgroundTransparency = 0.08
 	UI.corner(histCard, 4)
 	UI.text(histCard, "ХОД КАРТЫ", UDim2.new(0, 10, 0, 4), UDim2.new(0, 160, 0, 14), { TextSize = 9, TextColor3 = C.sub })
 	UI.text(histCard, info.teams[1].short, UDim2.new(0, 10, 0, 24), UDim2.new(0, 40, 0, 16), { TextSize = 10, Font = UI.BOLD })
@@ -315,15 +365,16 @@ return function(App, root)
 	local function renderHistory()
 		UI.clear(histRow)
 		for i, h in ipairs(history) do
-			local x = ((i - 1) % 15) * 18
-			local block = math.floor((i - 1) / 15)
+			local x = ((i - 1) % 13) * 18
+			local block = math.floor((i - 1) / 13)
 			local y = block * 52 + (h.win and 0 or 22)
 			local f = UI.frame(histRow, UDim2.new(0, x, 0, y), UDim2.new(0, 16, 0, 18), (h.side == "T") and C.T or C.CT)
 			UI.corner(f, 3)
 			UI.text(f, REASON_ICON[h.reason] or "", UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 9, TextXAlignment = CEN })
 		end
 	end
-	local tipCard = UI.frame(rightCol, UDim2.new(0, 0, 0, 210), UDim2.new(1, 0, 1, -210), C.panel)
+	local tipCard = UI.frame(rightCol, UDim2.new(0, 0, 0, 210), UDim2.new(1, 0, 0, 92), C.panel)
+	tipCard.BackgroundTransparency = 0.08
 	UI.corner(tipCard, 4)
 	UI.text(tipCard, "ПОДСКАЗКИ", UDim2.new(0, 10, 0, 4), UDim2.new(0, 160, 0, 14), { TextSize = 9, TextColor3 = C.sub })
 	local tipText = UI.text(tipCard, "", UDim2.new(0, 10, 0, 20), UDim2.new(1, -20, 1, -26), { TextSize = 11, TextColor3 = C.text, TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextYAlignment = Enum.TextYAlignment.Top })
@@ -414,7 +465,7 @@ return function(App, root)
 	local function tracer(x1, y1, x2, y2, color)
 		local dx, dy = (x2 - x1) * S, (y2 - y1) * S
 		local len = math.sqrt(dx * dx + dy * dy)
-		local line = UI.frame(fx, UDim2.new(0, (x1 + x2) / 2 * S, 0, (y1 + y2) / 2 * S), UDim2.new(0, len, 0, 2), color or C.yellow)
+		local line = UI.frame(fx, UDim2.new((x1 + x2) / 200, 0, (y1 + y2) / 200, 0), UDim2.new(0, len, 0, 2), color or C.yellow)
 		line.AnchorPoint = Vector2.new(0.5, 0.5)
 		line.Rotation = math.deg(math.atan2(dy, dx))
 		line.ZIndex = 19
@@ -424,24 +475,24 @@ return function(App, root)
 		end)
 	end
 	local function bloodMark(x, y, slot)
-		local b = UI.frame(marks, UDim2.new(0, x * S, 0, y * S), UDim2.new(0, 16, 0, 12), Color3.fromRGB(130, 18, 18))
+		local b = UI.frame(marks, UDim2.new(x / 100, 0, y / 100, 0), UDim2.new(0, 18, 0, 13), Color3.fromRGB(130, 18, 18))
 		b.AnchorPoint = Vector2.new(0.5, 0.5)
 		b.BackgroundTransparency = 0.25
 		b.ZIndex = 17
 		UI.corner(b, 6)
-		local b2 = UI.frame(marks, UDim2.new(0, x * S + 6, 0, y * S - 4), UDim2.new(0, 6, 0, 6), Color3.fromRGB(150, 24, 24))
+		local b2 = UI.frame(marks, UDim2.new(x / 100, 6, y / 100, -4), UDim2.new(0, 6, 0, 6), Color3.fromRGB(150, 24, 24))
 		b2.ZIndex = 17
 		UI.corner(b2, 3)
-		local body = UI.frame(marks, UDim2.new(0, x * S, 0, y * S), UDim2.new(0, 10, 0, 10), sideColor(slot):Lerp(Color3.fromRGB(60, 60, 60), 0.55))
+		local body = UI.frame(marks, UDim2.new(x / 100, 0, y / 100, 0), UDim2.new(0, 12, 0, 12), sideColor(slot):Lerp(Color3.fromRGB(60, 60, 60), 0.55))
 		body.AnchorPoint = Vector2.new(0.5, 0.5)
 		body.ZIndex = 18
 		UI.corner(body, 5)
-		UI.text(marks, "✕", UDim2.new(0, x * S - 5, 0, y * S - 6), UDim2.new(0, 10, 0, 12), { TextSize = 9, Font = UI.BOLD, TextColor3 = Color3.fromRGB(230, 230, 230), TextXAlignment = CEN, ZIndex = 19 })
+		UI.text(marks, "✕", UDim2.new(x / 100, -5, y / 100, -6), UDim2.new(0, 10, 0, 12), { TextSize = 9, Font = UI.BOLD, TextColor3 = Color3.fromRGB(230, 230, 230), TextXAlignment = CEN, ZIndex = 19 })
 	end
 	local function smoke(x, y)
 		for i = 1, 3 do
-			local s = 30 + i * 6
-			local c = UI.frame(marks, UDim2.new(0, x * S + (i - 2) * 6, 0, y * S + ((i % 2) * 2 - 1) * 4), UDim2.new(0, s, 0, s), Color3.fromRGB(196, 200, 206))
+			local s = math.floor((5.5 + i) * S)
+			local c = UI.frame(marks, UDim2.new(x / 100, (i - 2) * 8, y / 100, ((i % 2) * 2 - 1) * 5), UDim2.new(0, s, 0, s), Color3.fromRGB(196, 200, 206))
 			c.AnchorPoint = Vector2.new(0.5, 0.5)
 			c.BackgroundTransparency = 0.25 + i * 0.12
 			c.ZIndex = 20
@@ -497,10 +548,10 @@ return function(App, root)
 	local function placeDot(slot, x, y)
 		local d = dots[slot]
 		d.x, d.y = x, y
-		d.dot.Position = UDim2.new(0, x * S, 0, y * S)
-		d.name.Position = UDim2.new(0, x * S, 0, y * S + 8)
-		d.status.Position = UDim2.new(0, x * S, 0, y * S + 19)
-		d.bubble.Position = UDim2.new(0, x * S, 0, y * S - 9)
+		d.dot.Position = UDim2.new(x / 100, 0, y / 100, 0)
+		d.name.Position = UDim2.new(x / 100, 0, y / 100, 10)
+		d.status.Position = UDim2.new(x / 100, 0, y / 100, 22)
+		d.bubble.Position = UDim2.new(x / 100, 0, y / 100, -11)
 	end
 
 	local function showBanner(title, sub, color)
@@ -620,7 +671,7 @@ return function(App, root)
 				dots[slot].status.Text = ""
 			end
 			bombIcon.Visible = true
-			bombIcon.Position = UDim2.new(0, e.x * S, 0, e.y * S)
+			bombIcon.Position = UDim2.new(e.x / 100, 0, e.y / 100, 0)
 			App.matchEvent("💣 Бомба заложена на плент " .. e.site, C.red)
 			App.matchHighlight("Бомба заложена")
 		elseif e.type == "planting" then
@@ -632,10 +683,10 @@ return function(App, root)
 			App.matchEvent("✂ " .. nick(e.slot) .. " обезвредил бомбу", C.CT)
 		elseif e.type == "explode" then
 			if bomb then
-				local boom = UI.frame(fx, UDim2.new(0, bomb.x * S, 0, bomb.y * S), UDim2.new(0, 130, 0, 130), C.orange)
+				local boom = UI.frame(fx, UDim2.new(bomb.x / 100, 0, bomb.y / 100, 0), UDim2.new(0, math.floor(S * 14), 0, math.floor(S * 14)), C.orange)
 				boom.AnchorPoint = Vector2.new(0.5, 0.5)
 				boom.BackgroundTransparency = 0.3
-				UI.corner(boom, 65)
+				UI.corner(boom, math.floor(S * 7))
 				task.delay(0.6, function()
 					boom:Destroy()
 				end)
@@ -648,7 +699,7 @@ return function(App, root)
 				dots[slot].bomb.Visible = false
 			end
 			bombIcon.Visible = true
-			bombIcon.Position = UDim2.new(0, e.x * S, 0, e.y * S)
+			bombIcon.Position = UDim2.new(e.x / 100, 0, e.y / 100, 0)
 		elseif e.type == "pickup" then
 			carrier = e.slot
 			dots[e.slot].bomb.Visible = true
@@ -796,7 +847,7 @@ return function(App, root)
 		highlight = { saved = speed, auto = true }
 		speed = 1
 		renderSpeed()
-		local p = UI.frame(mapFrame, UDim2.new(1, -236, 1, -76), UDim2.new(0, 228, 0, 68), C.panel)
+		local p = UI.frame(mapView, UDim2.new(0.5, -114, 0, 10), UDim2.new(0, 228, 0, 68), C.panel)
 		p.ZIndex = 40
 		UI.corner(p, 4)
 		UI.stroke(p, C.line)
@@ -1056,6 +1107,25 @@ return function(App, root)
 			processEvent(cur.events[evIdx])
 			evIdx = evIdx + 1
 		end
+		-- камера: центр живых игроков, при заложенной бомбе — ближе к ней
+		if follow then
+			local sx, sy, n = 0, 0, 0
+			for slot = 1, 10 do
+				if not dead[slot] then
+					sx, sy, n = sx + dots[slot].x, sy + dots[slot].y, n + 1
+				end
+			end
+			if n > 0 then
+				local tx, ty = sx / n, sy / n
+				if bomb then
+					tx, ty = (tx + bomb.x * 2) / 3, (ty + bomb.y * 2) / 3
+				end
+				local k = math.min(1, dt * 2.5)
+				camX = camX + (tx - camX) * k
+				camY = camY + (ty - camY) * k
+				applyCamera()
+			end
+		end
 		-- таймер
 		local secs
 		if bomb then
@@ -1078,6 +1148,8 @@ return function(App, root)
 
 	applyBoard(info.board)
 	updateScore()
+	camX, camY = 50, 70
+	applyCamera()
 	if mapDone then
 		showMapEnd({ board = info.board, phase = "between", seriesScore = info.seriesScore })
 	else

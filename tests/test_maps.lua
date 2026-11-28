@@ -59,7 +59,7 @@ for _, id in ipairs(Maps.IDS) do
 			end
 		end
 	end
-	print(id, Maps.name(id), "узлов", count, "декора", #m.props, "баланс", m.tBias)
+	print(id, Maps.name(id), "узлов", count, "баланс", m.tBias)
 end
 assert(problems == 0, "проблем с картами: " .. problems)
 print("КАРТЫ В ПОРЯДКЕ")

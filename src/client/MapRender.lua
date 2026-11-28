@@ -1,9 +1,13 @@
--- MapRender: отрисовка карты (вид сверху) в Frame с координатами 0..100
--- Стиль: тёмные «крыши» между проходами, тени стен на полу, плитка, тематический декор.
+-- MapRender: отрисовка карты (вид сверху) по сетке 50×50 в Frame с координатами 0..100.
+-- Стиль: светлый пол, приподнятые стены с тёмной гранью и тенью на полу, объёмные ящики,
+-- настилы, лестницы, рельсы, вода и лёгкая текстура пола.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Maps = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Maps"))
 
 local MapRender = {}
+
+local N = 50
+local U = 2 -- единиц карты в клетке
 
 local function rgb(t, mul)
 	mul = mul or 1
@@ -22,23 +26,6 @@ local function rect(parent, x1, y1, x2, y2, color, z, transparency)
 	return f
 end
 
-local function round(f, full)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = full and UDim.new(1, 0) or UDim.new(0, 3)
-	c.Parent = f
-	return f
-end
-
-local function stroke(f, color, th, tr)
-	local s = Instance.new("UIStroke")
-	s.Color = color
-	s.Thickness = th or 1
-	s.Transparency = tr or 0
-	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	s.Parent = f
-	return s
-end
-
 local function gradient(f, a, b, rot)
 	local g = Instance.new("UIGradient")
 	g.Color = ColorSequence.new(a, b)
@@ -48,169 +35,59 @@ local function gradient(f, a, b, rot)
 end
 
 local WHITE = Color3.new(1, 1, 1)
-local BOX = {
-	wood = { 176, 128, 76 },
-	metal = { 128, 138, 150 },
-	orange = { 214, 112, 44 },
-	blue = { 56, 108, 176 },
-	cloth = { 196, 64, 60 },
-	cloth2 = { 60, 140, 120 },
-	stone = { 150, 140, 120 },
-}
+local WALK = { ["."] = true, [","] = true, a = true, b = true, t = true, c = true, ["="] = true, ["^"] = true, r = true }
+local SOLID = { ["#"] = true, [" "] = true }
 
--- декор
-local function drawProp(frame, p, z)
-	local x1, y1, x2, y2 = p[1], p[2], p[3], p[4]
-	local t = p.t
-	if t == "water" then
-		local col = p.c == "ice" and Color3.fromRGB(176, 220, 240) or Color3.fromRGB(52, 128, 168)
-		local f = rect(frame, x1, y1, x2, y2, col, z)
-		gradient(f, WHITE, Color3.fromRGB(190, 200, 210), 90)
-		if p.c == "round" then
-			round(f, true)
-			stroke(f, Color3.fromRGB(120, 110, 96), 2)
-		else
-			-- блики на воде
-			local w, h = x2 - x1, y2 - y1
-			for i = 1, 3 do
-				local yy = y1 + h * (i / 4)
-				local xx = x1 + w * ((i * 0.27) % 0.7)
-				rect(frame, xx, yy, math.min(x2, xx + w * 0.22), yy + 0.35, Color3.fromRGB(150, 210, 230), z + 1, 0.45)
-			end
-		end
-	elseif t == "tree" then
-		local f = round(rect(frame, x1, y1, x2, y2, Color3.fromRGB(46, 104, 52), z), true)
-		gradient(f, WHITE, Color3.fromRGB(150, 150, 150), 45)
-		local w = (x2 - x1) * 0.45
-		round(rect(frame, x1 + w * 0.3, y1 + w * 0.3, x1 + w * 1.3, y1 + w * 1.3, Color3.fromRGB(84, 150, 76), z + 1, 0.2), true)
-	elseif t == "plant" then
-		round(rect(frame, x1, y1, x2, y2, Color3.fromRGB(70, 140, 70), z), true)
-		round(rect(frame, x1 + 0.6, y1 + 0.6, x2 - 0.6, y2 - 0.6, Color3.fromRGB(110, 180, 90), z + 1), true)
-	elseif t == "snow" then
-		local f = round(rect(frame, x1, y1, x2, y2, Color3.fromRGB(236, 242, 248), z, 0.15), true)
-		gradient(f, WHITE, Color3.fromRGB(200, 214, 228), 60)
-	elseif t == "rock" then
-		local col = p.c == "ice" and Color3.fromRGB(200, 228, 240) or Color3.fromRGB(110, 106, 100)
-		local f = round(rect(frame, x1, y1, x2, y2, col, z), true)
-		gradient(f, WHITE, Color3.fromRGB(150, 150, 150), 45)
-	elseif t == "glow" then
-		local col = p.c == "blue" and Color3.fromRGB(90, 170, 240) or (p.c == "gold" and Color3.fromRGB(240, 200, 90) or Color3.fromRGB(236, 104, 30))
-		local f = rect(frame, x1, y1, x2, y2, col, z, p.under and 0 or 0.65)
-		if p.under then
-			gradient(f, Color3.fromRGB(255, 220, 120), Color3.fromRGB(200, 70, 20), 90)
-			local w, h = x2 - x1, y2 - y1
-			round(rect(frame, x1 + w * 0.2, y1 + h * 0.25, x2 - w * 0.2, y2 - h * 0.25, Color3.fromRGB(255, 200, 80), z + 1, 0.35), true)
-		else
-			round(f, true)
-		end
-	elseif t == "box" then
-		local base = BOX[p.c or "wood"] or BOX.wood
-		rect(frame, x1 + 0.4, y1 + 0.5, x2 + 0.4, y2 + 0.5, Color3.new(0, 0, 0), z, 0.65)
-		local f = rect(frame, x1, y1, x2, y2, rgb(base), z + 1)
-		gradient(f, WHITE, Color3.fromRGB(180, 180, 180), 45)
-		stroke(f, rgb(base, 0.55), 1)
-		local w, h = x2 - x1, y2 - y1
-		rect(frame, x1 + w * 0.2, y1 + h * 0.2, x2 - w * 0.2, y2 - h * 0.2, rgb(base, 1.15), z + 2, 0.55)
-	elseif t == "barrel" then
-		rect(frame, x1 + 0.3, y1 + 0.4, x2 + 0.3, y2 + 0.4, Color3.new(0, 0, 0), z, 0.65)
-		local f = round(rect(frame, x1, y1, x2, y2, Color3.fromRGB(70, 110, 150), z + 1), true)
-		stroke(f, Color3.fromRGB(40, 60, 84), 1)
-	elseif t == "pillar" then
-		rect(frame, x1 + 0.5, y1 + 0.7, x2 + 0.5, y2 + 0.7, Color3.new(0, 0, 0), z, 0.55)
-		local f = rect(frame, x1, y1, x2, y2, Color3.fromRGB(96, 92, 88), z + 1)
-		gradient(f, WHITE, Color3.fromRGB(160, 160, 160), 45)
-	elseif t == "lamp" then
-		round(rect(frame, x1 - 1.5, y1 - 1.5, x2 + 1.5, y2 + 1.5, Color3.fromRGB(255, 220, 140), z, 0.8), true)
-		round(rect(frame, x1, y1, x2, y2, Color3.fromRGB(255, 230, 160), z + 1), true)
-	elseif t == "carpet" then
-		local col = p.c == "blue" and Color3.fromRGB(60, 90, 160) or Color3.fromRGB(150, 50, 46)
-		local f = rect(frame, x1, y1, x2, y2, col, z, 0.35)
-		stroke(f, Color3.fromRGB(220, 180, 90), 1, 0.3)
-	elseif t == "stairs" or t == "planks" or t == "rail" then
-		local w, h = x2 - x1, y2 - y1
-		local horizontal = w >= h -- длинная сторона
-		local col = t == "planks" and (p.c == "metal" and Color3.fromRGB(120, 124, 130) or Color3.fromRGB(150, 116, 76)) or Color3.fromRGB(0, 0, 0)
-		if t == "planks" then
-			local f = rect(frame, x1, y1, x2, y2, col, z)
-			stroke(f, Color3.new(0, 0, 0), 1, 0.6)
-		end
-		if t == "rail" then
-			-- шпалы и рельсы
-			local n = math.floor((horizontal and w or h) / 1.6)
-			for i = 0, n do
-				local a = (horizontal and x1 or y1) + i * 1.6
-				if horizontal then
-					rect(frame, a, y1, a + 0.6, y2, Color3.fromRGB(96, 76, 60), z)
-				else
-					rect(frame, x1, a, x2, a + 0.6, Color3.fromRGB(96, 76, 60), z)
+local function cellOf(m, gx, gy)
+	if gx < 0 or gy < 0 or gx >= N or gy >= N then
+		return "#"
+	end
+	return m.cell[gy * N + gx] or "#"
+end
+
+-- объединение клеток в прямоугольники: pred(gx, gy) -> ключ или nil
+local function mergeRects(pred)
+	local runs = {}
+	for gy = 0, N - 1 do
+		local gx = 0
+		while gx < N do
+			local k = pred(gx, gy)
+			if k then
+				local x2 = gx
+				while x2 + 1 < N and pred(x2 + 1, gy) == k do
+					x2 = x2 + 1
 				end
-			end
-			if horizontal then
-				rect(frame, x1, y1 + h * 0.22, x2, y1 + h * 0.22 + 0.4, Color3.fromRGB(200, 204, 210), z + 1)
-				rect(frame, x1, y2 - h * 0.22 - 0.4, x2, y2 - h * 0.22, Color3.fromRGB(200, 204, 210), z + 1)
+				runs[#runs + 1] = { x1 = gx, x2 = x2, y1 = gy, y2 = gy, k = k }
+				gx = x2 + 1
 			else
-				rect(frame, x1 + w * 0.22, y1, x1 + w * 0.22 + 0.4, y2, Color3.fromRGB(200, 204, 210), z + 1)
-				rect(frame, x2 - w * 0.22 - 0.4, y1, x2 - w * 0.22, y2, Color3.fromRGB(200, 204, 210), z + 1)
+				gx = gx + 1
 			end
+		end
+	end
+	-- склейка по вертикали одинаковых полос
+	local open, out = {}, {}
+	table.sort(runs, function(a, b)
+		if a.y1 ~= b.y1 then
+			return a.y1 < b.y1
+		end
+		return a.x1 < b.x1
+	end)
+	for _, r in ipairs(runs) do
+		local key = r.x1 .. ":" .. r.x2 .. ":" .. tostring(r.k)
+		local o = open[key]
+		if o and o.y2 == r.y1 - 1 then
+			o.y2 = r.y1
 		else
-			-- ступени/доски поперёк длинной стороны
-			local step = t == "stairs" and 1.2 or 1.4
-			local len = horizontal and w or h
-			local n = math.floor(len / step)
-			for i = 1, n do
-				local a = (horizontal and x1 or y1) + i * step
-				if horizontal then
-					rect(frame, a, y1, a + 0.25, y2, Color3.new(0, 0, 0), z + 1, 0.7)
-				else
-					rect(frame, x1, a, x2, a + 0.25, Color3.new(0, 0, 0), z + 1, 0.7)
-				end
-			end
+			local nr = { x1 = r.x1, x2 = r.x2, y1 = r.y1, y2 = r.y1, k = r.k }
+			open[key] = nr
+			out[#out + 1] = nr
 		end
 	end
+	return out
 end
 
--- заполнение пустот между проходами по теме карты
-local function hash(s, i)
-	local h = i * 7919
-	for k = 1, #s do
-		h = (h * 31 + string.byte(s, k)) % 1000003
-	end
-	return h
-end
-
-local function drawVoid(frame, m, z)
-	local style = m.void or "roof"
-	local cell = 10
-	for gx = 0, 9 do
-		for gy = 0, 9 do
-			local h = hash(m.id, gx * 10 + gy)
-			local x1, y1 = gx * cell, gy * cell
-			if style == "roof" then
-				local mul = 0.9 + (h % 25) / 100
-				local f = rect(frame, x1 + 0.7, y1 + 0.7, x1 + cell - 0.7, y1 + cell - 0.7, rgb(m.wall, mul), z)
-				if h % 3 == 0 then
-					-- конёк крыши
-					rect(frame, x1 + 0.7, y1 + cell / 2 - 0.2, x1 + cell - 0.7, y1 + cell / 2 + 0.2, rgb(m.wall, mul * 1.15), z + 1)
-				elseif h % 3 == 1 then
-					rect(frame, x1 + 2.5, y1 + 2.5, x1 + 4.5, y1 + 4.5, rgb(m.wall, mul * 0.8), z + 1)
-				end
-				f.BackgroundTransparency = 0.1
-			elseif style == "sand" then
-				local r = 3 + h % 4
-				local cx, cy = x1 + 2 + (h % 6), y1 + 2 + (h % 5)
-				round(rect(frame, cx, cy, cx + r * 1.6, cy + r, rgb(m.wall, 1.12), z, 0.35), true)
-			elseif style == "jungle" then
-				local r = 4 + h % 5
-				local cx, cy = x1 + (h % 5), y1 + (h % 4)
-				local f = round(rect(frame, cx, cy, cx + r, cy + r, Color3.fromRGB(38 + h % 20, 86 + h % 30, 44), z), true)
-				gradient(f, WHITE, Color3.fromRGB(150, 150, 150), 45)
-			elseif style == "snow" then
-				local r = 3 + h % 5
-				local cx, cy = x1 + 1 + (h % 6), y1 + 1 + (h % 5)
-				round(rect(frame, cx, cy, cx + r * 1.4, cy + r, Color3.fromRGB(214, 226, 238), z, 0.25), true)
-			end
-		end
-	end
+local function hash(a, b)
+	return ((a * 73856093) % 1000003 + (b * 19349663) % 1000003) % 997
 end
 
 -- opts: { labels = bool, labelSize = number, baseZ = number, siteSize = number, detail = bool }
@@ -219,118 +96,203 @@ function MapRender.draw(frame, mapId, opts)
 	local z = opts.baseZ or 1
 	local m = Maps.get(mapId)
 	local detail = opts.detail ~= false
-	frame.BackgroundColor3 = rgb(m.wall)
+	local floorC, inC, wallC, siteC = rgb(m.floor), rgb(m.floorIn), rgb(m.wall), rgb(m.siteColor)
+	frame.BackgroundColor3 = wallC
 	frame.BackgroundTransparency = 0
 	frame.ClipsDescendants = true
-	-- фон: «крыши» с лёгким градиентом
-	local bg = rect(frame, 0, 0, 100, 100, rgb(m.wall), z)
-	gradient(bg, WHITE, Color3.fromRGB(170, 170, 170), 45)
+	-- верх стен: лёгкий градиент
+	local top = rect(frame, 0, 0, 100, 100, wallC, z)
+	gradient(top, WHITE, Color3.fromRGB(196, 196, 196), 45)
+
+	local FLOOR = {
+		["."] = floorC,
+		[","] = inC,
+		a = floorC:Lerp(siteC, 0.18),
+		b = floorC:Lerp(siteC, 0.18),
+		t = floorC:Lerp(Color3.fromRGB(232, 150, 40), 0.14),
+		c = floorC:Lerp(Color3.fromRGB(70, 130, 220), 0.14),
+		["="] = Color3.fromRGB(150, 112, 74),
+		["^"] = floorC:Lerp(Color3.new(0, 0, 0), 0.08),
+		r = Color3.fromRGB(104, 98, 92),
+		["~"] = Color3.fromRGB(58, 132, 170),
+		L = Color3.fromRGB(236, 110, 30),
+	}
+	if mapId == "glacier" then
+		FLOOR["~"] = Color3.fromRGB(150, 205, 232)
+	end
+	-- пол, вода, расплав
+	for _, r in ipairs(mergeRects(function(gx, gy)
+		local ch = cellOf(m, gx, gy)
+		if FLOOR[ch] then
+			return ch
+		end
+		return nil
+	end)) do
+		local f = rect(frame, r.x1 * U, r.y1 * U, (r.x2 + 1) * U, (r.y2 + 1) * U, FLOOR[r.k], z + 1)
+		if r.k == "~" then
+			gradient(f, WHITE, Color3.fromRGB(190, 200, 210), 90)
+		elseif r.k == "L" then
+			gradient(f, Color3.fromRGB(255, 230, 140), Color3.fromRGB(210, 80, 30), 90)
+		end
+	end
 	if detail then
-		drawVoid(frame, m, z + 1)
-	end
-	-- декор под полом (вода, деревья, лава)
-	for _, p in ipairs(m.props) do
-		if p.under then
-			drawProp(frame, p, z + 1)
-		end
-	end
-	local floors = {}
-	for _, r in ipairs(m.corridors) do
-		floors[#floors + 1] = r
-	end
-	for _, r in ipairs(m.extras) do
-		floors[#floors + 1] = r
-	end
-	for _, r in ipairs(m.rooms) do
-		floors[#floors + 1] = r
-	end
-	-- контур стен (чуть шире пола) и тень стен на полу
-	local edge = rgb(m.wall, 0.6)
-	for _, r in ipairs(floors) do
-		rect(frame, r.x1 - 0.5, r.y1 - 0.5, r.x2 + 0.5, r.y2 + 0.5, edge, z + 3)
-	end
-	local shade = rgb(m.floor, 0.68)
-	for _, r in ipairs(floors) do
-		rect(frame, r.x1, r.y1, r.x2, r.y2, r.kind == "in" and rgb(m.floorIn, 0.7) or shade, z + 4)
-	end
-	-- пол (сдвиг даёт тень от стен сверху и слева)
-	local SH = 1.1
-	local roomFrames = {}
-	for _, r in ipairs(floors) do
-		local col = r.kind == "in" and rgb(m.floorIn) or rgb(m.floor)
-		if r.id == "TS" then
-			col = col:Lerp(Color3.fromRGB(232, 150, 40), 0.16)
-		elseif r.id == "CTS" then
-			col = col:Lerp(Color3.fromRGB(70, 130, 220), 0.16)
-		end
-		local f = rect(frame, r.x1 + SH * 0.7, r.y1 + SH, r.x2, r.y2, col, z + 5)
-		if r.label then
-			roomFrames[#roomFrames + 1] = { f = f, r = r }
-		end
-	end
-	-- плитка на открытых площадках
-	if detail then
-		local line = rgb(m.floor, 0.82)
-		for _, rf in ipairs(roomFrames) do
-			local r = rf.r
-			if r.kind ~= "in" and not r.site and (r.x2 - r.x1) >= 10 then
-				local x = math.ceil(r.x1 / 5) * 5
-				while x < r.x2 - 1 do
-					rect(frame, x, r.y1 + SH, x + 0.18, r.y2, line, z + 6, 0.55)
-					x = x + 5
+		-- текстура пола: редкие пятна
+		local spot = rgb(m.floor, 0.9)
+		for gy = 0, N - 1 do
+			for gx = 0, N - 1 do
+				local ch = cellOf(m, gx, gy)
+				if (ch == "." or ch == "a" or ch == "b") and hash(gx, gy) % 11 == 0 then
+					local h = hash(gy, gx)
+					local w = 0.8 + (h % 3) * 0.4
+					rect(frame, gx * U + (h % 5) * 0.2, gy * U + (h % 4) * 0.25, gx * U + (h % 5) * 0.2 + w, gy * U + (h % 4) * 0.25 + w * 0.6, spot, z + 2, 0.55)
 				end
-				local y = math.ceil(r.y1 / 5) * 5
-				while y < r.y2 - 1 do
-					rect(frame, r.x1 + SH, y, r.x2, y + 0.18, line, z + 6, 0.55)
-					y = y + 5
+			end
+		end
+		-- блики на воде
+		for _, r in ipairs(mergeRects(function(gx, gy)
+			return cellOf(m, gx, gy) == "~" and (gy % 3 == 1) and "w" or nil
+		end)) do
+			if r.x2 - r.x1 >= 2 then
+				rect(frame, r.x1 * U + 1, r.y1 * U + 0.8, r.x1 * U + 1 + (r.x2 - r.x1) * U * 0.4, r.y1 * U + 1.1, Color3.fromRGB(170, 220, 236), z + 2, 0.4)
+			end
+		end
+	end
+	-- тень от стен на полу (слева и сверху от проходов)
+	local function isFloorish(ch)
+		return WALK[ch] or ch == "~" or ch == "L"
+	end
+	for _, r in ipairs(mergeRects(function(gx, gy)
+		return isFloorish(cellOf(m, gx, gy)) and SOLID[cellOf(m, gx, gy - 1)] and "s" or nil
+	end)) do
+		rect(frame, r.x1 * U, r.y1 * U, (r.x2 + 1) * U, r.y1 * U + 1.2, Color3.new(0, 0, 0), z + 3, 0.7)
+	end
+	for _, r in ipairs(mergeRects(function(gx, gy)
+		return isFloorish(cellOf(m, gx, gy)) and SOLID[cellOf(m, gx - 1, gy)] and "s" or nil
+	end)) do
+		rect(frame, r.x1 * U, r.y1 * U, r.x1 * U + 0.9, (r.y2 + 1) * U, Color3.new(0, 0, 0), z + 3, 0.78)
+	end
+	-- грань стены (видна снизу у стены, над проходом)
+	local face = rgb(m.wall, 0.62)
+	for _, r in ipairs(mergeRects(function(gx, gy)
+		return SOLID[cellOf(m, gx, gy)] and isFloorish(cellOf(m, gx, gy + 1)) and "f" or nil
+	end)) do
+		rect(frame, r.x1 * U, (r.y2 + 1) * U - 0.9, (r.x2 + 1) * U, (r.y2 + 1) * U, face, z + 4)
+	end
+	-- светлая кромка верха стен
+	local rim = rgb(m.wall, 1.18)
+	for _, r in ipairs(mergeRects(function(gx, gy)
+		return SOLID[cellOf(m, gx, gy)] and isFloorish(cellOf(m, gx, gy - 1)) and "r" or nil
+	end)) do
+		rect(frame, r.x1 * U, r.y1 * U, (r.x2 + 1) * U, r.y1 * U + 0.35, rim, z + 4)
+	end
+	for _, r in ipairs(mergeRects(function(gx, gy)
+		return SOLID[cellOf(m, gx, gy)] and isFloorish(cellOf(m, gx + 1, gy)) and "r" or nil
+	end)) do
+		rect(frame, (r.x2 + 1) * U - 0.35, r.y1 * U, (r.x2 + 1) * U, (r.y2 + 1) * U, rim, z + 4)
+	end
+	if detail then
+		-- настилы, лестницы, рельсы
+		for _, r in ipairs(mergeRects(function(gx, gy)
+			local ch = cellOf(m, gx, gy)
+			return (ch == "=" or ch == "^" or ch == "r") and ch or nil
+		end)) do
+			local x1, y1, x2, y2 = r.x1 * U, r.y1 * U, (r.x2 + 1) * U, (r.y2 + 1) * U
+			local horizontal = (x2 - x1) >= (y2 - y1)
+			if r.k == "r" then
+				local len = horizontal and (x2 - x1) or (y2 - y1)
+				for i = 0, math.floor(len / 1.6) do
+					local a = (horizontal and x1 or y1) + i * 1.6
+					if horizontal then
+						rect(frame, a, y1 + 0.6, a + 0.55, y2 - 0.6, Color3.fromRGB(122, 96, 72), z + 5)
+					else
+						rect(frame, x1 + 0.6, a, x2 - 0.6, a + 0.55, Color3.fromRGB(122, 96, 72), z + 5)
+					end
+				end
+				local h = horizontal and (y2 - y1) or (x2 - x1)
+				for _, k in ipairs({ 0.3, 0.7 }) do
+					if horizontal then
+						rect(frame, x1, y1 + h * k - 0.2, x2, y1 + h * k + 0.2, Color3.fromRGB(206, 210, 216), z + 6)
+					else
+						rect(frame, x1 + h * k - 0.2, y1, x1 + h * k + 0.2, y2, Color3.fromRGB(206, 210, 216), z + 6)
+					end
+				end
+			else
+				-- доски/ступени поперёк прохода
+				local step = r.k == "^" and 1.0 or 1.3
+				local across = r.k == "=" and not horizontal or (r.k == "^" and horizontal)
+				local len = across and (y2 - y1) or (x2 - x1)
+				for i = 1, math.floor(len / step) do
+					local a = (across and y1 or x1) + i * step
+					if across then
+						rect(frame, x1, a, x2, a + 0.22, Color3.new(0, 0, 0), z + 5, 0.72)
+					else
+						rect(frame, a, y1, a + 0.22, y2, Color3.new(0, 0, 0), z + 5, 0.72)
+					end
 				end
 			end
 		end
 	end
-	-- пленты
+	-- ящики и колонны (объёмные)
+	for _, r in ipairs(mergeRects(function(gx, gy)
+		local ch = cellOf(m, gx, gy)
+		return (ch == "x" or ch == "o") and ch or nil
+	end)) do
+		local x1, y1, x2, y2 = r.x1 * U, r.y1 * U, (r.x2 + 1) * U, (r.y2 + 1) * U
+		rect(frame, x1 + 0.5, y1 + 0.7, x2 + 0.5, y2 + 0.7, Color3.new(0, 0, 0), z + 6, 0.6)
+		if r.k == "x" then
+			local base = Color3.fromRGB(176, 132, 82)
+			if mapId == "harbor" or mapId == "foundry" or mapId == "metro" then
+				base = (r.x1 + r.y1) % 2 == 0 and Color3.fromRGB(206, 108, 44) or Color3.fromRGB(64, 112, 172)
+			elseif mapId == "glacier" then
+				base = Color3.fromRGB(120, 136, 152)
+			elseif mapId == "temple" then
+				base = Color3.fromRGB(150, 140, 118)
+			end
+			rect(frame, x1, y1 + (y2 - y1) * 0.72, x2, y2, base:Lerp(Color3.new(0, 0, 0), 0.35), z + 7)
+			local topF = rect(frame, x1, y1, x2, y1 + (y2 - y1) * 0.72, base, z + 7)
+			gradient(topF, WHITE, Color3.fromRGB(200, 200, 200), 45)
+			rect(frame, x1 + 0.6, y1 + 0.5, x2 - 0.6, y1 + (y2 - y1) * 0.72 - 0.5, base:Lerp(WHITE, 0.15), z + 8, 0.5)
+		else
+			local col = rgb(m.wall, 0.9)
+			rect(frame, x1, y1 + (y2 - y1) * 0.7, x2, y2, rgb(m.wall, 0.55), z + 7)
+			local topF = rect(frame, x1, y1, x2, y1 + (y2 - y1) * 0.7, col, z + 7)
+			gradient(topF, WHITE, Color3.fromRGB(190, 190, 190), 45)
+		end
+	end
+	-- буквы плентов
 	for _, r in ipairs(m.rooms) do
 		if r.site then
-			local inner = rect(frame, r.x1 + 1.6, r.y1 + 1.8, r.x2 - 1, r.y2 - 1, rgb(m.siteColor), z + 6, 0.8)
-			stroke(inner, rgb(m.siteColor), 2, 0.15)
 			local lbl = Instance.new("TextLabel")
 			lbl.BackgroundTransparency = 1
-			lbl.Size = UDim2.new(1, 0, 1, 0)
+			lbl.Position = UDim2.new((r.x - 8) / 100, 0, (r.y - 8) / 100, 0)
+			lbl.Size = UDim2.new(16 / 100, 0, 16 / 100, 0)
 			lbl.Text = r.site
 			lbl.Font = Enum.Font.GothamBlack
 			lbl.TextScaled = true
-			lbl.TextColor3 = rgb(m.siteColor)
-			lbl.TextTransparency = 0.25
+			lbl.TextColor3 = siteC
+			lbl.TextTransparency = 0.35
 			lbl.ZIndex = z + 9
-			lbl.Parent = inner
+			lbl.Parent = frame
 			local c = Instance.new("UITextSizeConstraint")
 			c.MaxTextSize = opts.siteSize or 48
 			c.Parent = lbl
 		end
 	end
-	-- декор на полу
-	if detail then
-		for _, p in ipairs(m.props) do
-			if not p.under then
-				drawProp(frame, p, z + 7)
-			end
-		end
-	end
 	-- подписи зон
 	if opts.labels then
-		for _, rf in ipairs(roomFrames) do
-			local r = rf.r
+		for _, r in ipairs(m.rooms) do
 			if not r.site and r.label then
 				local lbl = Instance.new("TextLabel")
 				lbl.BackgroundTransparency = 1
-				lbl.Size = UDim2.new(1, 0, 1, 0)
+				lbl.Position = UDim2.new((r.x - 9) / 100, 0, (r.y - 2) / 100, 0)
+				lbl.Size = UDim2.new(18 / 100, 0, 4 / 100, 0)
 				lbl.Text = r.label
 				lbl.Font = Enum.Font.GothamBold
 				lbl.TextSize = opts.labelSize or 10
-				lbl.TextColor3 = rgb(m.wall, 0.8)
-				lbl.TextTransparency = 0.25
-				lbl.TextWrapped = true
+				lbl.TextColor3 = rgb(m.floor, 0.45)
+				lbl.TextTransparency = 0.3
 				lbl.ZIndex = z + 10
-				lbl.Parent = rf.f
+				lbl.Parent = frame
 			end
 		end
 	end

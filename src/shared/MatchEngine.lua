@@ -295,7 +295,14 @@ local function jitterPoint(rng, node, margin)
 	margin = margin or 1.8
 	local hw = math.max(0, node.w / 2 - margin)
 	local hh = math.max(0, node.h / 2 - margin)
-	return node.x + rng:range(-hw, hw), node.y + rng:range(-hh, hh)
+	-- точка только на полу (в области могут стоять ящики и колонны)
+	for _ = 1, 6 do
+		local x, y = node.x + rng:range(-hw, hw), node.y + rng:range(-hh, hh)
+		if not node.map or Maps.onFloor(node.map, x, y) then
+			return x, y
+		end
+	end
+	return node.x, node.y
 end
 
 -- задать маршрут к узлу (с финальной точкой)

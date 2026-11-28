@@ -303,7 +303,8 @@ function Live.winProb(live)
 	end
 	local sA = live.str[1] + (moodAvg(st.teams[1]) - 60) * 0.04
 	local sB = live.str[2] + (moodAvg(st.teams[2]) - 60) * 0.04
-	return math.floor(QuickSim.mapWinProb(sA, sB, st.score[1], st.score[2]) * 100 + 0.5) / 100
+	local p = QuickSim.mapWinProb(sA, sB, st.score[1], st.score[2])
+	return math.floor(Util.clamp(p, 0.01, 0.99) * 100 + 0.5) / 100
 end
 
 -- шансы на карте до старта (по силе состава)
