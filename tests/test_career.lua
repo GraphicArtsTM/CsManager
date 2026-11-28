@@ -40,6 +40,16 @@ while save.day < 400 and guard < 2000 do
       local rr = Live.playRound(save, live, { t = "execA", ct = "stackA", buy = "auto" })
       print("first live round frames", #rr.frames, "winner", rr.winner, rr.reason)
       Live.timeout(save, live)
+      -- напутствие после тайм-аута
+      local po = Live.pepOptions(save, live)
+      assert(po and po.available and #po.options == 5, "нет вариантов напутствия")
+      local okP, pd = Live.pepTalk(save, live, po.options[1].id)
+      assert(okP and pd.players[1].reaction, "напутствие не сработало")
+      assert(not Live.pepTalk(save, live, po.options[1].id), "напутствие дважды подряд")
+      local ov = Live.overview(save, live)
+      assert(ov and ov.teams[1].players[1].moodLabel and ov.winProb, "нет обзора карты")
+      local pd2 = Live.preData(save, live)
+      assert(pd2.forecast.user.win.delta > 0 and pd2.forecast.user.loss.delta <= 0 and #pd2.board == 7, "нет прогноза")
     end
     local sum = Live.finalize(save, live)
     matches = matches + 1
@@ -116,3 +126,14 @@ for _, it in ipairs(save.inbox) do
 end
 print("prematch reports in inbox", nRep)
 assert(nRep > 0, "нет отчётов перед матчем")
+-- отчёты о матчах
+local Views = require(script.Parent.Views)
+assert(save.matchReports and #save.matchReports > 0, "нет отчётов о матчах")
+local rep = Views.matchReport(save, save.matchReports[1].id)
+assert(rep and #rep.views >= 2 and #rep.views[1].data.players[1] == 5, "битый отчёт о матче")
+print("match report", rep.title, rep.views[1].data.rating[1], rep.mvp and rep.mvp.nick)
+local nArt = 0
+for _, it in ipairs(save.inbox) do
+  if it.attach and it.attach.type == "article" then nArt = nArt + 1 end
+end
+assert(nArt > 0, "нет статей после матча")

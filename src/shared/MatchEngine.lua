@@ -29,7 +29,20 @@ function Engine.newMatch(setup)
 		winner = nil,
 		otBlock = 0,
 		halfScore = nil,
+		km = {},
+		teamStats = {},
 	}
+	-- матрица убийств: km[убийца][жертва] по слотам 1..10
+	for i = 1, 10 do
+		local row = {}
+		for j = 1, 10 do
+			row[j] = 0
+		end
+		state.km[i] = row
+	end
+	for ti = 1, 2 do
+		state.teamStats[ti] = { fullBuys = 0, saves = 0, clutches = 0, fk = 0 }
+	end
 	for ti = 1, 2 do
 		local ts = setup.teams[ti]
 		local team = {
@@ -1028,11 +1041,18 @@ local function killUnit(rs, killer, victim, state)
 	killer.kills = killer.kills + 1
 	killer.p.stats.k = killer.p.stats.k + 1
 	victim.p.stats.d = victim.p.stats.d + 1
+	if state and state.km and state.km[killer.slot] then
+		state.km[killer.slot][victim.slot] = state.km[killer.slot][victim.slot] + 1
+	end
 	killer.p.money = math.min(E.maxMoney, killer.p.money + W[killer.weapon].reward)
 	if not rs.firstKill then
 		rs.firstKill = true
 		killer.p.stats.fk = killer.p.stats.fk + 1
 		victim.p.stats.fd = victim.p.stats.fd + 1
+		if state and state.teamStats then
+			state.teamStats[killer.team].fk = state.teamStats[killer.team].fk + 1
+		end
+		rs.firstKillTeam = killer.team
 	end
 	rs.kastSet[killer.slot] = true
 	-- ассисты
@@ -1295,6 +1315,11 @@ function Engine.playRound(state, calls, record)
 	-- закупка
 	buyPhase(state, tTeam, tCall.buy)
 	buyPhase(state, ctTeam, ctCall.buy)
+	for ti = 1, 2 do
+		if state.teams[ti].buyType == "full" then
+			state.teamStats[ti].fullBuys = state.teamStats[ti].fullBuys + 1
+		end
+	end
 	buildUnits(rs, state)
 	local header = { buys = {}, sides = { state.teams[1].side, state.teams[2].side }, buyType = { state.teams[1].buyType, state.teams[2].buyType } }
 	for i, u in ipairs(rs.units) do
@@ -1409,6 +1434,13 @@ function Engine.playRound(state, calls, record)
 	end
 	if aliveWin == 1 and lastWin and lastWin.kills >= 2 then
 		lastWin.p.stats.clutch = lastWin.p.stats.clutch + 1
+		state.teamStats[winnerIdx].clutches = state.teamStats[winnerIdx].clutches + 1
+	end
+	-- сейвы: выжившие в проигранном раунде
+	for _, u in ipairs(rs.units) do
+		if u.team == loserIdx and u.alive then
+			state.teamStats[loserIdx].saves = state.teamStats[loserIdx].saves + 1
+		end
 	end
 	-- статистика по плентам для ИИ
 	tTeam.tSites[tPlan.site] = (tTeam.tSites[tPlan.site] or 0) + 1
@@ -1429,7 +1461,7 @@ function Engine.playRound(state, calls, record)
 			mvp, mk = u, u.kills
 		end
 	end
-	state.history[#state.history + 1] = { winner = winnerIdx, side = winnerSide, reason = reason }
+	state.history[#state.history + 1] = { winner = winnerIdx, side = winnerSide, reason = reason, fk = rs.firstKillTeam }
 	-- конец матча
 	local s1, s2 = state.score[1], state.score[2]
 	if state.round <= 24 then
@@ -1502,7 +1534,7 @@ function Engine.rating(st)
 	local kast = st.kast / r
 	local impact = 2.13 * kpr + 0.42 * (st.a / r) - 0.41
 	local rating = 0.0073 * kast * 100 + 0.3591 * kpr - 0.5329 * dpr + 0.2372 * impact + 0.0032 * adr + 0.1587
-	return math.floor(rating * 100 + 0.5) / 100
+	return math.max(0, math.floor(rating * 100 + 0.5) / 100)
 end
 
 function Engine.playerStats(state)
@@ -1522,6 +1554,10 @@ function Engine.playerStats(state)
 				rating = Engine.rating(st),
 				rounds = st.rounds,
 				clutch = st.clutch,
+				fd = st.fd,
+				dmg = st.dmg,
+				kast = st.kast,
+				mk = st.mk,
 			}
 		end
 	end

@@ -105,7 +105,7 @@ return function(App, root)
 		else
 			UI.text(qp, "🏗️", UDim2.new(0, 10, 0, y), UDim2.new(0, 24, 0, 24), { TextSize = 16 })
 		end
-		UI.text(qp, string.upper(r.roleName), UDim2.new(0, 40, 0, y), UDim2.new(0, 190, 0, 12), { TextSize = 9, TextColor3 = C.sub })
+		UI.text(qp, UI.upper(r.roleName), UDim2.new(0, 40, 0, y), UDim2.new(0, 190, 0, 12), { TextSize = 9, TextColor3 = C.sub })
 		UI.text(qp, r.nick, UDim2.new(0, 40, 0, y + 11), UDim2.new(0, 190, 0, 14), { TextSize = 12 })
 		for i, a in ipairs(AREAS) do
 			local v = r.values[a[1]]

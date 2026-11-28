@@ -72,7 +72,7 @@ return function(App, root, args)
 		for i, m in ipairs(t.matches) do
 			if m.label ~= lastLabel then
 				lastLabel = m.label
-				UI.text(ml, string.upper(m.label or ""), nil, UDim2.new(1, -8, 0, 20), { TextSize = 11, Font = UI.BOLD, TextColor3 = C.sub, LayoutOrder = i * 2 - 1 })
+				UI.text(ml, UI.upper(m.label or ""), nil, UDim2.new(1, -8, 0, 20), { TextSize = 11, Font = UI.BOLD, TextColor3 = C.sub, LayoutOrder = i * 2 - 1 })
 			end
 			local mine = (m.a and m.a.id == uid) or (m.b and m.b.id == uid)
 			local row = UI.frame(ml, nil, UDim2.new(1, -8, 0, 26), mine and C.blue:Lerp(C.row, 0.6) or C.row)

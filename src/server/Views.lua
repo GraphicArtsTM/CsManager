@@ -215,6 +215,117 @@ function Views.tip(save)
 	return TIPS[(save.day % #TIPS) + 1]
 end
 
+-- отчёт о сыгранном матче (статья + подробная статистика)
+local function aggMaps(list)
+	local players = { {}, {} }
+	local ts = { { fullBuys = 0, saves = 0, clutches = 0, fk = 0 }, { fullBuys = 0, saves = 0, clutches = 0, fk = 0 } }
+	local ku, ko = {}, {}
+	for i = 1, 5 do
+		ku[i], ko[i] = { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }
+	end
+	for _, mp in ipairs(list) do
+		for ti = 1, 2 do
+			for pi, ps in ipairs(mp.p[ti]) do
+				local a = players[ti][pi]
+				if not a then
+					a = { id = ps.id, nick = ps.nick, k = 0, a = 0, d = 0, dmg = 0, fk = 0, fd = 0, rr = 0, n = 0 }
+					players[ti][pi] = a
+				end
+				local n = ps.n or 1
+				a.k = a.k + ps.k
+				a.a = a.a + ps.a
+				a.d = a.d + ps.d
+				a.fk = a.fk + (ps.fk or 0)
+				a.fd = a.fd + (ps.fd or 0)
+				a.dmg = a.dmg + ps.adr * n
+				a.rr = a.rr + ps.r * n
+				a.n = a.n + n
+			end
+			local t = mp.ts[ti] or {}
+			for k, v in pairs(ts[ti]) do
+				ts[ti][k] = v + (t[k] or 0)
+			end
+		end
+		for i = 1, 5 do
+			for j = 1, 5 do
+				ku[i][j] = ku[i][j] + ((mp.ku[i] or {})[j] or 0)
+				ko[i][j] = ko[i][j] + ((mp.ko[i] or {})[j] or 0)
+			end
+		end
+	end
+	local rating = {}
+	for ti = 1, 2 do
+		local sum = 0
+		for _, a in ipairs(players[ti]) do
+			local n = math.max(1, a.n)
+			a.adr = math.floor(a.dmg / n + 0.5)
+			a.rating = math.floor(a.rr / n * 100 + 0.5) / 100
+			a.oa = math.floor((a.fk + a.fd) / n * 100 + 0.5)
+			a.os = (a.fk + a.fd) > 0 and math.floor(a.fk / (a.fk + a.fd) * 100 + 0.5) or 0
+			a.dmg, a.rr = nil, nil
+			sum = sum + a.rating
+		end
+		rating[ti] = #players[ti] > 0 and math.floor(sum / #players[ti] * 100 + 0.5) / 100 or 0
+	end
+	return { players = players, ts = ts, rating = rating, ku = ku, ko = ko }
+end
+
+function Views.matchReport(save, id)
+	local list = save.matchReports or {}
+	local rep = nil
+	for _, r in ipairs(list) do
+		if r.id == id or (id == nil and rep == nil) then
+			rep = r
+		end
+	end
+	if not rep then
+		return nil
+	end
+	local team = userTeam(save)
+	local views = { { name = "Все карты", data = aggMaps(rep.maps) } }
+	for _, mp in ipairs(rep.maps) do
+		local v = aggMaps({ mp })
+		v.timeline = mp.tl
+		views[#views + 1] = { name = Maps.name(mp.map), mapId = mp.map, score = mp.s, data = v }
+	end
+	-- MVP
+	local mvp = nil
+	local all = views[1].data
+	for ti = 1, 2 do
+		for _, a in ipairs(all.players[ti]) do
+			if a.id == rep.mvp then
+				local p = save.players[a.id]
+				local bp = p and Squad.bestPositions(p)
+				mvp = { id = a.id, nick = a.nick, rating = a.rating, k = a.k, a = a.a, d = a.d, team = ti, def = bp and bp.defName, att = bp and bp.attName }
+			end
+		end
+	end
+	local recent = {}
+	for _, r in ipairs(list) do
+		recent[#recent + 1] = { id = r.id, title = r.title, date = Calendar.formatShort(r.day), won = r.won, score = r.score }
+	end
+	return {
+		id = rep.id,
+		title = rep.title,
+		text = rep.text,
+		tour = rep.tour,
+		label = rep.label,
+		date = Calendar.format(rep.day),
+		bo = rep.bo,
+		won = rep.won,
+		score = rep.score,
+		user = Views.teamRef(save, team.id),
+		opp = Views.teamRef(save, rep.oppId),
+		before = rep.before,
+		after = rep.after,
+		delta = rep.delta,
+		preProb = rep.preProb,
+		mvp = mvp,
+		views = views,
+		recent = recent,
+	}
+end
+
 -- отчёт аналитика перед матчем
 function Views.prematchReport(save, tourId, matchId)
 	local tour = save.tours[tourId]

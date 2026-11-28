@@ -135,9 +135,18 @@ for _ = 1, 8 do
 	if #Mock.findButtons("Авто-вето") == 0 then break end
 	Mock.click("Авто-вето")
 end
+Mock.snap("18b_prematch_ready.png")
 Mock.click("НАЧАТЬ КАРТУ")
+Mock.click("не подведите")
+Mock.snap("33_pep_talk.png")
+Mock.click("В БОЙ", -1)
 Mock.step(0.25, 160)
 Mock.snap("19_match.png")
+Mock.step(0.25, 400)
+Mock.flushDelays()
+Mock.click("Обзор")
+Mock.snap("34_overview.png")
+Mock.click("Закрыть", -1)
 -- доигрываем и ждём отчёт скаута
 local function playMatch()
 	for _ = 1, 8 do
@@ -154,7 +163,22 @@ local function playMatch()
 	Mock.click("ЗАВЕРШИТЬ МАТЧ")
 	Mock.click("Продолжить")
 end
-playMatch()
+-- первый матч доигрываем вручную, чтобы снять отчёт и статью
+Mock.click("Досимулировать")
+Mock.click("Досимулировать", -1)
+for _ = 1, 3 do
+	if #Mock.findButtons("СЛЕДУЮЩАЯ КАРТА") == 0 then break end
+	Mock.click("СЛЕДУЮЩАЯ КАРТА")
+	Mock.click("НАЧАТЬ КАРТУ")
+	Mock.click("Досимулировать")
+	Mock.click("Досимулировать", -1)
+end
+Mock.click("ЗАВЕРШИТЬ МАТЧ")
+Mock.snap("35_summary.png")
+Mock.click("Отчёт о матче", -1)
+Mock.snap("36_match_report.png")
+Mock.click("Главная")
+if openMail("Статья после матча") then Mock.snap("37_article.png") end
 for _ = 1, 30 do
 	Mock.click("Главная")
 	if openMail("Отчёт скаута") then

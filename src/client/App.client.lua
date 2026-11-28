@@ -239,7 +239,7 @@ end
 -- Настройки, помощь
 ---------------------------------------------------------------------
 function App.showSettings()
-	local box, close = UI.modal("Настройки", 460, 330)
+	local box, close = UI.modal("Настройки", 460, 396)
 	local st = App.settings
 	local function row(y, label, options, current, onPick)
 		UI.text(box, label, UDim2.new(0, 0, 0, y), UDim2.new(1, 0, 0, 20), { TextColor3 = C.sub, TextSize = 13 })
@@ -265,6 +265,10 @@ function App.showSettings()
 		st.bubbles = v
 		App.call("setSettings", { bubbles = v }, true)
 	end)
+	row(198, "Замедлять ключевые моменты матча", { { true, "Да" }, { false, "Нет" } }, st.highlights ~= false, function(v)
+		st.highlights = v
+		App.call("setSettings", { highlights = v }, true)
+	end)
 	UI.button(box, "Готово", UDim2.new(0.5, -80, 1, -36), UDim2.new(0, 160, 0, 34), C.green, close)
 end
 
@@ -280,6 +284,8 @@ function App.showHelp()
 		"• Сыгранность растёт от тренировок; её предел зависит от общих языков, характеров и вашей дисциплины.",
 		"• Турниры: принимайте приглашения или проходите онлайн-квалификации. LAN-турниры стоят денег на перелёт и утомляют игроков; пересекающиеся по датам турниры совместить нельзя.",
 		"• В матче: вето карт, затем указания на раунд (выход на плент, раш, финт, стак, закупка) и тайм-ауты.",
+		"• Перед картой, в перерыве и на тайм-ауте можно обратиться к команде. Удачные слова поднимают настроение, а с ним и игру; неудачные — злят игроков. Учитывайте ситуацию и характеры.",
+		"• После матча приходит статья с MVP, а кнопка «Отчёт о матче» открывает подробную статистику: первые дуэли, клатчи, матрицу убийств.",
 		"• Финансы: зарплаты, персонал и база стоят денег. Спонсоры, призовые и продажи игроков приносят доход.",
 		"• Навыки менеджера влияют на игру: тактика — на силу команды в матче, ментал — на настроение, молодёжь — на рост юниоров, дисциплина — на конфликты, мотивация — на реакцию на результаты, оценка — на точность скаутинга.",
 		"• Чем ниже стартовые навыки менеджера, тем выше множитель очков в глобальном рейтинге.",
@@ -487,7 +493,15 @@ function App.showMatchSummary(sum)
 	if sum.mvp then
 		UI.text(box, "MVP матча: " .. sum.mvp, UDim2.new(0, 0, 0, 190), UDim2.new(1, 0, 0, 24), { TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.yellow, Font = UI.BOLD })
 	end
-	UI.button(box, "Продолжить", UDim2.new(0.5, -110, 1, -44), UDim2.new(0, 220, 0, 40), C.green, close)
+	if sum.reportId then
+		UI.button(box, "Отчёт о матче", UDim2.new(0.5, -224, 1, -44), UDim2.new(0, 216, 0, 40), C.blue, function()
+			close()
+			App.go("MatchReport", { id = sum.reportId })
+		end)
+		UI.button(box, "Продолжить", UDim2.new(0.5, 8, 1, -44), UDim2.new(0, 216, 0, 40), C.green, close)
+	else
+		UI.button(box, "Продолжить", UDim2.new(0.5, -110, 1, -44), UDim2.new(0, 220, 0, 40), C.green, close)
+	end
 end
 
 function App.startCareer(header)

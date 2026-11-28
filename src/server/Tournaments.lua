@@ -116,6 +116,28 @@ end
 ---------------------------------------------------------------------
 -- Рейтинг
 ---------------------------------------------------------------------
+-- очки рейтинга за матч: победа над сильным соперником ценится выше, поражение немного отнимает
+function T.matchPoints(save, tour, winnerId, loserId)
+	local w, l = save.teams[winnerId], save.teams[loserId]
+	local f = Util.clamp(((l.points or 0) + 60) / ((w.points or 0) + 60), 0.5, 2)
+	local win = math.max(1, math.floor((2 + 12 * (tour.ptsMul or 0.3)) * f + 0.5))
+	local loss = math.floor(win * 0.4 + 0.5)
+	return win, loss
+end
+
+-- прогноз места в рейтинге, если очки команды изменятся на delta
+function T.forecast(save, teamId, delta)
+	local team = save.teams[teamId]
+	local pts = math.max(0, (team.points or 0) + delta)
+	local rank = 1
+	for _, id in ipairs(save.rankingOrder or save.teamOrder) do
+		if id ~= teamId and (save.teams[id].points or 0) > pts then
+			rank = rank + 1
+		end
+	end
+	return rank, pts
+end
+
 function T.updateRanking(save)
 	local day = save.day
 	local list = {}
@@ -131,7 +153,7 @@ function T.updateRanking(save)
 			end
 		end
 		team.results = keep
-		team.points = math.floor(pts + 0.5)
+		team.points = math.max(0, math.floor(pts + 0.5))
 		list[#list + 1] = team
 	end
 	table.sort(list, function(a, b)
@@ -650,6 +672,13 @@ function T.recordResult(save, tour, m, winnerId, maps)
 		end
 		team.h2h[side[2]] = h
 	end
+	-- очки рейтинга за матч
+	local loserForPts = winnerId == m.a and m.b or m.a
+	local winPts, lossPts = T.matchPoints(save, tour, winnerId, loserForPts)
+	local wt, lt = save.teams[winnerId], save.teams[loserForPts]
+	wt.results[#wt.results + 1] = { day = save.day, pts = winPts }
+	lt.results[#lt.results + 1] = { day = save.day, pts = -lossPts }
+	m.pts = { winPts, lossPts }
 	-- статистика команд по картам
 	for _, mp in ipairs(maps) do
 		for _, side in ipairs({ { m.a, mp.sa > mp.sb }, { m.b, mp.sb > mp.sa } }) do

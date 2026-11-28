@@ -31,6 +31,19 @@ UI.C = {
 }
 local C = UI.C
 
+-- верхний регистр с поддержкой кириллицы (string.upper меняет только латиницу)
+function UI.upper(s)
+	s = string.upper(tostring(s or ""))
+	s = s:gsub("\208([\176-\191])", function(c)
+		return "\208" .. string.char(c:byte() - 32)
+	end)
+	s = s:gsub("\209([\128-\143])", function(c)
+		return "\208" .. string.char(c:byte() + 32)
+	end)
+	s = s:gsub("\209\145", "\208\129")
+	return s
+end
+
 UI.FONT = Enum.Font.GothamMedium
 UI.BOLD = Enum.Font.GothamBold
 UI.LIGHT = Enum.Font.Gotham
@@ -126,7 +139,7 @@ function UI.text(parent, text, pos, size, props)
 end
 
 function UI.title(parent, text, pos, size)
-	return UI.text(parent, string.upper(text), pos, size or UDim2.new(1, 0, 0, 18), { Font = UI.BOLD, TextSize = 12, TextColor3 = C.sub })
+	return UI.text(parent, UI.upper(text), pos, size or UDim2.new(1, 0, 0, 18), { Font = UI.BOLD, TextSize = 12, TextColor3 = C.sub })
 end
 
 -- кнопка
@@ -279,7 +292,7 @@ function UI.table(parent, pos, size, columns, rows, opts)
 	local header = UI.frame(holder, UDim2.new(), UDim2.new(1, 0, 0, 24))
 	local x = 8
 	for _, col in ipairs(columns) do
-		UI.text(header, string.upper(col.name or ""), UDim2.new(0, x, 0, 0), UDim2.new(0, col.w - 4, 1, 0), {
+		UI.text(header, UI.upper(col.name or ""), UDim2.new(0, x, 0, 0), UDim2.new(0, col.w - 4, 1, 0), {
 			TextSize = 11,
 			Font = UI.BOLD,
 			TextColor3 = C.sub,
@@ -417,7 +430,7 @@ function UI.modal(titleText, w, h)
 	box.ZIndex = 31
 	UI.corner(box, 6)
 	UI.stroke(box, C.line)
-	UI.text(box, string.upper(titleText or ""), UDim2.new(0, 16, 0, 8), UDim2.new(1, -60, 0, 26), { Font = UI.BOLD, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -32, 0, 26) })
+	UI.text(box, UI.upper(titleText or ""), UDim2.new(0, 16, 0, 8), UDim2.new(1, -60, 0, 26), { Font = UI.BOLD, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -32, 0, 26) })
 	local close = function()
 		shade:Destroy()
 	end
@@ -470,7 +483,7 @@ function UI.dealSummary(sum, onClose)
 	UI.text(content, sum.title or "", UDim2.new(), UDim2.new(1, 0, 0, 28), { Font = UI.BOLD, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Center })
 	local y = 44
 	for _, r in ipairs(sum.rows or {}) do
-		UI.text(content, string.upper(r[1]), UDim2.new(0, 20, 0, y), UDim2.new(0.6, 0, 0, 18), { TextSize = 11, TextColor3 = C.sub })
+		UI.text(content, UI.upper(r[1]), UDim2.new(0, 20, 0, y), UDim2.new(0.6, 0, 0, 18), { TextSize = 11, TextColor3 = C.sub })
 		UI.text(content, (r[2] > 0 and "+" or "") .. UI.money(r[2]), UDim2.new(0.6, 0, 0, y), UDim2.new(0.4, -20, 0, 18), { TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = r[2] < 0 and C.red or C.green })
 		y = y + 24
 	end

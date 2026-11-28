@@ -21,6 +21,31 @@ return function(App, root)
 	local REASON = { elim = "все противники уничтожены", bomb = "бомба взорвана", defuse = "бомба обезврежена", time = "время вышло" }
 
 	local calls = { t = "auto", ct = "auto", buy = "auto" }
+	local nextCall = nil -- установка на один раунд
+	local blockers = {} -- открытые окна ставят матч на паузу
+	local highlight = nil -- { saved = скорость, panel = Frame }
+	local highlights = not (App.settings and App.settings.highlights == false)
+	local MOOD_COLOR = { great = C.green, good = Color3.fromRGB(120, 190, 80), avg = C.yellow, bad = C.orange, awful = C.red }
+	local function moodKey(m)
+		if m >= 78 then
+			return "great", "Отлично"
+		elseif m >= 62 then
+			return "good", "Хорошо"
+		elseif m >= 45 then
+			return "avg", "Средне"
+		elseif m >= 30 then
+			return "bad", "Плохо"
+		end
+		return "awful", "Ужасно"
+	end
+	local function blocked()
+		for i = #blockers, 1, -1 do
+			if not blockers[i].Parent then
+				table.remove(blockers, i)
+			end
+		end
+		return #blockers > 0
+	end
 	local speed = (App.settings and App.settings.speed) or 4
 	local showBubbles = not (App.settings and App.settings.bubbles == false)
 	local paused = false
@@ -53,7 +78,15 @@ return function(App, root)
 	local timerLbl = UI.text(scoreBox, "1:55", UDim2.new(0, 140, 0, 18), UDim2.new(0, 60, 0, 20), { Font = UI.BOLD, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Center })
 	local rightScore = UI.text(scoreBox, "0", UDim2.new(0, 200, 0, 0), UDim2.new(0, 40, 1, 0), { Font = UI.BOLD, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Center })
 	local rightName = UI.text(scoreBox, info.teams[2].short, UDim2.new(0, 242, 0, 0), UDim2.new(0, 90, 1, 0), { Font = UI.BOLD, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Right })
-	UI.text(top, info.mapName .. " · карта " .. info.mapIndex .. " · серия " .. info.seriesScore[1] .. ":" .. info.seriesScore[2], UDim2.new(0, 10, 0, 4), UDim2.new(0, 280, 0, 18), { TextSize = 11, TextColor3 = C.sub })
+	UI.text(top, "ШАНС НА КАРТЕ", UDim2.new(0.5, 176, 0, 4), UDim2.new(0, 100, 0, 14), { TextSize = 9, TextColor3 = C.sub })
+	local probLbl = UI.text(top, "—", UDim2.new(0.5, 176, 0, 18), UDim2.new(0, 100, 0, 22), { TextSize = 16, Font = UI.BOLD })
+	local function setProb(p)
+		if p then
+			probLbl.Text = math.floor(p * 100 + 0.5) .. "%"
+			probLbl.TextColor3 = p >= 0.5 and C.green or C.red
+		end
+	end
+	UI.text(top, info.mapName .. " · " .. info.mapIndex .. "/" .. info.bo .. " · " .. info.seriesScore[1] .. ":" .. info.seriesScore[2], UDim2.new(0, 10, 0, 4), UDim2.new(0, 122, 0, 18), { TextSize = 11, TextColor3 = C.sub })
 
 	local timeoutBtn
 	local function timeoutText()
@@ -65,6 +98,7 @@ return function(App, root)
 			info.board.teams[1].timeouts = r.left
 			timeoutBtn.Text = timeoutText()
 			App.matchLog("Тайм-аут! Команда перегруппировалась (бонус на 2 раунда)", C.yellow)
+			App.matchTalk("Тайм-аут", true)
 		elseif r then
 			UI.toast(r.err or "Нельзя", C.red)
 		end
@@ -95,7 +129,7 @@ return function(App, root)
 			b.BackgroundColor3 = ((v == 0 and paused) or (v == speed and not paused)) and C.blue or C.panel2
 		end
 	end
-	local sx = 1280 - 360
+	local sx = 1280 - 352
 	for _, v in ipairs({ 0, 1, 2, 4, 8, 16 }) do
 		speedBtns[v] = UI.button(top, v == 0 and "❚❚" or (v .. "x"), UDim2.new(0, sx, 0, 8), UDim2.new(0, 40, 0, 30), C.panel2, function()
 			if v == 0 then
@@ -108,7 +142,13 @@ return function(App, root)
 		end, { TextSize = 12 })
 		sx = sx + 42
 	end
-	local simBtn = UI.button(top, "Досимулировать", UDim2.new(1, -106, 0, 8), UDim2.new(0, 98, 0, 30), C.orange, nil, { TextSize = 11 })
+	local simBtn = UI.button(top, "Досимулировать", UDim2.new(1, -96, 0, 8), UDim2.new(0, 90, 0, 30), C.orange, nil, { TextSize = 10 })
+	UI.button(top, "📊 Обзор", UDim2.new(0, 136, 0, 2), UDim2.new(0, 78, 0, 18), C.panel2, function()
+		App.matchOverview()
+	end, { TextSize = 10 })
+	UI.button(top, "📣 Установка", UDim2.new(0, 218, 0, 2), UDim2.new(0, 78, 0, 18), C.panel2, function()
+		App.matchTalk("Установка на раунд", true, true)
+	end, { TextSize = 10 })
 	renderSpeed()
 
 	---------------------------------------------------------------------
@@ -180,13 +220,16 @@ return function(App, root)
 			local stripe = UI.frame(card, UDim2.new(), UDim2.new(0, 4, 1, 0), sideColor(slot))
 			local nick = UI.text(card, info.players[team][pi].nick, UDim2.new(0, 12, 0, 4), UDim2.new(0, 160, 0, 20), { Font = UI.BOLD, TextSize = 14 })
 			local hpTxt = UI.text(card, "100", UDim2.new(1, -46, 0, 4), UDim2.new(0, 38, 0, 20), { Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Right })
+			local moodDot = UI.frame(card, UDim2.new(1, -110, 0, 8), UDim2.new(0, 10, 0, 10), C.yellow)
+			UI.corner(moodDot, 5)
+			local moodTxt = UI.text(card, "", UDim2.new(1, -96, 0, 4), UDim2.new(0, 50, 0, 18), { TextSize = 10, TextColor3 = C.sub })
 			local _, hpFill = UI.bar(card, 1, C.green, UDim2.new(0, 12, 0, 26), UDim2.new(1, -20, 0, 5))
 			local weapon = UI.text(card, "Пистолет", UDim2.new(0, 12, 0, 36), UDim2.new(0, 150, 0, 18), { TextSize = 12, TextColor3 = C.sub })
 			local money = UI.text(card, "$800", UDim2.new(1, -110, 0, 36), UDim2.new(0, 100, 0, 18), { TextSize = 12, TextColor3 = C.green, TextXAlignment = Enum.TextXAlignment.Right })
 			local kd = UI.text(card, "0 / 0 / 0", UDim2.new(0, 12, 0, 58), UDim2.new(0, 150, 0, 18), { TextSize = 12 })
 			local adr = UI.text(card, "ADR 0", UDim2.new(0, 160, 0, 58), UDim2.new(0, 80, 0, 18), { TextSize = 11, TextColor3 = C.sub })
 			local gear = UI.text(card, "", UDim2.new(1, -90, 0, 58), UDim2.new(0, 80, 0, 18), { TextSize = 11, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Right })
-			cards[slot] = { card = card, stripe = stripe, hpTxt = hpTxt, hpFill = hpFill, weapon = weapon, money = money, kd = kd, adr = adr, gear = gear, nick = nick }
+			cards[slot] = { card = card, stripe = stripe, hpTxt = hpTxt, hpFill = hpFill, weapon = weapon, money = money, kd = kd, adr = adr, gear = gear, nick = nick, moodDot = moodDot, moodTxt = moodTxt }
 		end
 		local eco = UI.text(panel, "", UDim2.new(0, 10, 1, -24), UDim2.new(1, -20, 0, 20), { TextSize = 11, TextColor3 = C.sub })
 		return sideLbl, eco
@@ -321,6 +364,7 @@ return function(App, root)
 	end
 
 	local function applyBoard(board)
+		setProb(board.winProb)
 		for team = 1, 2 do
 			for pi, r in ipairs(board.teams[team].players) do
 				local slot = (team - 1) * 5 + pi
@@ -328,6 +372,11 @@ return function(App, root)
 				c.money.Text = Util.money(r.money)
 				c.kd.Text = r.k .. " / " .. r.d .. " / " .. r.a
 				c.adr.Text = "ADR " .. r.adr
+				if r.mood then
+					local key, lbl = moodKey(r.mood)
+					c.moodDot.BackgroundColor3 = MOOD_COLOR[key]
+					c.moodTxt.Text = lbl
+				end
 			end
 			local total = 0
 			for _, r in ipairs(board.teams[team].players) do
@@ -446,6 +495,19 @@ return function(App, root)
 			updateCard(k)
 			updateCard(v)
 			addFeed(k, v, e.weapon, e.hs)
+			local a1, a2 = 0, 0
+			for s = 1, 10 do
+				if not dead[s] then
+					if s <= 5 then
+						a1 = a1 + 1
+					else
+						a2 = a2 + 1
+					end
+				end
+			end
+			if (a1 == 1 and a2 >= 2) or (a2 == 1 and a1 >= 2) then
+				App.matchHighlight("Клатч 1 на " .. math.max(a1, a2))
+			end
 			App.matchLog(nick(k) .. " убивает " .. nick(v) .. (e.hs and " (в голову)" or ""), sideColor(k))
 		elseif e.type == "call" then
 			local d = dots[e.slot]
@@ -463,6 +525,7 @@ return function(App, root)
 			bombIcon.Visible = true
 			bombIcon.Position = UDim2.new(0, e.x * S, 0, e.y * S)
 			App.matchLog("Бомба заложена на плент " .. e.site .. "!", C.red)
+			App.matchHighlight("Бомба заложена")
 		elseif e.type == "planting" then
 			dots[e.slot].status.Text = "закладывает..."
 		elseif e.type == "defusing" then
@@ -509,6 +572,21 @@ return function(App, root)
 		local mvpTxt = res.mvp and ("MVP раунда: " .. nick(res.mvp)) or ""
 		showBanner((userWon and "ПОБЕДА В РАУНДЕ" or "ПОРАЖЕНИЕ В РАУНДЕ") .. " — " .. winTeam.short, (REASON[res.reason] or "") .. (mvpTxt ~= "" and (" · " .. mvpTxt) or ""), userWon and C.green or C.red)
 		App.matchLog("Раунд " .. res.round .. ": " .. winTeam.name .. " (" .. res.winnerSide .. ") — " .. (REASON[res.reason] or ""), userWon and C.green or C.red)
+		if highlight and highlight.auto then
+			speed = highlight.saved
+			renderSpeed()
+		end
+		if highlight and highlight.panel then
+			highlight.panel:Destroy()
+		end
+		highlight = nil
+		if res.round == Config.ROUNDS_HALF and not res.finished then
+			task.delay(0.8, function()
+				if alive then
+					App.matchTalk("Перерыв между половинами", true)
+				end
+			end)
+		end
 		if res.finished then
 			mapDone = true
 			task.delay(1.5, function()
@@ -530,14 +608,23 @@ return function(App, root)
 		if requesting or mapDone or not alive then
 			return
 		end
-		while paused and alive do
+		while (paused or blocked()) and alive do
 			task.wait(0.1)
 		end
 		if not alive then
 			return
 		end
 		requesting = true
-		local res = App.call("round", { calls = calls })
+		local useCalls = calls
+		if nextCall then
+			useCalls = {
+				t = nextCall.strat ~= "auto" and sides[1] == "T" and nextCall.strat or calls.t,
+				ct = nextCall.strat ~= "auto" and sides[1] == "CT" and nextCall.strat or calls.ct,
+				buy = nextCall.buy ~= "auto" and nextCall.buy or calls.buy,
+			}
+			nextCall = nil
+		end
+		local res = App.call("round", { calls = useCalls })
 		requesting = false
 		if res then
 			startRound(res)
@@ -602,6 +689,241 @@ return function(App, root)
 	end)
 
 	---------------------------------------------------------------------
+	-- Замедление на ключевых моментах
+	---------------------------------------------------------------------
+	function App.matchHighlight(text)
+		if not highlights or highlight or speed <= 2 or paused then
+			return
+		end
+		highlight = { saved = speed, auto = true }
+		speed = 1
+		renderSpeed()
+		local p = UI.frame(mapFrame, UDim2.new(1, -236, 1, -76), UDim2.new(0, 228, 0, 68), C.panel)
+		p.ZIndex = 40
+		UI.corner(p, 4)
+		UI.stroke(p, C.line)
+		UI.text(p, "ЗАМЕДЛЕНИЕ: МОМЕНТ МАТЧА", UDim2.new(0, 8, 0, 4), UDim2.new(1, -16, 0, 12), { TextSize = 9, TextColor3 = C.sub, ZIndex = 41 })
+		UI.text(p, text, UDim2.new(0, 8, 0, 16), UDim2.new(1, -16, 0, 18), { TextSize = 13, Font = UI.BOLD, ZIndex = 41 })
+		local b1 = UI.button(p, "Вернуть скорость", UDim2.new(0, 8, 0, 38), UDim2.new(0.5, -12, 0, 24), C.panel2, function()
+			if highlight then
+				speed = highlight.saved
+				highlight.auto = false
+				renderSpeed()
+			end
+			p:Destroy()
+		end, { TextSize = 10 })
+		local b2 = UI.button(p, "Смотреть", UDim2.new(0.5, 4, 0, 38), UDim2.new(0.5, -12, 0, 24), C.blue, function()
+			if highlight then
+				highlight.auto = true
+			end
+			p:Destroy()
+		end, { TextSize = 10 })
+		b1.ZIndex, b2.ZIndex = 42, 42
+		highlight.panel = p
+	end
+
+	---------------------------------------------------------------------
+	-- Напутствие и установка на раунд
+	---------------------------------------------------------------------
+	local REACT_COLOR = { fired = C.green, focused = Color3.fromRGB(120, 190, 80), neutral = C.sub, deflated = C.orange, upset = C.red }
+	function App.matchTalk(title, withCall, callOnly)
+		if mapDone then
+			return
+		end
+		local pd = nil
+		if not callOnly then
+			local r = App.call("pepTalk", nil, true)
+			pd = r and r.data
+			if pd and not pd.available and not withCall then
+				return
+			end
+		end
+		local h = callOnly and 240 or (withCall and 560 or 430)
+		local box, close, frame = UI.modal(title, 780, h)
+		blockers[#blockers + 1] = frame
+		local y0 = 0
+		if pd then
+			UI.text(box, "НАПУТСТВИЕ" .. (pd.available and "" or " (уже было)"), UDim2.new(0, 0, 0, 0), UDim2.new(0, 360, 0, 16), { TextSize = 11, Font = UI.BOLD, TextColor3 = C.yellow })
+			UI.text(box, pd.situation, UDim2.new(0, 0, 0, 16), UDim2.new(0, 360, 0, 16), { TextSize = 11, TextColor3 = C.sub })
+			local optBtns = {}
+			local playersFrame = UI.frame(box, UDim2.new(0, 384, 0, 0), UDim2.new(0, 364, 0, 300))
+			local function renderPlayers(data)
+				UI.clear(playersFrame)
+				UI.text(playersFrame, "ИГРОК", UDim2.new(0, 0, 0, 0), UDim2.new(0, 120, 0, 14), { TextSize = 9, TextColor3 = C.sub })
+				UI.text(playersFrame, "НАСТРОЕНИЕ", UDim2.new(0, 130, 0, 0), UDim2.new(0, 110, 0, 14), { TextSize = 9, TextColor3 = C.sub })
+				UI.text(playersFrame, "РЕАКЦИЯ", UDim2.new(0, 250, 0, 0), UDim2.new(0, 110, 0, 14), { TextSize = 9, TextColor3 = C.sub })
+				for i, p in ipairs(data.players) do
+					local y = 20 + (i - 1) * 34
+					local row = UI.frame(playersFrame, UDim2.new(0, 0, 0, y), UDim2.new(1, 0, 0, 30), i % 2 == 0 and C.row or C.panel2)
+					UI.corner(row, 3)
+					UI.text(row, p.nick, UDim2.new(0, 8, 0, 0), UDim2.new(0, 120, 1, 0), { TextSize = 12, Font = UI.BOLD })
+					local dot = UI.frame(row, UDim2.new(0, 130, 0, 10), UDim2.new(0, 10, 0, 10), MOOD_COLOR[p.moodKey] or C.yellow)
+					UI.corner(dot, 5)
+					UI.text(row, p.moodLabel, UDim2.new(0, 146, 0, 0), UDim2.new(0, 100, 1, 0), { TextSize = 12 })
+					local re = p.reaction
+					UI.text(row, re and (re.text .. (re.delta ~= 0 and (" (" .. (re.delta > 0 and "+" or "") .. re.delta .. ")") or "")) or "—", UDim2.new(0, 250, 0, 0), UDim2.new(0, 110, 1, 0), { TextSize = 11, Font = UI.BOLD, TextColor3 = re and REACT_COLOR[re.id] or C.dim })
+				end
+			end
+			renderPlayers(pd)
+			for i, o in ipairs(pd.options) do
+				local b
+				b = UI.button(box, o.text, UDim2.new(0, 0, 0, 38 + (i - 1) * 50), UDim2.new(0, 370, 0, 44), C.panel2, function()
+					local r = App.call("pepTalk", { option = o.id })
+					if r and r.ok then
+						b.BackgroundColor3 = C.blue
+						for _, ob in ipairs(optBtns) do
+							UI.setEnabled(ob, false)
+						end
+						b.BackgroundColor3 = C.blue
+						renderPlayers(r.data)
+					elseif r then
+						UI.toast(r.err or "Нельзя", C.red)
+					end
+				end, { TextSize = 12, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left })
+				UI.pad(b, 10)
+				optBtns[#optBtns + 1] = b
+				if not pd.available then
+					UI.setEnabled(b, false)
+				end
+			end
+			y0 = 300
+		end
+		if withCall then
+			local userSide = sides[1]
+			local buyOpts = { { "auto", "Без указаний" }, { "full", "Полная закупка" }, { "force", "Форс-бай" }, { "eco", "Эко" } }
+			local stratOpts = userSide == "T" and { { "auto", "Без указаний" }, { "rushA", "Раш A" }, { "rushB", "Раш B" }, { "execA", "Выход на A" }, { "execB", "Выход на B" } } or { { "auto", "Без указаний" }, { "stackA", "Стак A" }, { "stackB", "Стак B" }, { "push", "Пуш" }, { "retake", "Ретейк" } }
+			local sel = { buy = nextCall and nextCall.buy or "auto", strat = nextCall and nextCall.strat or "auto" }
+			UI.text(box, "УСТАНОВКА НА СЛЕДУЮЩИЙ РАУНД (" .. (userSide == "T" and "атака" or "защита") .. ")", UDim2.new(0, 0, 0, y0 + 4), UDim2.new(1, 0, 0, 16), { TextSize = 11, Font = UI.BOLD, TextColor3 = C.yellow })
+			local groups = {}
+			local function row(label, list, key, y)
+				UI.text(box, label, UDim2.new(0, 0, 0, y), UDim2.new(0, 100, 0, 14), { TextSize = 9, TextColor3 = C.sub })
+				groups[key] = {}
+				local w = math.floor((748 - (#list - 1) * 6) / #list)
+				for i, o in ipairs(list) do
+					local b = UI.button(box, o[2], UDim2.new(0, (i - 1) * (w + 6), 0, y + 16), UDim2.new(0, w, 0, 30), sel[key] == o[1] and C.blue or C.panel2, function()
+						sel[key] = o[1]
+						for id, gb in pairs(groups[key]) do
+							gb.BackgroundColor3 = id == o[1] and C.blue or C.panel2
+						end
+					end, { TextSize = 12 })
+					groups[key][o[1]] = b
+				end
+			end
+			row("ЗАКУПКА", buyOpts, "buy", y0 + 26)
+			row("СТРАТЕГИЯ", stratOpts, "strat", y0 + 80)
+			UI.button(box, "В БОЙ", UDim2.new(1, -180, 1, -36), UDim2.new(0, 180, 0, 34), C.green, function()
+				if sel.buy ~= "auto" or sel.strat ~= "auto" then
+					nextCall = { buy = sel.buy, strat = sel.strat }
+					App.matchLog("Установка на раунд: " .. sel.buy .. " / " .. sel.strat, C.yellow)
+				else
+					nextCall = nil
+				end
+				close()
+			end, { Font = UI.BOLD, TextSize = 14 })
+		else
+			UI.button(box, "В БОЙ", UDim2.new(1, -180, 1, -36), UDim2.new(0, 180, 0, 34), C.green, close, { Font = UI.BOLD, TextSize = 14 })
+		end
+	end
+
+	---------------------------------------------------------------------
+	-- Обзор карты
+	---------------------------------------------------------------------
+	local REASON_ICON = { elim = "☠", bomb = "💣", defuse = "✂", time = "⏱" }
+	function App.matchOverview()
+		local o = App.call("matchOverview")
+		if not o then
+			return
+		end
+		local box, close, frame = UI.modal("Обзор карты", 1180, 600)
+		blockers[#blockers + 1] = frame
+		local CEN = Enum.TextXAlignment.Center
+		local RIGHT = Enum.TextXAlignment.Right
+		-- статистика команд
+		local sp = UI.frame(box, UDim2.new(0, 0, 0, 0), UDim2.new(0, 330, 0, 230), C.bg2)
+		UI.corner(sp, 4)
+		UI.teamBadge(sp, o.refs[1], UDim2.new(0, 120, 0, 8), 24)
+		UI.teamBadge(sp, o.refs[2], UDim2.new(1, -34, 0, 8), 24)
+		local stats = {
+			{ "Рейтинг команды", o.teams[1].rating, o.teams[2].rating, true },
+			{ "Первые убийства", o.teams[1].fk, o.teams[2].fk },
+			{ "Выигранные клатчи", o.teams[1].clutches, o.teams[2].clutches },
+			{ "Сейвы", o.teams[1].saves, o.teams[2].saves },
+			{ "Полные закупки", o.teams[1].fullBuys, o.teams[2].fullBuys },
+		}
+		for i, s in ipairs(stats) do
+			local y = 44 + (i - 1) * 36
+			UI.text(sp, UI.upper(s[1]), UDim2.new(0, 10, 0, y), UDim2.new(0, 110, 0, 24), { TextSize = 9, TextColor3 = C.sub, TextWrapped = true, TextTruncate = Enum.TextTruncate.None })
+			local a = s[4] and string.format("%.2f", s[2]) or tostring(s[2])
+			local b = s[4] and string.format("%.2f", s[3]) or tostring(s[3])
+			UI.text(sp, a, UDim2.new(0, 116, 0, y), UDim2.new(0, 36, 0, 24), { TextSize = 12, Font = UI.BOLD })
+			local tot = s[2] + s[3]
+			local frac = tot > 0 and s[2] / tot or 0.5
+			UI.bar(sp, frac, C.blue, UDim2.new(0, 154, 0, y + 8), UDim2.new(0, 126, 0, 8), C.orange:Lerp(C.bg2, 0.3))
+			UI.text(sp, b, UDim2.new(1, -46, 0, y), UDim2.new(0, 36, 0, 24), { TextSize = 12, Font = UI.BOLD, TextXAlignment = RIGHT })
+		end
+		-- карты серии
+		local mp = UI.frame(box, UDim2.new(0, 0, 0, 240), UDim2.new(0, 330, 0, 262), C.bg2)
+		UI.corner(mp, 4)
+		UI.text(mp, "КАРТЫ СЕРИИ", UDim2.new(0, 10, 0, 6), UDim2.new(1, -20, 0, 14), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.yellow })
+		UI.text(mp, "КОМФОРТ ВЫ / СОПЕРНИК", UDim2.new(0, 120, 0, 24), UDim2.new(0, 200, 0, 12), { TextSize = 9, TextColor3 = C.sub, TextXAlignment = RIGHT })
+		for i, sm in ipairs(o.series) do
+			local y = 42 + (i - 1) * 44
+			local row = UI.frame(mp, UDim2.new(0, 8, 0, y), UDim2.new(1, -16, 0, 40), sm.current and C.blue:Lerp(C.panel2, 0.5) or C.panel2)
+			UI.corner(row, 3)
+			UI.text(row, sm.name, UDim2.new(0, 8, 0, 2), UDim2.new(0, 150, 0, 18), { TextSize = 13, Font = UI.BOLD })
+			UI.text(row, sm.user and (sm.user .. " : " .. sm.opp) or (sm.current and "идёт" or "впереди"), UDim2.new(0, 8, 0, 20), UDim2.new(0, 150, 0, 16), { TextSize = 11, TextColor3 = sm.user and (sm.user > sm.opp and C.green or C.red) or C.sub })
+			UI.text(row, sm.comfort .. "% / " .. sm.oppComfort .. "%", UDim2.new(1, -130, 0, 0), UDim2.new(0, 120, 1, 0), { TextSize = 12, TextXAlignment = RIGHT })
+		end
+		-- центр
+		local cp = UI.frame(box, UDim2.new(0, 342, 0, 0), UDim2.new(1, -342, 1, 0), C.bg2)
+		UI.corner(cp, 4)
+		UI.text(cp, o.tour.name .. " · " .. o.tour.stage, UDim2.new(0, 0, 0, 6), UDim2.new(1, 0, 0, 20), { TextSize = 14, Font = UI.BOLD, TextXAlignment = CEN })
+		UI.text(cp, o.tour.dates .. " · " .. Util.money(o.tour.prize or 0) .. " · команд: " .. o.tour.teams .. " · " .. (o.tour.online and "Онлайн" or "LAN") .. " · зрителей: " .. o.viewers, UDim2.new(0, 0, 0, 26), UDim2.new(1, 0, 0, 16), { TextSize = 11, TextColor3 = C.sub, TextXAlignment = CEN })
+		UI.text(cp, UI.upper(o.mapName) .. " · КАРТА " .. o.mapIndex .. " · " .. UI.upper(o.half), UDim2.new(0, 0, 0, 50), UDim2.new(1, 0, 0, 16), { TextSize = 11, Font = UI.BOLD, TextXAlignment = CEN })
+		local p1 = o.winProb
+		UI.text(cp, "#" .. tostring(o.refs[1].rank or "—") .. " " .. o.names[1], UDim2.new(0, 10, 0, 72), UDim2.new(0.5, -110, 0, 26), { TextSize = 14, Font = UI.BOLD, TextXAlignment = RIGHT })
+		UI.text(cp, math.floor(p1 * 100 + 0.5) .. "%", UDim2.new(0.5, -96, 0, 72), UDim2.new(0, 44, 0, 26), { TextSize = 12, TextColor3 = p1 >= 0.5 and C.green or C.red, TextXAlignment = CEN })
+		UI.text(cp, o.score[1] .. " : " .. o.score[2], UDim2.new(0.5, -50, 0, 70), UDim2.new(0, 100, 0, 30), { TextSize = 22, Font = UI.BOLD, TextXAlignment = CEN })
+		UI.text(cp, math.floor((1 - p1) * 100 + 0.5) .. "%", UDim2.new(0.5, 52, 0, 72), UDim2.new(0, 44, 0, 26), { TextSize = 12, TextColor3 = p1 < 0.5 and C.green or C.red, TextXAlignment = CEN })
+		UI.text(cp, o.names[2] .. " #" .. tostring(o.refs[2].rank or "—"), UDim2.new(0.5, 100, 0, 72), UDim2.new(0.5, -110, 0, 26), { TextSize = 14, Font = UI.BOLD })
+		-- ход карты
+		UI.text(cp, "ХОД КАРТЫ", UDim2.new(0, 14, 0, 108), UDim2.new(0, 100, 0, 14), { TextSize = 9, TextColor3 = C.sub })
+		for i, r in ipairs(o.timeline) do
+			local x = 14 + ((i - 1) % 30) * 26
+			local yy = 126 + (r.w == 1 and 0 or 26) + math.floor((i - 1) / 30) * 54
+			local chip = UI.frame(cp, UDim2.new(0, x, 0, yy), UDim2.new(0, 24, 0, 22), r.w == 1 and C.blue or C.orange)
+			UI.corner(chip, 3)
+			UI.text(chip, REASON_ICON[r.reason] or "•", UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 11, TextXAlignment = CEN })
+		end
+		if #o.timeline == 0 then
+			UI.text(cp, "Раунды ещё не сыграны", UDim2.new(0, 14, 0, 130), UDim2.new(0, 300, 0, 16), { TextSize = 11, TextColor3 = C.dim })
+		end
+		-- таблицы
+		local heads = { { "ИГРОК", 14, 150 }, { "У", 170, 40 }, { "П", 214, 40 }, { "С", 258, 40 }, { "ADR", 302, 50 }, { "РЕЙТ.", 356, 50 }, { "НАСТРОЕНИЕ", 410, 120 } }
+		for ti = 1, 2 do
+			local y = 236 + (ti - 1) * 152
+			for _, hd in ipairs(heads) do
+				UI.text(cp, hd[1], UDim2.new(0, hd[2], 0, y), UDim2.new(0, hd[3], 0, 14), { TextSize = 9, TextColor3 = C.sub })
+			end
+			for i, p in ipairs(o.teams[ti].players) do
+				local yy = y + 16 + (i - 1) * 26
+				local row = UI.frame(cp, UDim2.new(0, 8, 0, yy), UDim2.new(1, -16, 0, 24), i % 2 == 0 and C.row or C.panel2)
+				UI.corner(row, 3)
+				local vals = { p.nick, p.k, p.a, p.d, p.adr, string.format("%.2f", p.rating) }
+				for j, hd in ipairs(heads) do
+					if j <= 6 then
+						UI.text(row, tostring(vals[j]), UDim2.new(0, hd[2] - 8, 0, 0), UDim2.new(0, hd[3], 1, 0), { TextSize = 12, Font = j == 1 and UI.BOLD or UI.FONT, TextColor3 = j == 6 and (p.rating >= 1 and C.green or C.text) or C.text })
+					end
+				end
+				local dot = UI.frame(row, UDim2.new(0, 402, 0, 7), UDim2.new(0, 10, 0, 10), MOOD_COLOR[p.moodKey] or C.yellow)
+				UI.corner(dot, 5)
+				UI.text(row, p.moodLabel, UDim2.new(0, 418, 0, 0), UDim2.new(0, 100, 1, 0), { TextSize = 12 })
+			end
+		end
+		UI.button(box, "Закрыть", UDim2.new(0, 0, 1, -34), UDim2.new(0, 330, 0, 32), C.blue, close, { Font = UI.BOLD })
+	end
+
+	---------------------------------------------------------------------
 	-- Цикл воспроизведения
 	---------------------------------------------------------------------
 	conn = RunService.RenderStepped:Connect(function(dt)
@@ -610,7 +932,7 @@ return function(App, root)
 			conn:Disconnect()
 			return
 		end
-		if not cur or roundOver or paused then
+		if not cur or roundOver or paused or blocked() then
 			return
 		end
 		pt = pt + dt * speed
@@ -661,6 +983,9 @@ return function(App, root)
 	if mapDone then
 		showMapEnd({ board = info.board, phase = "between", seriesScore = info.seriesScore })
 	else
+		if (info.board.round or 0) == 0 then
+			App.matchTalk("Перед картой: " .. info.mapName, true)
+		end
 		task.spawn(requestRound)
 	end
 end

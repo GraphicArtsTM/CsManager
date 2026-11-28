@@ -226,7 +226,7 @@ if #upBtns > 0 then
 end
 check("база: окно улучшения")
 Mock.click("Главная")
-assert(Mock.hasText("Трансферы в мире"), "нет блока трансферов мира")
+assert(Mock.hasText("ТРАНСФЕРЫ В МИРЕ"), "нет блока трансферов мира")
 check("главная: календарь и новости")
 
 -- рейтинги через меню
@@ -299,6 +299,7 @@ if openMail("Отчёт скаута") then
 end
 Mock.click("К МАТЧУ")
 check("предматчевый экран")
+assert(Mock.hasText("ПРОГНОЗ РЕЙТИНГА") and Mock.hasText("КОМФОРТ"), "нет прогноза рейтинга или доски вето")
 for _ = 1, 8 do
 	if #Mock.findButtons("Авто-вето") == 0 then
 		break
@@ -308,6 +309,20 @@ end
 check("вето")
 Mock.click("НАЧАТЬ КАРТУ")
 check("матч: старт карты")
+-- напутствие и установка перед картой
+assert(Mock.hasText("НАПУТСТВИЕ"), "нет напутствия перед картой")
+Mock.click("не подведите")
+check("напутствие")
+local reacted = false
+for _, w in ipairs({ "Воодушевлён", "Собран", "Без изменений", "Подавлен", "Расстроен" }) do
+	if Mock.hasText(w) then
+		reacted = true
+	end
+end
+assert(reacted, "нет реакции игроков на напутствие")
+Mock.click("Полная закупка", -1)
+Mock.click("В БОЙ", -1)
+check("установка на раунд")
 -- проигрываем несколько раундов
 for r = 1, 6 do
 	Mock.step(0.25, 400)
@@ -315,6 +330,15 @@ for r = 1, 6 do
 	check("матч: раунд " .. r)
 end
 assert(Mock.hasText("РАУНД"), "нет счётчика раундов")
+assert(Mock.hasText("ШАНС НА КАРТЕ"), "нет шанса на победу")
+Mock.click("Обзор")
+assert(Mock.hasText("ПОЛНЫЕ ЗАКУПКИ") and Mock.hasText("ХОД КАРТЫ"), "нет обзора карты")
+check("обзор карты")
+Mock.click("Закрыть", -1)
+Mock.click("Тайм-аут")
+assert(Mock.hasText("УСТАНОВКА НА СЛЕДУЮЩИЙ РАУНД"), "нет окна тайм-аута")
+check("тайм-аут: напутствие и установка")
+Mock.click("В БОЙ", -1)
 Mock.click("Досимулировать")
 Mock.click("Досимулировать", -1)
 check("матч: досимулировать")
@@ -346,7 +370,15 @@ end
 Mock.click("ЗАВЕРШИТЬ МАТЧ")
 check("итог матча")
 assert(Mock.hasText("Продолжить"), "нет окна итогов")
-Mock.click("Продолжить")
+assert(Mock.hasText("Отчёт о матче"), "нет кнопки отчёта о матче")
+Mock.click("Отчёт о матче", -1)
+assert(Mock.hasText("МАТРИЦА УБИЙСТВ") and Mock.hasText("ПОСЛЕ МАТЧА"), "нет экрана отчёта о матче")
+check("отчёт о матче")
+Mock.click("Все карты")
+Mock.click("Главная")
+assert(openMail("Статья после матча"), "нет статьи после матча")
+assert(Mock.hasText("MVP"), "нет MVP в статье")
+check("статья после матча")
 if #Mock.findButtons("ПРОДОЛЖИТЬ") > 0 then Mock.click("ПРОДОЛЖИТЬ") end
 check("после матча")
 

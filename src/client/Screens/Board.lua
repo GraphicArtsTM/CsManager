@@ -30,7 +30,7 @@ return function(App, root)
 		cell.BackgroundTransparency = 0.3
 		UI.corner(cell, 4)
 		Art.grade(cell, it.grade, UDim2.new(0, 12, 0, 18), 36)
-		UI.text(cell, string.upper(it.name) .. ": " .. (it.grade == "?" and "ОЖИДАНИЕ" or it.grade), UDim2.new(0, 58, 0, 8), UDim2.new(1, -66, 0, 16), { TextSize = 11, Font = UI.BOLD, TextColor3 = it.grade == "F" and C.red or C.sub })
+		UI.text(cell, UI.upper(it.name) .. ": " .. (it.grade == "?" and "ОЖИДАНИЕ" or it.grade), UDim2.new(0, 58, 0, 8), UDim2.new(1, -66, 0, 16), { TextSize = 11, Font = UI.BOLD, TextColor3 = it.grade == "F" and C.red or C.sub })
 		UI.text(cell, it.text, UDim2.new(0, 58, 0, 26), UDim2.new(1, -66, 0, 42), { TextSize = 11, TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = C.text })
 	end
 	local gy = 138 + 4 * 78 + 4

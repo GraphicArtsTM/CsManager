@@ -497,7 +497,11 @@ task = {
 		end
 	end,
 	wait = function(t)
-		if coroutine.running() then
+		local co = coroutine.running()
+		if co then
+			-- возобновится на следующем Mock.step
+			Mock.waiting = Mock.waiting or {}
+			table.insert(Mock.waiting, co)
 			coroutine.yield()
 		end
 		return t or 0
@@ -522,6 +526,17 @@ end
 
 function Mock.step(dt, n)
 	for _ = 1, n or 1 do
+		local waiting = Mock.waiting or {}
+		Mock.waiting = {}
+		for _, co in ipairs(waiting) do
+			if coroutine.status(co) == "suspended" then
+				local ok, err = coroutine.resume(co)
+				if not ok then
+					Mock.errors[#Mock.errors + 1] = tostring(err)
+					print("TASK ERROR: " .. tostring(err))
+				end
+			end
+		end
 		for _, h in ipairs(Mock.renderStepped) do
 			if h.connected then
 				local ok, err = pcall(h.fn, dt)

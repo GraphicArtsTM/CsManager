@@ -91,7 +91,7 @@ return function(App, root)
 			popup.ZIndex = 10
 			UI.corner(popup, 4)
 			UI.stroke(popup, C.line)
-			UI.text(popup, string.upper(c.roleName), UDim2.new(0, 10, 0, 6), UDim2.new(1, -40, 0, 16), { TextSize = 11, Font = UI.BOLD, ZIndex = 11 })
+			UI.text(popup, UI.upper(c.roleName), UDim2.new(0, 10, 0, 6), UDim2.new(1, -40, 0, 16), { TextSize = 11, Font = UI.BOLD, ZIndex = 11 })
 			local x = UI.button(popup, "✕", UDim2.new(1, -26, 0, 4), UDim2.new(0, 20, 0, 20), C.panel2, function()
 				popup:Destroy()
 				popup = nil

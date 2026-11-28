@@ -54,6 +54,9 @@ for i = 1, 40 do
     walk(info, "mapInfo", {})
     local rr = Live.playRound(save, live, { t = "auto", ct = "auto", buy = "auto" })
     walk(rr, "round", {})
+    walk(Live.preData(save, live), "preData", {})
+    walk(Live.overview(save, live), "overview", {})
+    walk(Live.pepOptions(save, live), "pep", {})
     Live.finalize(save, live)
   end
 end
@@ -74,6 +77,8 @@ local views = {
 }
 local tl = Views.tournaments(save).list
 if tl[1] then views.tournament = Views.tournament(save, tl[1].id) end
+if save.matchReports and save.matchReports[1] then views.matchReport = Views.matchReport(save, save.matchReports[1].id) end
+print("match reports", save.matchReports and #save.matchReports or 0)
 for name, v in pairs(views) do walk(v, "view:" .. name, {}) end
 print("problems:", problems)
 local nums = 0

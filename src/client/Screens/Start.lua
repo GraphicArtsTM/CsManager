@@ -26,7 +26,7 @@ return function(App, root, args)
 		UI.corner(p, 6)
 		UI.stroke(p, C.line)
 		if title then
-			UI.text(p, string.upper(title), UDim2.new(), UDim2.new(1, 0, 0, 36), { Font = UI.BOLD, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Center })
+			UI.text(p, UI.upper(title), UDim2.new(), UDim2.new(1, 0, 0, 36), { Font = UI.BOLD, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Center })
 			UI.frame(p, UDim2.new(0, 0, 0, 36), UDim2.new(1, 0, 0, 1), C.line)
 		end
 		return p

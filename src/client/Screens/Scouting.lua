@@ -81,7 +81,7 @@ return function(App, root, args)
 		end
 		local left = UI.frame(box, UDim2.new(), UDim2.new(0, 500, 1, -48))
 		local function dd(y, label, opts, key)
-			UI.text(left, string.upper(label), UDim2.new(0, 0, 0, y), UDim2.new(0, 240, 0, 14), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.sub })
+			UI.text(left, UI.upper(label), UDim2.new(0, 0, 0, y), UDim2.new(0, 240, 0, 14), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.sub })
 			UI.dropdown(left, opts, nf[key] or "all", function(v)
 				nf[key] = v
 			end, UDim2.new(0, 0, 0, y + 16), UDim2.new(0, 480, 0, 26), { TextSize = 12 })

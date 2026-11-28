@@ -335,6 +335,9 @@ handlers.setSettings = function(player, session, args)
 	if args.bubbles ~= nil then
 		st.bubbles = args.bubbles == true
 	end
+	if args.highlights ~= nil then
+		st.highlights = args.highlights == true
+	end
 	writeProfile(player, session)
 	return st
 end
@@ -1045,7 +1048,9 @@ local function preMatch(save, live)
 		end
 		return r
 	end
+	local pd = LiveMatch.preData(save, live)
 	return {
+		pre = pd,
 		tour = tour.name,
 		label = m and m.label or "",
 		bo = live.bo,
@@ -1107,6 +1112,27 @@ handlers.timeout = function(_, session)
 	return { ok = ok, left = ok and res or nil, err = not ok and res or nil }
 end
 
+handlers.pepTalk = function(_, session, args)
+	local save = requireSave(session)
+	if not session.live then
+		return nil
+	end
+	if args and args.option then
+		local ok, res = LiveMatch.pepTalk(save, session.live, args.option)
+		return { ok = ok, err = not ok and res or nil, data = ok and res or LiveMatch.pepOptions(save, session.live) }
+	end
+	return { ok = true, data = LiveMatch.pepOptions(save, session.live) }
+end
+handlers.matchOverview = function(_, session)
+	local save = requireSave(session)
+	if not session.live then
+		return nil
+	end
+	return LiveMatch.overview(save, session.live)
+end
+handlers.matchReport = function(_, session, args)
+	return Views.matchReport(requireSave(session), args and args.id)
+end
 handlers.simMap = function(_, session)
 	local save = requireSave(session)
 	if not session.live then

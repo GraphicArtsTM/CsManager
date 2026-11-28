@@ -43,4 +43,58 @@ function QuickSim.map(rng, sA, sB)
 	return a, b
 end
 
+-- вероятность выиграть раунд при данной разнице сил (для прогнозов: делитель больше,
+-- чем в симуляции, — учитывает разброс формы, тактики и случайность движка)
+function QuickSim.roundProb(sA, sB)
+	return Util.logistic((sA - sB) / 16)
+end
+
+-- вероятность выиграть карту с текущего счёта (a:b); овертайм — как серия раундов
+function QuickSim.mapWinProb(sA, sB, a, b)
+	local p = QuickSim.roundProb(sA, sB)
+	a, b = a or 0, b or 0
+	local ot = (p * p) / (p * p + (1 - p) * (1 - p))
+	if a >= 12 and b >= 12 then
+		if a > b then
+			return p + (1 - p) * ot
+		elseif b > a then
+			return p * ot
+		end
+		return ot
+	end
+	local memo = {}
+	local function f(x, y)
+		if x >= 13 then
+			return 1
+		elseif y >= 13 then
+			return 0
+		elseif x == 12 and y == 12 then
+			return ot
+		end
+		local key = x * 32 + y
+		if memo[key] then
+			return memo[key]
+		end
+		local v = p * f(x + 1, y) + (1 - p) * f(x, y + 1)
+		memo[key] = v
+		return v
+	end
+	return f(a, b)
+end
+
+-- вероятность выиграть серию: probs — вероятности по картам по порядку, won/lost — уже сыграно
+function QuickSim.seriesWinProb(probs, need, won, lost)
+	won, lost = won or 0, lost or 0
+	local function f(i, w, l)
+		if w >= need then
+			return 1
+		elseif l >= need then
+			return 0
+		end
+		local q = probs[i] or 0.5
+		return q * f(i + 1, w + 1, l) + (1 - q) * f(i + 1, w, l + 1)
+	end
+	return f(won + lost + 1, won, lost)
+end
+
 return QuickSim

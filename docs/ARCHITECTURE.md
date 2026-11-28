@@ -24,7 +24,8 @@
 - **MatchEngine** — розыгрыш раунда (шаг 0.5 с): закупка, планы атаки/защиты, движение,
   дуэли, бомба, экономика, статистика, рейтинг игрока. `newMatch`, `playRound`,
   `simulateRest`, `takeTimeout`, `playerStats`.
-- **QuickSim** — быстрый счёт карты для матчей ИИ против ИИ.
+- **QuickSim** — быстрый счёт карты для матчей ИИ против ИИ; шансы на раунд/карту/серию
+  (`roundProb`, `mapWinProb` с текущего счёта, `seriesWinProb`).
 
 ### Сервер (`src/server`)
 - **Main.server** — обработчики `handlers.*`, DataStore (слоты, профиль), глобальный рейтинг,
@@ -37,7 +38,9 @@
 - **Tournaments** — лиги, кубки, мейджоры, квалификации, регистрация, перелёты/взносы,
   конфликты дат, награды, мировой рейтинг, матчи ИИ.
 - **Transfers** — интерес игрока, требования, переговоры, выкупы, отчисление, персонал.
-- **LiveMatch** — матч пользователя: вето, старт карты, раунды с указаниями, итог серии.
+- **LiveMatch** — матч пользователя: вето, старт карты, раунды с указаниями, итог серии;
+  `preData` (экран перед матчем), `winProb`/`seriesProb`, `pepOptions`/`pepTalk`
+  (напутствие), `overview` (обзор карты), `buildReport` (отчёт + статья).
 - **Views** — сборка данных для экранов (только чтение).
 - **Squad** — язык команды, форма, мнения игроков, лучшие позиции, проблемы, факторы
   сыгранности, трансферы в процессе, ежедневное влияние мнений на настроение.
@@ -57,8 +60,9 @@
 - **MapRender** — отрисовка карты в Frame.
 - **QuickProfile** — всплывающий быстрый профиль игрока.
 - **Screens/** — Start (меню, слоты, выбор команды, создание организации и менеджера),
-  Home, Board, Squad, Player, Negotiation, Tactics, Practice, Staff, Scouting, Finances,
-  Org, Facilities, Tournaments, Rankings, PreMatch, Match.
+  Home, Board, Squad, Player, Negotiation, Tactics, Practice, Staff, StaffProfile,
+  StaffNegotiation, Scouting, Finances, Org, Facilities, Tournaments, Rankings, PreMatch,
+  Match, MatchReport.
 
 ## Модель данных сохранения (`save`)
 
@@ -86,7 +90,10 @@ board     = { security, offer{regular,high}, goals{…}, prev, history[] }
 negotiations{pid→{…, pendingDay, awaiting}}, staffNegs{sid→{patience, offer{role,salary,expiry}, feedback, pendingDay}},
 staffShortlist{sid→true}, worldMoves[{day,text,teamId}] (team.moves — последние 10),
 practice{intensity, schedule[7][3], maps[], auto, autoPreset, famSnap{map}, abSnap{pid}}, known{pid→0..100}, shortlist, scouting[], negotiations{}, buyouts{}, bids[],
-sponsorOffers[], finHistory[], ledger{year→{prize,…}}, userResults[], leagueSeasons{}, majors{}
+sponsorOffers[], finHistory[], ledger{year→{prize,…}}, userResults[], leagueSeasons{}, majors{},
+matchReports[{id,day,tourId,tour,label,bo,oppId,won,score,maps[{map,s,p[2][5]{id,nick,k,a,d,adr,fk,fd,r,n},
+              ts[2]{fullBuys,saves,clutches,fk}, ku[5][5], ko[5][5], tl}], before[4], after[4], delta[2], preProb, mvp, title, text}] (последние 6), reportSeq
+team.results[{day,pts,src?}] — места в турнирах и очки за каждый матч (без src)
 ```
 
 `usedNicks`/`usedTeamNames` не сохраняются и восстанавливаются при загрузке (`rebuildCaches`).
@@ -111,7 +118,9 @@ DataStore `ClutchCareer_v1`: `p_<userId>` — профиль (слоты, нас
   `staffNegStart`, `staffNegSuggest`, `staffNegConfirm`, `staffNegWithdraw`, `negStart`, `negSuggest`, `negConfirm`, `negWithdraw`, `buyout`, `release`, `setStatus`
 - **Финансы/база:** `sponsorAccept`, `sponsorDecline`, `upgrade`, `downgrade`,
   `academyPromote`, `academyRelease`
-- **Матч:** `matchStart`, `matchPre`, `veto`, `mapStart`, `round`, `timeout`, `simMap`, `matchFinish`
+- **Матч:** `matchStart` (с `pre` = `LiveMatch.preData`), `matchPre`, `veto`, `mapStart`, `round`,
+  `timeout`, `simMap`, `pepTalk` (без аргументов — варианты, `option` — сказать), `matchOverview`,
+  `matchFinish` (→ `summary.reportId`), `matchReport` (id; без id — последний)
 
 ## Ход одного дня (`Career.advanceDay`)
 
@@ -129,8 +138,11 @@ DataStore `ClutchCareer_v1`: `p_<userId>` — профиль (слоты, нас
 ## Матч пользователя
 
 `matchStart` создаёт сессию `LiveMatch` (в памяти, не в сохранении) → вето → `mapStart`
-(движок, стороны) → `round` (кадры + события + табло) повторяется → по завершении карты
-`between`/`done` → `matchFinish` записывает результат в турнир, статистику, новости.
+(движок, стороны) → напутствие (`live.pep`: pre → half после 12-го раунда → timeout) →
+`round` (кадры + события + табло) повторяется → по завершении карты `between`/`done` →
+`matchFinish` записывает результат в турнир (очки за матч), статистику, отчёт о матче и
+письма. На клиенте открытые окна напутствия/обзора ставят воспроизведение на паузу
+(`blockers` в `Screens/Match.lua`).
 При выходе игрока незавершённый матч досимулируется (`LiveMatch.finalize`).
 
 ## Тесты (`tests/`)

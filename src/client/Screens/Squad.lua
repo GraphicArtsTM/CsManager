@@ -146,7 +146,7 @@ return function(App, root)
 		local box, close = UI.modal(info[2], 520, 360)
 		UI.text(box, "ИГРОК", UDim2.new(0, 0, 0, 0), UDim2.new(0, 160, 0, 16), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.sub })
 		UI.text(box, "ЖЕЛАЕМАЯ РОЛЬ", UDim2.new(0, 190, 0, 0), UDim2.new(0, 120, 0, 16), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.sub })
-		UI.text(box, string.upper(info[4]), UDim2.new(0, 310, 0, 0), UDim2.new(0, 80, 0, 16), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.sub })
+		UI.text(box, UI.upper(info[4]), UDim2.new(0, 310, 0, 0), UDim2.new(0, 80, 0, 16), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.sub })
 		local y = 20
 		for _, r in ipairs(d.players) do
 			if r.starter then
@@ -187,7 +187,7 @@ return function(App, root)
 			local e = UI.frame(right, UDim2.new(0, 12, 0, y + 2), UDim2.new(0, 34, 0, 34), C.panel2)
 			UI.corner(e, 17)
 		end
-		UI.text(right, string.upper(info[2]), UDim2.new(0, 54, 0, y + 2), UDim2.new(0, 170, 0, 14), { TextSize = 10, TextColor3 = C.sub, Font = UI.BOLD })
+		UI.text(right, UI.upper(info[2]), UDim2.new(0, 54, 0, y + 2), UDim2.new(0, 170, 0, 14), { TextSize = 10, TextColor3 = C.sub, Font = UI.BOLD })
 		UI.text(right, who and who.nick or "—", UDim2.new(0, 54, 0, y + 17), UDim2.new(0, 170, 0, 18), { TextSize = 13, Font = UI.BOLD })
 		UI.button(right, "Выбрать", UDim2.new(1, -86, 0, y + 6), UDim2.new(0, 74, 0, 28), C.blue, function()
 			openRole(info)

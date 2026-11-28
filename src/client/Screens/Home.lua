@@ -27,7 +27,7 @@ return function(App, root, args)
 		local col = UI.frame(cal, UDim2.new(0, x, 0, 6), UDim2.new(0, cw - 6, 0, 138), day.today and C.blue:Lerp(C.panel, 0.7) or C.bg2)
 		col.BackgroundTransparency = 0.2
 		UI.corner(col, 4)
-		UI.text(col, string.upper(day.weekday), UDim2.new(0, 8, 0, 4), UDim2.new(1, -16, 0, 14), { TextSize = 10, Font = UI.BOLD, TextColor3 = day.today and C.yellow or C.sub })
+		UI.text(col, UI.upper(day.weekday), UDim2.new(0, 8, 0, 4), UDim2.new(1, -16, 0, 14), { TextSize = 10, Font = UI.BOLD, TextColor3 = day.today and C.yellow or C.sub })
 		UI.text(col, day.date, UDim2.new(0, 8, 0, 18), UDim2.new(1, -16, 0, 14), { TextSize = 11 })
 		if day.match then
 			local mc = UI.frame(col, UDim2.new(0, 6, 0, 38), UDim2.new(1, -12, 0, 60), C.orange:Lerp(C.panel, 0.35))
@@ -183,7 +183,7 @@ return function(App, root, args)
 			local cw = math.floor((440 - 20) / 3)
 			for gi, g in ipairs(d.skills) do
 				local x = 10 + (gi - 1) * cw
-				UI.text(card, string.upper(g.name), UDim2.new(0, x, 0, 90), UDim2.new(0, cw - 6, 0, 14), { TextSize = 9, Font = UI.BOLD, TextColor3 = C.yellow })
+				UI.text(card, UI.upper(g.name), UDim2.new(0, x, 0, 90), UDim2.new(0, cw - 6, 0, 14), { TextSize = 9, Font = UI.BOLD, TextColor3 = C.yellow })
 				for si, sk in ipairs(g.skills) do
 					local y = 104 + (si - 1) * 14
 					UI.text(card, sk.name, UDim2.new(0, x, 0, y), UDim2.new(0, cw - 48, 0, 14), { TextSize = 10 })
@@ -193,6 +193,28 @@ return function(App, root, args)
 			end
 			UI.button(detail, "Открыть профиль", UDim2.new(0, 14, 1, -54), UDim2.new(1, -28, 0, 42), C.blue, function()
 				App.go("Player", { pid = r.id })
+			end, { Font = UI.BOLD, TextSize = 13 })
+		elseif att.type == "article" then
+			local r = App.call("matchReport", { id = att.reportId }, true)
+			if not r then
+				UI.text(card, "Статья устарела — хранятся последние 6 матчей", UDim2.new(0, 10, 0, 10), UDim2.new(1, -20, 0, 20), { TextColor3 = C.sub })
+				return
+			end
+			UI.text(card, "📰 " .. r.tour, UDim2.new(0, 10, 0, 6), UDim2.new(0, 270, 0, 14), { TextSize = 10, TextColor3 = C.blueL })
+			UI.text(card, r.title, UDim2.new(0, 10, 0, 22), UDim2.new(0, 280, 0, 34), { TextSize = 13, Font = UI.BOLD, TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextYAlignment = Enum.TextYAlignment.Top })
+			UI.text(card, r.text, UDim2.new(0, 10, 0, 58), UDim2.new(0, 280, 1, -64), { TextSize = 11, TextColor3 = C.sub, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, TextYAlignment = Enum.TextYAlignment.Top })
+			if r.mvp then
+				local mx = 300
+				UI.text(card, "MVP · " .. r.mvp.nick .. " · " .. string.format("%.2f", r.mvp.rating), UDim2.new(0, mx, 0, 6), UDim2.new(0, 160, 0, 16), { TextSize = 11, Font = UI.BOLD })
+				UI.avatar(card, r.mvp.id, UDim2.new(0, mx, 0, 26), 60)
+				local lines = { "Убийства: " .. r.mvp.k, "Помощь: " .. r.mvp.a, "Смерти: " .. r.mvp.d }
+				for i, l in ipairs(lines) do
+					UI.text(card, l, UDim2.new(0, mx + 68, 0, 26 + (i - 1) * 18), UDim2.new(0, 100, 0, 16), { TextSize = 11 })
+				end
+				UI.text(card, (r.mvp.def or "") .. (r.mvp.att and (" · " .. r.mvp.att) or ""), UDim2.new(0, mx, 0, 92), UDim2.new(0, 160, 0, 16), { TextSize = 10, TextColor3 = C.sub })
+			end
+			UI.button(detail, "Отчёт о матче", UDim2.new(0, 14, 1, -54), UDim2.new(1, -28, 0, 42), C.blue, function()
+				App.go("MatchReport", { id = att.reportId })
 			end, { Font = UI.BOLD, TextSize = 13 })
 		elseif att.type == "prematch" then
 			local r = App.call("prematchReport", { tourId = att.tourId, matchId = att.matchId }, true)
@@ -228,7 +250,7 @@ return function(App, root, args)
 	local function showItem(it, btn)
 		UI.clear(detail)
 		local head = UI.frame(detail, UDim2.new(), UDim2.new(1, 0, 0, 58), C.panel2)
-		UI.text(head, "ОТ: " .. string.upper(it.sender or (KIND[it.kind] or KIND.info)[1]) .. "  |  ПОЛУЧЕНО: " .. it.date, UDim2.new(0, 14, 0, 6), UDim2.new(1, -28, 0, 16), { TextSize = 10, TextColor3 = C.sub })
+		UI.text(head, "ОТ: " .. UI.upper(it.sender or (KIND[it.kind] or KIND.info)[1]) .. "  |  ПОЛУЧЕНО: " .. it.date, UDim2.new(0, 14, 0, 6), UDim2.new(1, -28, 0, 16), { TextSize = 10, TextColor3 = C.sub })
 		UI.text(head, it.title, UDim2.new(0, 14, 0, 24), UDim2.new(1, -28, 0, 26), { Font = UI.BOLD, TextSize = 16 })
 		UI.avatar(detail, it.kind == "board" and ("owner" .. (data.owner or "")) or (it.sender or it.kind or "x"), UDim2.new(0, 14, 0, 70), 30)
 		UI.text(detail, it.sender or "Команда", UDim2.new(0, 52, 0, 76), UDim2.new(1, -66, 0, 18), { TextSize = 12, TextColor3 = C.blueL })
@@ -322,7 +344,7 @@ return function(App, root, args)
 		})
 		UI.corner(b, 3)
 		local k = KIND[it.kind] or KIND.info
-		UI.text(b, string.upper(it.sender or k[1]), UDim2.new(0, 10, 0, 4), UDim2.new(1, -110, 0, 14), { TextSize = 10, TextColor3 = C.sub })
+		UI.text(b, UI.upper(it.sender or k[1]), UDim2.new(0, 10, 0, 4), UDim2.new(1, -110, 0, 14), { TextSize = 10, TextColor3 = C.sub })
 		UI.text(b, it.title, UDim2.new(0, 10, 0, 20), UDim2.new(1, -110, 0, 22), { Font = it.read and UI.FONT or UI.BOLD, TextSize = 13 })
 		UI.text(b, k[1], UDim2.new(1, -100, 0, 4), UDim2.new(0, 84, 0, 14), { TextSize = 10, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Right })
 		UI.frame(b, UDim2.new(1, -6, 0, 6), UDim2.new(0, 3, 0, 14), k[2])
