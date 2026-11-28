@@ -95,11 +95,24 @@ end
 Color3.fromHSV = function(h, s, v)
 	return Color3.new(v, v * (1 - s), v * (1 - s * h))
 end
-ColorSequence = { new = function(...)
-	return { __type = "ColorSequence" }
+-- последовательности хранят крайние значения (для рендера градиентов)
+ColorSequence = { new = function(a, b)
+	if type(a) == "table" and a[1] then
+		return { __type = "ColorSequence", c0 = a[1].Value, c1 = a[#a].Value }
+	end
+	return { __type = "ColorSequence", c0 = a, c1 = b or a }
 end }
-NumberSequence = { new = function(...)
-	return { __type = "NumberSequence" }
+ColorSequenceKeypoint = { new = function(t, v)
+	return { __type = "ColorSequenceKeypoint", Time = t, Value = v }
+end }
+NumberSequence = { new = function(a, b)
+	if type(a) == "table" and a[1] then
+		return { __type = "NumberSequence", n0 = a[1].Value, n1 = a[#a].Value }
+	end
+	return { __type = "NumberSequence", n0 = a or 0, n1 = b or a or 0 }
+end }
+NumberSequenceKeypoint = { new = function(t, v)
+	return { __type = "NumberSequenceKeypoint", Time = t, Value = v }
 end }
 TweenInfo = { new = function(...)
 	return { __type = "TweenInfo" }
@@ -645,6 +658,7 @@ local KEEP = {
 	TextWrapped = true, Visible = true, ZIndex = true, LayoutOrder = true, ClipsDescendants = true, RichText = true,
 	Padding = true, FillDirection = true, HorizontalAlignment = true, AutomaticSize = true, TextTransparency = true,
 	PaddingLeft = true, PaddingRight = true, PaddingTop = true, PaddingBottom = true, Rotation = true,
+	CornerRadius = true, ApplyStrokeMode = true, TextScaled = true, MaxTextSize = true, Color = true, Thickness = true, Transparency = true, Enabled = true,
 }
 function Mock.dumpTree(o, idx)
 	local node = { class = rawget(o, "ClassName"), props = {}, children = {}, idx = idx or 0 }

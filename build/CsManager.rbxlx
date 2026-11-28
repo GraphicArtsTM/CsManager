@@ -492,239 +492,407 @@ Config.MONTHS_SHORT = { "янв", "фев", "мар", "апр", "май", "ию�
 Config.WEEKDAYS = { "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье" }
 
 return Config
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000003"><Properties><string name="Name">Maps</string><ProtectedString name="Source"><![CDATA[-- Maps: 7 оригинальных карт (координаты 0..100, вид сверху)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000003"><Properties><string name="Name">Maps</string><ProtectedString name="Source"><![CDATA[-- Maps: 7 оригинальных карт (координаты 0..100, вид сверху). Раскладки придуманы для игры;
+-- реальные карты других игр не копируются.
 -- Т-спавн внизу, КТ-спавн вверху. Коридоры — L-образные (hv: сначала по X, потом по Y; vh — наоборот).
 local Maps = {}
 
-local CORRIDOR = 7
+local CORRIDOR = 8
 
+-- Формат карты:
+--   nodes: id = { x, y, w, h, "Название", site = "A"|"B", kind = "in" (помещение), extra = {{x1,y1,x2,y2},...} }
+--   edges: { "из", "в", "hv"|"vh", w = ширина коридора, kind = "in" }
+--   props: декор { t = тип, x1, y1, x2, y2, c = вариант, under = true (рисуется под полом) }
+--     типы: box, water, plant, tree, rail, stairs, pillar, glow, carpet, barrel, planks, snow, rock, lamp
+-- Обязательные узлы для движка: TS, CTS, A, B, AApp, BApp, MidT, MidCT (ACon/BCon — желательно).
 local DEFS = {
+	-----------------------------------------------------------------
 	{
 		id = "harbor",
+		tBias = 0, -- поправка баланса атаки (подобрана прогонами движка)
 		name = "Гавань",
-		floor = { 196, 202, 208 },
-		wall = { 72, 80, 92 },
-		siteColor = { 232, 120, 110 },
+		theme = "Портовые склады и доки",
+		floor = { 190, 196, 202 },
+		floorIn = { 158, 166, 178 },
+		wall = { 54, 64, 78 },
+		siteColor = { 232, 110, 96 },
 		nodes = {
-			TS = { 50, 90, 24, 10, "Т-спавн" },
-			CTS = { 52, 10, 22, 10, "КТ-спавн" },
-			A = { 16, 24, 22, 18, "Плент A", site = "A" },
-			B = { 84, 26, 20, 18, "Плент B", site = "B" },
-			AApp = { 14, 60, 10, 12, "A Длинный" },
-			BApp = { 86, 60, 10, 12, "B Тоннель" },
-			TL = { 26, 84, 8, 8, "Т-проход" },
-			TR = { 76, 84, 8, 8, "Т-ангар" },
-			MidT = { 50, 66, 10, 10, "Низ мида" },
-			MidCT = { 50, 38, 12, 10, "Верх мида" },
-			AShort = { 32, 40, 8, 8, "Шорт A" },
-			BWin = { 68, 44, 8, 8, "Окно B" },
-			ACon = { 36, 18, 8, 8, "КТ к A" },
-			BCon = { 68, 16, 8, 8, "КТ к B" },
+			TS = { 50, 91, 33, 12, "Т-спавн" },
+			TL = { 22, 82, 14, 12, "Склады", kind = "in" },
+			TR = { 78, 83, 14, 9, "Причал" },
+			Cont = { 32, 66, 12, 9, "Контейнеры" },
+			Cranes = { 68, 68, 12, 9, "Краны" },
+			MidT = { 50, 70, 14, 12, "Низ мида" },
+			Bridge = { 50, 54, 9, 12, "Мост" },
+			MidCT = { 50, 36, 17, 12, "Верх мида" },
+			AApp = { 12, 57, 12, 19, "Длинный A" },
+			AShort = { 33, 37, 9, 12, "Шорт A", kind = "in" },
+			A = { 18, 21, 28, 21, "Плент A", site = "A", extra = { { 6, 10, 14, 14 } } },
+			BApp = { 88, 60, 12, 17, "Пирс" },
+			BWin = { 69, 45, 9, 9, "Палуба" },
+			B = { 82, 26, 26, 24, "Плент B", site = "B", extra = { { 88, 14, 96, 18 } } },
+			ACon = { 34, 13, 9, 9, "КТ к A" },
+			BCon = { 69, 13, 9, 9, "КТ к B", kind = "in" },
+			CTS = { 52, 9, 28, 12, "КТ-спавн" },
 		},
 		edges = {
-			{ "TS", "TL", "hv" }, { "TL", "AApp", "hv" }, { "AApp", "A", "vh" },
-			{ "TS", "TR", "hv" }, { "TR", "BApp", "hv" }, { "BApp", "B", "vh" },
-			{ "TS", "MidT", "vh" }, { "MidT", "MidCT", "vh" }, { "MidCT", "CTS", "vh" },
-			{ "MidCT", "AShort", "hv" }, { "AShort", "A", "vh" },
-			{ "MidCT", "BWin", "hv" }, { "BWin", "B", "vh" },
+			{ "TS", "TL", "hv", w = 9 }, { "TL", "AApp", "hv", w = 9 }, { "AApp", "A", "vh", w = 9 },
+			{ "TS", "TR", "hv", w = 9 }, { "TR", "BApp", "hv", w = 9 }, { "BApp", "B", "vh", w = 10 },
+			{ "TS", "MidT", "vh", w = 10 }, { "MidT", "Bridge", "vh", w = 8 }, { "Bridge", "MidCT", "vh", w = 8 },
+			{ "MidCT", "CTS", "vh", w = 10 },
+			{ "TL", "Cont", "vh", w = 7 }, { "Cont", "MidT", "hv", w = 7 },
+			{ "TR", "Cranes", "vh", w = 7 }, { "Cranes", "MidT", "hv", w = 7 },
+			{ "Cont", "AShort", "vh", w = 6 },
+			{ "MidCT", "AShort", "hv", w = 8, kind = "in" }, { "AShort", "A", "vh", w = 8 },
+			{ "MidCT", "BWin", "hv", w = 7 }, { "BWin", "B", "vh", w = 8 },
 			{ "CTS", "ACon", "hv" }, { "ACon", "A", "hv" },
-			{ "CTS", "BCon", "hv" }, { "BCon", "B", "hv" },
+			{ "CTS", "BCon", "hv", kind = "in" }, { "BCon", "B", "hv" },
+		},
+		props = {
+			{ t = "water", 0, 42, 100, 50, under = true },
+			{ t = "water", 94, 50, 100, 100, under = true },
+			{ t = "planks", 8, 42, 16, 50 },
+			{ t = "planks", 47, 42, 53, 50 },
+			{ t = "planks", 29, 42, 35, 50 },
+			{ t = "planks", 84, 50, 92, 52 },
+			{ t = "box", 26, 62, 30, 66, c = "orange" },
+			{ t = "box", 34, 68, 38, 71, c = "blue" },
+			{ t = "box", 9, 12, 12, 15, c = "wood" },
+			{ t = "box", 23, 25, 26, 28, c = "wood" },
+			{ t = "box", 26, 25, 28, 28, c = "wood" },
+			{ t = "box", 77, 19, 81, 22, c = "metal" },
+			{ t = "box", 87, 30, 91, 34, c = "orange" },
+			{ t = "box", 74, 80, 77, 83, c = "blue" },
+			{ t = "pillar", 66, 66, 68, 68 }, { t = "pillar", 70, 66, 72, 68 },
+			{ t = "barrel", 18, 79, 20, 81 }, { t = "barrel", 20, 85, 22, 87 },
+			{ t = "lamp", 49, 33, 51, 35 },
 		},
 		def = { AAnchor = "A", ARotator = "AShort", Mid = "MidCT", BRotator = "BWin", BAnchor = "B" },
 	},
+	-----------------------------------------------------------------
 	{
 		id = "oasis",
+		tBias = 0, -- поправка баланса атаки (подобрана прогонами движка)
+		void = "sand",
 		name = "Оазис",
-		floor = { 234, 214, 180 },
-		wall = { 152, 122, 92 },
-		siteColor = { 230, 110, 90 },
+		theme = "Пустынный городок с рынком",
+		floor = { 228, 208, 170 },
+		floorIn = { 200, 176, 140 },
+		wall = { 146, 112, 80 },
+		siteColor = { 226, 104, 84 },
 		nodes = {
-			TS = { 50, 88, 26, 10, "Т-спавн" },
-			CTS = { 46, 12, 20, 10, "КТ-спавн" },
-			B = { 16, 30, 20, 18, "Плент B", site = "B" },
-			A = { 80, 22, 22, 16, "Плент A", site = "A" },
-			BApp = { 18, 66, 10, 10, "B Аллея" },
-			AApp = { 84, 58, 10, 12, "A Длинный" },
-			TL = { 30, 80, 8, 8, "Рынок" },
-			TR = { 70, 80, 8, 8, "Колодец" },
-			MidT = { 50, 64, 12, 8, "Арка" },
-			MidCT = { 52, 38, 12, 10, "Двор" },
-			BCon = { 30, 22, 8, 8, "Подход B" },
-			ACon = { 64, 14, 8, 8, "КТ к A" },
-			Cat = { 70, 40, 8, 8, "Карниз" },
+			TS = { 50, 90, 35, 12, "Т-спавн" },
+			TL = { 26, 82, 12, 9, "Рынок", kind = "in" },
+			TR = { 74, 82, 12, 9, "Колодец" },
+			BApp = { 14, 62, 12, 19, "Аллея B" },
+			BLow = { 28, 50, 9, 9, "Лавки", kind = "in" },
+			B = { 17, 27, 26, 24, "Плент B", site = "B", extra = { { 4, 12, 12, 18 } } },
+			MidT = { 50, 67, 14, 9, "Арка" },
+			Yard = { 50, 49, 19, 14, "Двор" },
+			MidCT = { 48, 30, 12, 9, "Галерея", kind = "in" },
+			Cat = { 68, 40, 9, 9, "Карниз" },
+			AApp = { 86, 60, 12, 19, "Длинный A" },
+			A = { 80, 22, 26, 19, "Плент A", site = "A", extra = { { 88, 30, 96, 36 } } },
+			ACon = { 64, 14, 9, 9, "Дворец", kind = "in" },
+			BCon = { 30, 14, 9, 9, "Подход B" },
+			CTS = { 47, 10, 24, 12, "КТ-спавн" },
 		},
 		edges = {
-			{ "TS", "TL", "hv" }, { "TL", "BApp", "hv" }, { "BApp", "B", "vh" },
-			{ "TS", "TR", "hv" }, { "TR", "AApp", "hv" }, { "AApp", "A", "vh" },
-			{ "TS", "MidT", "vh" }, { "MidT", "MidCT", "vh" }, { "MidCT", "CTS", "vh" },
-			{ "MidCT", "Cat", "hv" }, { "Cat", "A", "vh" },
-			{ "MidCT", "BCon", "hv" },
+			{ "TS", "TL", "hv", w = 9 }, { "TL", "BApp", "hv", w = 8, kind = "in" }, { "BApp", "B", "vh", w = 9 },
+			{ "TS", "TR", "hv", w = 9 }, { "TR", "AApp", "hv", w = 9 }, { "AApp", "A", "vh", w = 10 },
+			{ "TS", "MidT", "vh", w = 10 }, { "MidT", "Yard", "vh", w = 9 }, { "Yard", "MidCT", "vh", w = 8 },
+			{ "MidCT", "CTS", "vh", w = 9 },
+			{ "Yard", "Cat", "hv", w = 7 }, { "Cat", "A", "vh", w = 7 },
+			{ "MidT", "BLow", "hv", w = 7 }, { "BLow", "B", "vh", w = 7, kind = "in" },
+			{ "BLow", "Yard", "hv", w = 5, kind = "in" },
 			{ "CTS", "BCon", "hv" }, { "BCon", "B", "hv" },
-			{ "CTS", "ACon", "hv" }, { "ACon", "A", "hv" },
+			{ "CTS", "ACon", "hv", kind = "in" }, { "ACon", "A", "hv" },
 		},
-		def = { AAnchor = "A", ARotator = "Cat", Mid = "MidCT", BRotator = "BCon", BAnchor = "B" },
+		props = {
+			{ t = "water", 47, 46, 53, 52, c = "round" },
+			{ t = "plant", 42, 44, 45, 47 }, { t = "plant", 55, 51, 58, 54 },
+			{ t = "tree", 2, 70, 8, 76, under = true }, { t = "tree", 92, 74, 98, 80, under = true },
+			{ t = "tree", 36, 56, 41, 61, under = true }, { t = "tree", 60, 58, 65, 63, under = true },
+			{ t = "carpet", 22, 79, 30, 85, c = "red" },
+			{ t = "box", 21, 78, 24, 80, c = "cloth" }, { t = "box", 28, 84, 31, 86, c = "cloth2" },
+			{ t = "water", 73, 81, 76, 84, c = "round" },
+			{ t = "box", 12, 22, 15, 25, c = "wood" }, { t = "box", 22, 31, 26, 34, c = "wood" },
+			{ t = "box", 76, 17, 80, 20, c = "wood" }, { t = "box", 84, 24, 87, 27, c = "cloth" },
+			{ t = "stairs", 66, 36, 70, 44 },
+			{ t = "pillar", 45, 27, 47, 29 }, { t = "pillar", 50, 27, 52, 29 },
+		},
+		def = { AAnchor = "A", ARotator = "Cat", Mid = "MidCT", BRotator = "BLow", BAnchor = "B" },
 	},
+	-----------------------------------------------------------------
 	{
 		id = "citadel",
+		tBias = 0.4, -- поправка баланса атаки (подобрана прогонами движка)
 		name = "Цитадель",
-		floor = { 206, 192, 172 },
-		wall = { 96, 82, 72 },
-		siteColor = { 220, 100, 90 },
+		theme = "Старая крепость с донжоном",
+		floor = { 202, 190, 172 },
+		floorIn = { 166, 154, 140 },
+		wall = { 82, 70, 62 },
+		siteColor = { 218, 96, 86 },
 		nodes = {
-			TS = { 50, 90, 24, 10, "Т-спавн" },
-			CTS = { 50, 10, 24, 10, "КТ-спавн" },
-			A = { 20, 30, 22, 18, "Плент A", site = "A" },
-			B = { 78, 34, 22, 16, "Плент B", site = "B" },
-			AApp = { 16, 64, 10, 12, "Ворота A" },
-			BApp = { 80, 68, 12, 10, "Банк" },
-			TL = { 30, 86, 8, 8, "Конюшни" },
-			TR = { 72, 84, 8, 8, "Лавка" },
-			MidT = { 46, 66, 10, 8, "Нижний двор" },
-			MidCT = { 54, 46, 12, 12, "Колокольня" },
-			Arch = { 36, 48, 8, 8, "Арка A" },
-			ACon = { 34, 16, 8, 8, "КТ к A" },
-			BCon = { 70, 16, 8, 8, "КТ к B" },
+			TS = { 50, 90, 28, 12, "Т-спавн" },
+			TL = { 28, 86, 12, 9, "Конюшни", kind = "in" },
+			TR = { 74, 86, 12, 9, "Лавка" },
+			AApp = { 14, 64, 12, 17, "Ворота A" },
+			Ramp = { 12, 42, 9, 12, "Стена" },
+			A = { 23, 24, 26, 21, "Плент A", site = "A" },
+			Arch = { 36, 46, 9, 9, "Арка A" },
+			MidT = { 46, 70, 14, 9, "Нижний двор" },
+			Keep = { 55, 53, 14, 14, "Донжон", kind = "in" },
+			MidCT = { 55, 34, 14, 9, "Колокольня" },
+			BApp = { 82, 67, 14, 12, "Банк", kind = "in" },
+			BHall = { 84, 47, 9, 12, "Зал B", kind = "in" },
+			B = { 78, 26, 26, 19, "Плент B", site = "B", kind = "in" },
+			ACon = { 36, 14, 9, 9, "КТ к A" },
+			BCon = { 68, 14, 9, 9, "КТ к B" },
+			CTS = { 52, 10, 26, 12, "КТ-спавн" },
 		},
 		edges = {
-			{ "TS", "TL", "hv" }, { "TL", "AApp", "hv" }, { "AApp", "A", "vh" },
-			{ "TS", "TR", "hv" }, { "TR", "BApp", "hv" }, { "BApp", "B", "vh" },
-			{ "TS", "MidT", "hv" }, { "MidT", "MidCT", "hv" }, { "MidCT", "CTS", "hv" },
-			{ "MidCT", "Arch", "hv" }, { "Arch", "A", "vh" },
-			{ "MidCT", "B", "hv" },
+			{ "TS", "TL", "hv", w = 9 }, { "TL", "AApp", "hv", w = 9 }, { "AApp", "Ramp", "vh", w = 8 },
+			{ "Ramp", "A", "vh", w = 8 },
+			{ "TS", "TR", "hv", w = 9 }, { "TR", "BApp", "hv", w = 9 }, { "BApp", "BHall", "vh", w = 8, kind = "in" },
+			{ "BHall", "B", "vh", w = 8, kind = "in" },
+			{ "TS", "MidT", "hv", w = 9 }, { "MidT", "Keep", "hv", w = 8 }, { "Keep", "MidCT", "vh", w = 8 },
+			{ "MidCT", "CTS", "vh", w = 9 },
+			{ "Keep", "Arch", "hv", w = 7 }, { "Arch", "A", "vh", w = 8 },
+			{ "MidCT", "B", "hv", w = 7 },
+			{ "TL", "MidT", "hv", w = 7, kind = "in" },
 			{ "CTS", "ACon", "hv" }, { "ACon", "A", "hv" },
 			{ "CTS", "BCon", "hv" }, { "BCon", "B", "hv" },
 		},
-		def = { AAnchor = "A", ARotator = "Arch", Mid = "MidCT", BRotator = "BCon", BAnchor = "B" },
+		props = {
+			{ t = "pillar", 48, 46, 50, 48 }, { t = "pillar", 60, 46, 62, 48 },
+			{ t = "pillar", 48, 58, 50, 60 }, { t = "pillar", 60, 58, 62, 60 },
+			{ t = "stairs", 9, 38, 15, 46 },
+			{ t = "water", 20, 21, 25, 26, c = "round" },
+			{ t = "carpet", 72, 22, 84, 30, c = "red" },
+			{ t = "box", 70, 19, 73, 22, c = "wood" }, { t = "box", 85, 30, 88, 33, c = "wood" },
+			{ t = "box", 14, 28, 17, 31, c = "wood" }, { t = "box", 28, 17, 32, 20, c = "metal" },
+			{ t = "lamp", 35, 44, 37, 46 }, { t = "lamp", 82, 44, 84, 46 }, { t = "lamp", 54, 31, 56, 33 },
+			{ t = "rock", 4, 80, 10, 86, under = true }, { t = "rock", 90, 4, 96, 10, under = true },
+			{ t = "barrel", 70, 84, 72, 86 }, { t = "barrel", 72, 87, 74, 89 },
+		},
+		def = { AAnchor = "A", ARotator = "Arch", Mid = "MidCT", BRotator = "BHall", BAnchor = "B" },
 	},
+	-----------------------------------------------------------------
 	{
 		id = "foundry",
+		tBias = 0.4, -- поправка баланса атаки (подобрана прогонами движка)
 		name = "Литейная",
-		floor = { 182, 174, 164 },
-		wall = { 62, 58, 58 },
-		siteColor = { 235, 130, 60 },
+		theme = "Металлургический цех над расплавом",
+		floor = { 168, 164, 158 },
+		floorIn = { 136, 132, 128 },
+		wall = { 46, 44, 48 },
+		siteColor = { 238, 132, 56 },
 		nodes = {
-			TS = { 50, 88, 22, 10, "Т-спавн" },
-			CTS = { 50, 12, 22, 10, "КТ-спавн" },
-			A = { 22, 24, 20, 16, "Плент A", site = "A" },
-			B = { 78, 22, 20, 16, "Плент B", site = "B" },
-			AApp = { 12, 56, 10, 14, "Склад" },
-			BApp = { 88, 56, 10, 14, "Цех" },
-			TL = { 30, 80, 8, 8, "Погрузка" },
-			TR = { 70, 80, 8, 8, "Котельная" },
-			MidT = { 50, 70, 10, 8, "Конвейер" },
-			MidCT = { 50, 44, 14, 10, "Печь" },
-			AShort = { 34, 40, 8, 8, "Мостик A" },
-			BShort = { 66, 40, 8, 8, "Мостик B" },
-			ACon = { 36, 12, 6, 6, "КТ к A" },
-			BCon = { 64, 12, 6, 6, "КТ к B" },
+			TS = { 50, 90, 28, 12, "Т-спавн" },
+			TL = { 28, 80, 12, 9, "Погрузка" },
+			TR = { 72, 80, 12, 9, "Котельная", kind = "in" },
+			Vent = { 24, 64, 9, 9, "Вентиляция", kind = "in" },
+			AApp = { 12, 56, 12, 17, "Склад", kind = "in" },
+			BApp = { 88, 56, 12, 17, "Цех", kind = "in" },
+			MidT = { 50, 72, 14, 9, "Конвейер" },
+			Pipe = { 50, 56, 7, 9, "Трубы" },
+			MidCT = { 50, 40, 17, 12, "Печь", kind = "in" },
+			AShort = { 32, 40, 9, 9, "Мостик A" },
+			BShort = { 68, 40, 9, 9, "Мостик B" },
+			A = { 22, 22, 24, 19, "Плент A", site = "A" },
+			B = { 78, 22, 24, 19, "Плент B", site = "B", extra = { { 86, 30, 94, 36 } } },
+			ACon = { 38, 12, 9, 9, "КТ к A" },
+			BCon = { 62, 12, 9, 9, "КТ к B" },
+			CTS = { 50, 10, 21, 9, "КТ-спавн" },
 		},
 		edges = {
-			{ "TS", "TL", "hv" }, { "TL", "AApp", "hv" }, { "AApp", "A", "vh" },
-			{ "TS", "TR", "hv" }, { "TR", "BApp", "hv" }, { "BApp", "B", "vh" },
-			{ "TS", "MidT", "vh" }, { "MidT", "MidCT", "vh" }, { "MidCT", "CTS", "vh" },
-			{ "TL", "MidT", "hv" },
-			{ "MidCT", "AShort", "hv" }, { "AShort", "A", "vh" },
-			{ "MidCT", "BShort", "hv" }, { "BShort", "B", "vh" },
+			{ "TS", "TL", "hv", w = 9 }, { "TL", "AApp", "hv", w = 9 }, { "AApp", "A", "vh", w = 9 },
+			{ "TS", "TR", "hv", w = 9 }, { "TR", "BApp", "hv", w = 9, kind = "in" }, { "BApp", "B", "vh", w = 9 },
+			{ "TS", "MidT", "vh", w = 10 }, { "MidT", "Pipe", "vh", w = 6 }, { "Pipe", "MidCT", "vh", w = 6 },
+			{ "MidCT", "CTS", "vh", w = 9 },
+			{ "MidCT", "AShort", "hv", w = 7 }, { "AShort", "A", "vh", w = 8 },
+			{ "MidCT", "BShort", "hv", w = 7 }, { "BShort", "B", "vh", w = 8 },
+			{ "TL", "Vent", "vh", w = 7, kind = "in" }, { "Vent", "AShort", "vh", w = 6, kind = "in" },
+			{ "TR", "MidT", "hv", w = 7 },
 			{ "CTS", "ACon", "hv" }, { "ACon", "A", "hv" },
 			{ "CTS", "BCon", "hv" }, { "BCon", "B", "hv" },
+		},
+		props = {
+			{ t = "glow", 36, 47, 64, 64, under = true },
+			{ t = "planks", 47, 48, 53, 62, c = "metal" },
+			{ t = "planks", 28, 37, 36, 43, c = "metal" }, { t = "planks", 64, 37, 72, 43, c = "metal" },
+			{ t = "rail", 40, 70, 60, 74 },
+			{ t = "box", 15, 18, 19, 22, c = "metal" }, { t = "box", 26, 25, 30, 29, c = "metal" },
+			{ t = "box", 74, 17, 78, 21, c = "metal" }, { t = "box", 82, 25, 86, 28, c = "orange" },
+			{ t = "barrel", 9, 52, 11, 54 }, { t = "barrel", 11, 60, 13, 62 },
+			{ t = "barrel", 89, 51, 91, 53 }, { t = "barrel", 85, 59, 87, 61 },
+			{ t = "glow", 46, 36, 54, 40 },
+			{ t = "pillar", 44, 44, 46, 46 }, { t = "pillar", 54, 44, 56, 46 },
 		},
 		def = { AAnchor = "A", ARotator = "AShort", Mid = "MidCT", BRotator = "BShort", BAnchor = "B" },
 	},
+	-----------------------------------------------------------------
 	{
 		id = "glacier",
+		tBias = -0.15, -- поправка баланса атаки (подобрана прогонами движка)
+		void = "snow",
 		name = "Ледник",
-		floor = { 226, 236, 244 },
-		wall = { 108, 128, 150 },
-		siteColor = { 90, 150, 230 },
+		theme = "Полярная станция во льдах",
+		floor = { 224, 232, 240 },
+		floorIn = { 172, 186, 202 },
+		wall = { 84, 102, 124 },
+		siteColor = { 84, 146, 230 },
 		nodes = {
-			TS = { 40, 90, 22, 10, "Т-спавн" },
-			CTS = { 60, 10, 22, 10, "КТ-спавн" },
-			A = { 18, 40, 20, 18, "Плент A", site = "A" },
-			B = { 80, 22, 22, 16, "Плент B", site = "B" },
-			AApp = { 16, 72, 10, 10, "Пещера" },
-			BApp = { 84, 62, 10, 12, "Трубы" },
-			TL = { 24, 86, 8, 6, "Сугроб" },
-			TR = { 66, 82, 8, 8, "Ангар" },
-			MidT = { 44, 66, 10, 8, "Расщелина" },
-			MidCT = { 54, 40, 12, 10, "Станция" },
-			ACon = { 34, 26, 8, 8, "Лестница" },
-			BCon = { 70, 14, 8, 8, "КТ к B" },
+			TS = { 50, 90, 31, 12, "Т-спавн" },
+			TL = { 24, 84, 12, 9, "Ангар", kind = "in" },
+			TR = { 76, 84, 12, 9, "Гараж", kind = "in" },
+			AApp = { 14, 60, 12, 19, "Ледяной склон" },
+			A = { 20, 24, 28, 21, "Плент A", site = "A", extra = { { 8, 33, 14, 38 } } },
+			AIce = { 34, 44, 9, 9, "Торосы" },
+			MidT = { 50, 68, 14, 9, "Двор" },
+			Antenna = { 52, 51, 14, 12, "Антенна" },
+			MidCT = { 50, 32, 14, 9, "Лаборатория", kind = "in" },
+			BTun = { 66, 58, 9, 9, "Туннель", kind = "in" },
+			BApp = { 86, 62, 12, 17, "Бункер", kind = "in" },
+			B = { 80, 24, 26, 21, "Плент B", site = "B", kind = "in" },
+			ACon = { 36, 14, 9, 9, "КТ к A" },
+			BCon = { 66, 13, 9, 9, "КТ к B", kind = "in" },
+			CTS = { 50, 9, 26, 12, "КТ-спавн" },
 		},
 		edges = {
-			{ "TS", "TL", "hv" }, { "TL", "AApp", "vh" }, { "AApp", "A", "vh" },
-			{ "TS", "TR", "hv" }, { "TR", "BApp", "hv" }, { "BApp", "B", "vh" },
-			{ "TS", "MidT", "hv" }, { "MidT", "MidCT", "hv" }, { "MidCT", "CTS", "hv" },
-			{ "MidCT", "ACon", "hv" }, { "ACon", "A", "hv" },
-			{ "CTS", "ACon", "hv" },
-			{ "CTS", "BCon", "hv" }, { "BCon", "B", "hv" },
-			{ "MidCT", "B", "hv" },
+			{ "TS", "TL", "hv", w = 9 }, { "TL", "AApp", "hv", w = 9 }, { "AApp", "A", "vh", w = 9 },
+			{ "TS", "TR", "hv", w = 9 }, { "TR", "BApp", "hv", w = 8, kind = "in" }, { "BApp", "B", "vh", w = 8, kind = "in" },
+			{ "TS", "MidT", "vh", w = 10 }, { "MidT", "Antenna", "vh", w = 9 }, { "Antenna", "MidCT", "vh", w = 8 },
+			{ "MidCT", "CTS", "vh", w = 9, kind = "in" },
+			{ "Antenna", "AIce", "hv", w = 7 }, { "AIce", "A", "vh", w = 8 },
+			{ "TR", "BTun", "vh", w = 6, kind = "in" }, { "BTun", "B", "vh", w = 6, kind = "in" },
+			{ "MidCT", "B", "hv", w = 7, kind = "in" },
+			{ "CTS", "ACon", "hv" }, { "ACon", "A", "hv" },
+			{ "CTS", "BCon", "hv", kind = "in" }, { "BCon", "B", "hv", kind = "in" },
 		},
-		def = { AAnchor = "A", ARotator = "ACon", Mid = "MidCT", BRotator = "BCon", BAnchor = "B" },
+		props = {
+			{ t = "snow", 2, 2, 12, 10, under = true }, { t = "snow", 88, 86, 98, 96, under = true },
+			{ t = "snow", 30, 70, 40, 78, under = true }, { t = "snow", 60, 72, 68, 80, under = true },
+			{ t = "water", 26, 50, 32, 56, c = "ice", under = true },
+			{ t = "rock", 31, 41, 34, 44, c = "ice" }, { t = "rock", 36, 46, 38, 48, c = "ice" },
+			{ t = "pillar", 51, 50, 53, 52 },
+			{ t = "glow", 47, 46, 57, 56, c = "blue" },
+			{ t = "box", 13, 18, 17, 21, c = "metal" }, { t = "box", 25, 28, 29, 31, c = "blue" },
+			{ t = "box", 75, 18, 79, 21, c = "metal" }, { t = "box", 84, 27, 88, 30, c = "metal" },
+			{ t = "box", 20, 81, 24, 84, c = "orange" }, { t = "box", 78, 86, 81, 88, c = "orange" },
+			{ t = "lamp", 49, 29, 51, 31 }, { t = "lamp", 65, 56, 67, 58 },
+		},
+		def = { AAnchor = "A", ARotator = "AIce", Mid = "MidCT", BRotator = "BTun", BAnchor = "B" },
 	},
+	-----------------------------------------------------------------
 	{
 		id = "metro",
+		tBias = 0.05, -- поправка баланса атаки (подобрана прогонами движка)
 		name = "Метро",
-		floor = { 190, 196, 182 },
-		wall = { 56, 66, 62 },
-		siteColor = { 230, 200, 70 },
+		theme = "Станция метро с путями через центр",
+		floor = { 178, 182, 188 },
+		floorIn = { 148, 152, 162 },
+		wall = { 40, 44, 54 },
+		siteColor = { 230, 96, 120 },
 		nodes = {
-			TS = { 50, 90, 26, 8, "Т-спавн" },
-			CTS = { 50, 10, 26, 8, "КТ-спавн" },
-			A = { 16, 26, 20, 20, "Плент A", site = "A" },
-			B = { 84, 28, 20, 20, "Плент B", site = "B" },
-			AApp = { 14, 62, 10, 10, "Платформа A" },
-			BApp = { 86, 64, 10, 10, "Платформа B" },
-			TL = { 28, 84, 8, 8, "Депо" },
-			TR = { 72, 84, 8, 8, "Касса" },
-			MidT = { 50, 70, 8, 8, "Турникеты" },
-			MidCT = { 50, 46, 12, 8, "Вестибюль" },
-			ALink = { 30, 48, 8, 8, "Переход A" },
-			BLink = { 70, 48, 8, 8, "Переход B" },
-			ACon = { 32, 12, 8, 8, "КТ к A" },
-			BCon = { 68, 12, 8, 8, "КТ к B" },
+			TS = { 50, 90, 28, 12, "Т-спавн" },
+			TL = { 24, 80, 12, 12, "Эскалатор", kind = "in" },
+			TR = { 76, 80, 12, 12, "Вестибюль", kind = "in" },
+			AApp = { 12, 63, 9, 14, "Тоннель A", kind = "in" },
+			BApp = { 88, 63, 9, 14, "Тоннель B", kind = "in" },
+			MidT = { 50, 72, 12, 9, "Переход", kind = "in" },
+			Tracks = { 50, 57, 76, 9, "Пути" },
+			ALink = { 23, 45, 9, 9, "Платформа A" },
+			BLink = { 77, 45, 9, 9, "Платформа B" },
+			MidCT = { 50, 37, 14, 12, "Касса", kind = "in" },
+			A = { 20, 24, 26, 19, "Плент A", site = "A" },
+			B = { 80, 24, 26, 19, "Плент B", site = "B", kind = "in" },
+			ACon = { 36, 13, 9, 9, "КТ к A", kind = "in" },
+			BCon = { 64, 13, 9, 9, "КТ к B", kind = "in" },
+			CTS = { 50, 9, 24, 12, "КТ-спавн", kind = "in" },
 		},
 		edges = {
-			{ "TS", "TL", "hv" }, { "TL", "AApp", "hv" }, { "AApp", "A", "vh" },
-			{ "TS", "TR", "hv" }, { "TR", "BApp", "hv" }, { "BApp", "B", "vh" },
-			{ "TS", "MidT", "vh" }, { "MidT", "MidCT", "vh" }, { "MidCT", "CTS", "vh" },
-			{ "MidCT", "ALink", "hv" }, { "ALink", "A", "vh" },
-			{ "MidCT", "BLink", "hv" }, { "BLink", "B", "vh" },
-			{ "AApp", "ALink", "vh" },
-			{ "CTS", "ACon", "hv" }, { "ACon", "A", "hv" },
-			{ "CTS", "BCon", "hv" }, { "BCon", "B", "hv" },
+			{ "TS", "TL", "hv", w = 9 }, { "TL", "AApp", "hv", w = 8, kind = "in" }, { "AApp", "A", "vh", w = 8 },
+			{ "TS", "TR", "hv", w = 9 }, { "TR", "BApp", "hv", w = 8, kind = "in" }, { "BApp", "B", "vh", w = 8 },
+			{ "TS", "MidT", "vh", w = 9 }, { "MidT", "Tracks", "vh", w = 8, kind = "in" }, { "Tracks", "MidCT", "vh", w = 8 },
+			{ "MidCT", "CTS", "vh", w = 9, kind = "in" },
+			{ "Tracks", "ALink", "hv", w = 8 }, { "ALink", "A", "vh", w = 8 },
+			{ "Tracks", "BLink", "hv", w = 8 }, { "BLink", "B", "vh", w = 8 },
+			{ "AApp", "Tracks", "hv", w = 7 }, { "BApp", "Tracks", "hv", w = 7 },
+			{ "CTS", "ACon", "hv", kind = "in" }, { "ACon", "A", "hv", kind = "in" },
+			{ "CTS", "BCon", "hv", kind = "in" }, { "BCon", "B", "hv", kind = "in" },
+		},
+		props = {
+			{ t = "rail", 18, 55, 82, 59 },
+			{ t = "pillar", 30, 48, 32, 50 }, { t = "pillar", 40, 48, 42, 50 }, { t = "pillar", 58, 48, 60, 50 },
+			{ t = "pillar", 68, 48, 70, 50 },
+			{ t = "box", 46, 40, 54, 42, c = "metal" },
+			{ t = "stairs", 20, 76, 28, 84 }, { t = "stairs", 72, 76, 80, 84 },
+			{ t = "box", 14, 20, 18, 23, c = "blue" }, { t = "box", 24, 27, 27, 30, c = "metal" },
+			{ t = "box", 76, 19, 80, 22, c = "metal" }, { t = "box", 84, 26, 88, 29, c = "blue" },
+			{ t = "lamp", 22, 44, 24, 46 }, { t = "lamp", 76, 44, 78, 46 }, { t = "lamp", 49, 70, 51, 72 },
+			{ t = "carpet", 46, 33, 54, 36, c = "blue" },
 		},
 		def = { AAnchor = "A", ARotator = "ALink", Mid = "MidCT", BRotator = "BLink", BAnchor = "B" },
 	},
+	-----------------------------------------------------------------
 	{
 		id = "temple",
+		tBias = 0.4, -- поправка баланса атаки (подобрана прогонами движка)
+		void = "jungle",
 		name = "Храм",
-		floor = { 200, 210, 172 },
-		wall = { 72, 96, 62 },
-		siteColor = { 220, 90, 80 },
+		theme = "Затерянный храм в джунглях",
+		floor = { 198, 190, 158 },
+		floorIn = { 150, 146, 122 },
+		wall = { 48, 74, 54 },
+		siteColor = { 226, 120, 70 },
 		nodes = {
-			TS = { 54, 90, 22, 10, "Т-спавн" },
-			CTS = { 46, 10, 22, 10, "КТ-спавн" },
-			A = { 20, 22, 22, 16, "Плент A", site = "A" },
-			B = { 80, 36, 20, 20, "Плент B", site = "B" },
-			AApp = { 20, 62, 12, 10, "Руины" },
-			BApp = { 78, 70, 12, 8, "Мост" },
-			TL = { 34, 84, 8, 8, "Джунгли" },
-			TR = { 74, 86, 6, 6, "Водопад" },
-			MidT = { 52, 64, 10, 10, "Алтарь" },
-			MidCT = { 50, 36, 10, 10, "Святилище" },
-			ACon = { 36, 20, 8, 8, "Галерея A" },
-			BCon = { 66, 22, 8, 8, "Галерея B" },
+			TS = { 50, 90, 28, 12, "Т-спавн" },
+			TL = { 26, 84, 12, 9, "Тропа" },
+			TR = { 74, 84, 12, 9, "Руины" },
+			AApp = { 12, 60, 12, 19, "Джунгли" },
+			A = { 22, 24, 26, 21, "Плент A", site = "A", extra = { { 8, 30, 12, 36 } } },
+			AStairs = { 34, 42, 9, 9, "Лестница A" },
+			MidT = { 50, 69, 12, 9, "Канал" },
+			Bridge = { 50, 54, 9, 9, "Мост" },
+			MidCT = { 50, 36, 17, 12, "Алтарь", kind = "in" },
+			BRuin = { 70, 48, 9, 9, "Колонны" },
+			BApp = { 86, 62, 12, 17, "Водопад" },
+			B = { 80, 24, 26, 21, "Плент B", site = "B" },
+			ACon = { 36, 14, 9, 9, "КТ к A", kind = "in" },
+			BCon = { 66, 14, 9, 9, "КТ к B" },
+			CTS = { 50, 9, 26, 12, "КТ-спавн", kind = "in" },
 		},
 		edges = {
-			{ "TS", "TL", "hv" }, { "TL", "AApp", "hv" }, { "AApp", "A", "vh" },
-			{ "TS", "TR", "hv" }, { "TR", "BApp", "hv" }, { "BApp", "B", "vh" },
-			{ "TS", "MidT", "hv" }, { "MidT", "MidCT", "hv" }, { "MidCT", "CTS", "hv" },
-			{ "MidCT", "ACon", "hv" }, { "ACon", "A", "hv" },
-			{ "CTS", "ACon", "hv" },
-			{ "MidCT", "BCon", "hv" }, { "BCon", "B", "hv" },
-			{ "CTS", "BCon", "hv" },
+			{ "TS", "TL", "hv", w = 9 }, { "TL", "AApp", "hv", w = 9 }, { "AApp", "A", "vh", w = 9 },
+			{ "TS", "TR", "hv", w = 9 }, { "TR", "BApp", "hv", w = 9 }, { "BApp", "B", "vh", w = 9 },
+			{ "TS", "MidT", "vh", w = 9 }, { "MidT", "Bridge", "vh", w = 7 }, { "Bridge", "MidCT", "vh", w = 8 },
+			{ "MidCT", "CTS", "vh", w = 9, kind = "in" },
+			{ "MidCT", "AStairs", "hv", w = 8 }, { "AStairs", "A", "vh", w = 8 },
+			{ "MidCT", "BRuin", "hv", w = 7 }, { "BRuin", "B", "vh", w = 8 },
+			{ "TR", "BRuin", "vh", w = 7 },
+			{ "TL", "AStairs", "vh", w = 6 },
+			{ "CTS", "ACon", "hv", kind = "in" }, { "ACon", "A", "hv" },
+			{ "CTS", "BCon", "hv" }, { "BCon", "B", "hv" },
 		},
-		def = { AAnchor = "A", ARotator = "ACon", Mid = "MidCT", BRotator = "BCon", BAnchor = "B" },
+		props = {
+			{ t = "water", 0, 50, 100, 58, under = true },
+			{ t = "water", 18, 20, 24, 26, c = "round" },
+			{ t = "planks", 47, 50, 53, 58 },
+			{ t = "planks", 23, 50, 29, 58 },
+			{ t = "tree", 2, 2, 12, 12, under = true }, { t = "tree", 88, 88, 98, 98, under = true },
+			{ t = "tree", 30, 64, 40, 74, under = true }, { t = "tree", 60, 64, 68, 74, under = true },
+			{ t = "tree", 90, 36, 98, 44, under = true }, { t = "tree", 2, 80, 8, 88, under = true },
+			{ t = "pillar", 67, 45, 69, 47 }, { t = "pillar", 71, 45, 73, 47 },
+			{ t = "pillar", 67, 49, 69, 51 }, { t = "pillar", 71, 49, 73, 51 },
+			{ t = "stairs", 31, 39, 37, 45 },
+			{ t = "plant", 12, 54, 15, 57 }, { t = "plant", 84, 70, 87, 73 }, { t = "plant", 24, 86, 27, 89 },
+			{ t = "box", 27, 27, 31, 30, c = "stone" }, { t = "box", 76, 19, 80, 22, c = "stone" },
+			{ t = "box", 84, 27, 88, 30, c = "stone" },
+			{ t = "glow", 46, 33, 54, 39, c = "gold" },
+		},
+		def = { AAnchor = "A", ARotator = "AStairs", Mid = "MidCT", BRotator = "BRuin", BAnchor = "B" },
 	},
 }
 
@@ -758,8 +926,14 @@ local function build(def)
 		id = def.id,
 		name = def.name,
 		floor = def.floor,
+		floorIn = def.floorIn or def.floor,
 		wall = def.wall,
 		siteColor = def.siteColor,
+		theme = def.theme,
+		void = def.void,
+		tBias = def.tBias or 0,
+		props = def.props or {},
+		extras = {},
 		def = def.def,
 		nodes = {},
 		nodeList = {},
@@ -770,13 +944,18 @@ local function build(def)
 		corridors = {},
 	}
 	for id, n in pairs(def.nodes) do
-		local node = { id = id, x = n[1], y = n[2], w = n[3], h = n[4], label = n[5], site = n.site }
+		local node = { id = id, x = n[1], y = n[2], w = n[3], h = n[4], label = n[5], site = n.site, kind = n.kind }
 		m.nodes[id] = node
 		m.nodeList[#m.nodeList + 1] = node
 		m.adj[id] = {}
 		local r = { x1 = node.x - node.w / 2, y1 = node.y - node.h / 2, x2 = node.x + node.w / 2, y2 = node.y + node.h / 2, site = node.site }
 		m.rects[#m.rects + 1] = r
-		m.rooms[#m.rooms + 1] = { x1 = r.x1, y1 = r.y1, x2 = r.x2, y2 = r.y2, site = node.site, label = node.label, id = id }
+		m.rooms[#m.rooms + 1] = { x1 = r.x1, y1 = r.y1, x2 = r.x2, y2 = r.y2, site = node.site, label = node.label, id = id, kind = n.kind }
+		for _, e in ipairs(n.extra or {}) do
+			local xr = { x1 = e[1], y1 = e[2], x2 = e[3], y2 = e[4], site = node.site, kind = n.kind, id = id }
+			m.rects[#m.rects + 1] = xr
+			m.extras[#m.extras + 1] = xr
+		end
 	end
 	table.sort(m.nodeList, function(a, b)
 		return a.id < b.id
@@ -794,7 +973,8 @@ local function build(def)
 		for i = 1, #pts - 1 do
 			local p, q = pts[i], pts[i + 1]
 			len = len + math.abs(q[1] - p[1]) + math.abs(q[2] - p[2])
-			local r = rectFromSegment(p[1], p[2], q[1], q[2], CORRIDOR)
+			local r = rectFromSegment(p[1], p[2], q[1], q[2], e.w or CORRIDOR)
+			r.kind = e.kind
 			m.rects[#m.rects + 1] = r
 			m.corridors[#m.corridors + 1] = r
 		end
@@ -957,10 +1137,14 @@ function Maps.renderData(id)
 		id = m.id,
 		name = m.name,
 		floor = m.floor,
+		floorIn = m.floorIn,
 		wall = m.wall,
 		siteColor = m.siteColor,
 		rooms = m.rooms,
 		corridors = m.corridors,
+		extras = m.extras,
+		props = m.props,
+		void = m.void,
 	}
 end
 
@@ -1566,6 +1750,9 @@ local function duelScore(rs, u, enemy, d, crossfire)
 	s = s + (u.fam - 50) / 30
 	s = s + (u.mood - 50) / 45 + (u.energy - 65) / 40
 	s = s + u.teamMod
+	if u.side == "T" then
+		s = s + (rs.map.tBias or 0) -- поправка баланса карты
+	end
 	s = s + (sk.gamesense - 10) * 0.08
 	if u.isIgl then
 		s = s - 0.5
@@ -1854,6 +2041,15 @@ local function thinkT(rs)
 					task.phase = "exec"
 					u.executing = true
 					u.speed = speedFor(u)
+					-- дым на подходе к пленту (для просмотра; на дуэли влияет через util)
+					if u.util > 0 and not rs.smoked then
+						rs.smoked = true
+						local sn = siteNode(rs, site)
+						local con = rs.map.nodes[site .. "Con"] or rs.map.nodes.CTS
+						local mid = rs.map.nodes.MidCT
+						addEvent(rs, { type = "smoke", x = Util.round(sn.x + (con.x - sn.x) * 0.45, 0.1), y = Util.round(sn.y + (con.y - sn.y) * 0.45, 0.1) })
+						addEvent(rs, { type = "smoke", x = Util.round(sn.x + (mid.x - sn.x) * 0.4, 0.1), y = Util.round(sn.y + (mid.y - sn.y) * 0.4, 0.1) })
+					end
 					if bomb.carrier == u then
 						goToPoint(rs, u, siteNode(rs, site).x, siteNode(rs, site).y)
 					else
@@ -12182,6 +12378,7 @@ end
 
 return Art
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000017"><Properties><string name="Name">MapRender</string><ProtectedString name="Source"><![CDATA[-- MapRender: отрисовка карты (вид сверху) в Frame с координатами 0..100
+-- Стиль: тёмные «крыши» между проходами, тени стен на полу, плитка, тематический декор.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Maps = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Maps"))
 
@@ -12192,72 +12389,328 @@ local function rgb(t, mul)
 	return Color3.fromRGB(math.clamp(t[1] * mul, 0, 255), math.clamp(t[2] * mul, 0, 255), math.clamp(t[3] * mul, 0, 255))
 end
 
-local function rect(parent, r, color, z, transparency)
+local function rect(parent, x1, y1, x2, y2, color, z, transparency)
 	local f = Instance.new("Frame")
 	f.BorderSizePixel = 0
 	f.BackgroundColor3 = color
 	f.BackgroundTransparency = transparency or 0
-	f.Position = UDim2.new(r.x1 / 100, 0, r.y1 / 100, 0)
-	f.Size = UDim2.new((r.x2 - r.x1) / 100, 0, (r.y2 - r.y1) / 100, 0)
+	f.Position = UDim2.new(x1 / 100, 0, y1 / 100, 0)
+	f.Size = UDim2.new((x2 - x1) / 100, 0, (y2 - y1) / 100, 0)
 	f.ZIndex = z or 1
 	f.Parent = parent
 	return f
 end
 
--- opts: { labels = bool, labelSize = number, baseZ = number }
+local function round(f, full)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = full and UDim.new(1, 0) or UDim.new(0, 3)
+	c.Parent = f
+	return f
+end
+
+local function stroke(f, color, th, tr)
+	local s = Instance.new("UIStroke")
+	s.Color = color
+	s.Thickness = th or 1
+	s.Transparency = tr or 0
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = f
+	return s
+end
+
+local function gradient(f, a, b, rot)
+	local g = Instance.new("UIGradient")
+	g.Color = ColorSequence.new(a, b)
+	g.Rotation = rot or 90
+	g.Parent = f
+	return g
+end
+
+local WHITE = Color3.new(1, 1, 1)
+local BOX = {
+	wood = { 176, 128, 76 },
+	metal = { 128, 138, 150 },
+	orange = { 214, 112, 44 },
+	blue = { 56, 108, 176 },
+	cloth = { 196, 64, 60 },
+	cloth2 = { 60, 140, 120 },
+	stone = { 150, 140, 120 },
+}
+
+-- декор
+local function drawProp(frame, p, z)
+	local x1, y1, x2, y2 = p[1], p[2], p[3], p[4]
+	local t = p.t
+	if t == "water" then
+		local col = p.c == "ice" and Color3.fromRGB(176, 220, 240) or Color3.fromRGB(52, 128, 168)
+		local f = rect(frame, x1, y1, x2, y2, col, z)
+		gradient(f, WHITE, Color3.fromRGB(190, 200, 210), 90)
+		if p.c == "round" then
+			round(f, true)
+			stroke(f, Color3.fromRGB(120, 110, 96), 2)
+		else
+			-- блики на воде
+			local w, h = x2 - x1, y2 - y1
+			for i = 1, 3 do
+				local yy = y1 + h * (i / 4)
+				local xx = x1 + w * ((i * 0.27) % 0.7)
+				rect(frame, xx, yy, math.min(x2, xx + w * 0.22), yy + 0.35, Color3.fromRGB(150, 210, 230), z + 1, 0.45)
+			end
+		end
+	elseif t == "tree" then
+		local f = round(rect(frame, x1, y1, x2, y2, Color3.fromRGB(46, 104, 52), z), true)
+		gradient(f, WHITE, Color3.fromRGB(150, 150, 150), 45)
+		local w = (x2 - x1) * 0.45
+		round(rect(frame, x1 + w * 0.3, y1 + w * 0.3, x1 + w * 1.3, y1 + w * 1.3, Color3.fromRGB(84, 150, 76), z + 1, 0.2), true)
+	elseif t == "plant" then
+		round(rect(frame, x1, y1, x2, y2, Color3.fromRGB(70, 140, 70), z), true)
+		round(rect(frame, x1 + 0.6, y1 + 0.6, x2 - 0.6, y2 - 0.6, Color3.fromRGB(110, 180, 90), z + 1), true)
+	elseif t == "snow" then
+		local f = round(rect(frame, x1, y1, x2, y2, Color3.fromRGB(236, 242, 248), z, 0.15), true)
+		gradient(f, WHITE, Color3.fromRGB(200, 214, 228), 60)
+	elseif t == "rock" then
+		local col = p.c == "ice" and Color3.fromRGB(200, 228, 240) or Color3.fromRGB(110, 106, 100)
+		local f = round(rect(frame, x1, y1, x2, y2, col, z), true)
+		gradient(f, WHITE, Color3.fromRGB(150, 150, 150), 45)
+	elseif t == "glow" then
+		local col = p.c == "blue" and Color3.fromRGB(90, 170, 240) or (p.c == "gold" and Color3.fromRGB(240, 200, 90) or Color3.fromRGB(236, 104, 30))
+		local f = rect(frame, x1, y1, x2, y2, col, z, p.under and 0 or 0.65)
+		if p.under then
+			gradient(f, Color3.fromRGB(255, 220, 120), Color3.fromRGB(200, 70, 20), 90)
+			local w, h = x2 - x1, y2 - y1
+			round(rect(frame, x1 + w * 0.2, y1 + h * 0.25, x2 - w * 0.2, y2 - h * 0.25, Color3.fromRGB(255, 200, 80), z + 1, 0.35), true)
+		else
+			round(f, true)
+		end
+	elseif t == "box" then
+		local base = BOX[p.c or "wood"] or BOX.wood
+		rect(frame, x1 + 0.4, y1 + 0.5, x2 + 0.4, y2 + 0.5, Color3.new(0, 0, 0), z, 0.65)
+		local f = rect(frame, x1, y1, x2, y2, rgb(base), z + 1)
+		gradient(f, WHITE, Color3.fromRGB(180, 180, 180), 45)
+		stroke(f, rgb(base, 0.55), 1)
+		local w, h = x2 - x1, y2 - y1
+		rect(frame, x1 + w * 0.2, y1 + h * 0.2, x2 - w * 0.2, y2 - h * 0.2, rgb(base, 1.15), z + 2, 0.55)
+	elseif t == "barrel" then
+		rect(frame, x1 + 0.3, y1 + 0.4, x2 + 0.3, y2 + 0.4, Color3.new(0, 0, 0), z, 0.65)
+		local f = round(rect(frame, x1, y1, x2, y2, Color3.fromRGB(70, 110, 150), z + 1), true)
+		stroke(f, Color3.fromRGB(40, 60, 84), 1)
+	elseif t == "pillar" then
+		rect(frame, x1 + 0.5, y1 + 0.7, x2 + 0.5, y2 + 0.7, Color3.new(0, 0, 0), z, 0.55)
+		local f = rect(frame, x1, y1, x2, y2, Color3.fromRGB(96, 92, 88), z + 1)
+		gradient(f, WHITE, Color3.fromRGB(160, 160, 160), 45)
+	elseif t == "lamp" then
+		round(rect(frame, x1 - 1.5, y1 - 1.5, x2 + 1.5, y2 + 1.5, Color3.fromRGB(255, 220, 140), z, 0.8), true)
+		round(rect(frame, x1, y1, x2, y2, Color3.fromRGB(255, 230, 160), z + 1), true)
+	elseif t == "carpet" then
+		local col = p.c == "blue" and Color3.fromRGB(60, 90, 160) or Color3.fromRGB(150, 50, 46)
+		local f = rect(frame, x1, y1, x2, y2, col, z, 0.35)
+		stroke(f, Color3.fromRGB(220, 180, 90), 1, 0.3)
+	elseif t == "stairs" or t == "planks" or t == "rail" then
+		local w, h = x2 - x1, y2 - y1
+		local horizontal = w >= h -- длинная сторона
+		local col = t == "planks" and (p.c == "metal" and Color3.fromRGB(120, 124, 130) or Color3.fromRGB(150, 116, 76)) or Color3.fromRGB(0, 0, 0)
+		if t == "planks" then
+			local f = rect(frame, x1, y1, x2, y2, col, z)
+			stroke(f, Color3.new(0, 0, 0), 1, 0.6)
+		end
+		if t == "rail" then
+			-- шпалы и рельсы
+			local n = math.floor((horizontal and w or h) / 1.6)
+			for i = 0, n do
+				local a = (horizontal and x1 or y1) + i * 1.6
+				if horizontal then
+					rect(frame, a, y1, a + 0.6, y2, Color3.fromRGB(96, 76, 60), z)
+				else
+					rect(frame, x1, a, x2, a + 0.6, Color3.fromRGB(96, 76, 60), z)
+				end
+			end
+			if horizontal then
+				rect(frame, x1, y1 + h * 0.22, x2, y1 + h * 0.22 + 0.4, Color3.fromRGB(200, 204, 210), z + 1)
+				rect(frame, x1, y2 - h * 0.22 - 0.4, x2, y2 - h * 0.22, Color3.fromRGB(200, 204, 210), z + 1)
+			else
+				rect(frame, x1 + w * 0.22, y1, x1 + w * 0.22 + 0.4, y2, Color3.fromRGB(200, 204, 210), z + 1)
+				rect(frame, x2 - w * 0.22 - 0.4, y1, x2 - w * 0.22, y2, Color3.fromRGB(200, 204, 210), z + 1)
+			end
+		else
+			-- ступени/доски поперёк длинной стороны
+			local step = t == "stairs" and 1.2 or 1.4
+			local len = horizontal and w or h
+			local n = math.floor(len / step)
+			for i = 1, n do
+				local a = (horizontal and x1 or y1) + i * step
+				if horizontal then
+					rect(frame, a, y1, a + 0.25, y2, Color3.new(0, 0, 0), z + 1, 0.7)
+				else
+					rect(frame, x1, a, x2, a + 0.25, Color3.new(0, 0, 0), z + 1, 0.7)
+				end
+			end
+		end
+	end
+end
+
+-- заполнение пустот между проходами по теме карты
+local function hash(s, i)
+	local h = i * 7919
+	for k = 1, #s do
+		h = (h * 31 + string.byte(s, k)) % 1000003
+	end
+	return h
+end
+
+local function drawVoid(frame, m, z)
+	local style = m.void or "roof"
+	local cell = 10
+	for gx = 0, 9 do
+		for gy = 0, 9 do
+			local h = hash(m.id, gx * 10 + gy)
+			local x1, y1 = gx * cell, gy * cell
+			if style == "roof" then
+				local mul = 0.9 + (h % 25) / 100
+				local f = rect(frame, x1 + 0.7, y1 + 0.7, x1 + cell - 0.7, y1 + cell - 0.7, rgb(m.wall, mul), z)
+				if h % 3 == 0 then
+					-- конёк крыши
+					rect(frame, x1 + 0.7, y1 + cell / 2 - 0.2, x1 + cell - 0.7, y1 + cell / 2 + 0.2, rgb(m.wall, mul * 1.15), z + 1)
+				elseif h % 3 == 1 then
+					rect(frame, x1 + 2.5, y1 + 2.5, x1 + 4.5, y1 + 4.5, rgb(m.wall, mul * 0.8), z + 1)
+				end
+				f.BackgroundTransparency = 0.1
+			elseif style == "sand" then
+				local r = 3 + h % 4
+				local cx, cy = x1 + 2 + (h % 6), y1 + 2 + (h % 5)
+				round(rect(frame, cx, cy, cx + r * 1.6, cy + r, rgb(m.wall, 1.12), z, 0.35), true)
+			elseif style == "jungle" then
+				local r = 4 + h % 5
+				local cx, cy = x1 + (h % 5), y1 + (h % 4)
+				local f = round(rect(frame, cx, cy, cx + r, cy + r, Color3.fromRGB(38 + h % 20, 86 + h % 30, 44), z), true)
+				gradient(f, WHITE, Color3.fromRGB(150, 150, 150), 45)
+			elseif style == "snow" then
+				local r = 3 + h % 5
+				local cx, cy = x1 + 1 + (h % 6), y1 + 1 + (h % 5)
+				round(rect(frame, cx, cy, cx + r * 1.4, cy + r, Color3.fromRGB(214, 226, 238), z, 0.25), true)
+			end
+		end
+	end
+end
+
+-- opts: { labels = bool, labelSize = number, baseZ = number, siteSize = number, detail = bool }
 function MapRender.draw(frame, mapId, opts)
 	opts = opts or {}
 	local z = opts.baseZ or 1
 	local m = Maps.get(mapId)
+	local detail = opts.detail ~= false
 	frame.BackgroundColor3 = rgb(m.wall)
 	frame.BackgroundTransparency = 0
 	frame.ClipsDescendants = true
-	-- тени стен
-	for _, r in ipairs(m.corridors) do
-		rect(frame, { x1 = r.x1 + 0.6, y1 = r.y1 + 0.8, x2 = r.x2 + 0.6, y2 = r.y2 + 0.8 }, rgb(m.wall, 0.75), z)
+	-- фон: «крыши» с лёгким градиентом
+	local bg = rect(frame, 0, 0, 100, 100, rgb(m.wall), z)
+	gradient(bg, WHITE, Color3.fromRGB(170, 170, 170), 45)
+	if detail then
+		drawVoid(frame, m, z + 1)
 	end
-	for _, r in ipairs(m.rooms) do
-		rect(frame, { x1 = r.x1 + 0.6, y1 = r.y1 + 0.8, x2 = r.x2 + 0.6, y2 = r.y2 + 0.8 }, rgb(m.wall, 0.75), z)
-	end
-	for _, r in ipairs(m.corridors) do
-		rect(frame, r, rgb(m.floor, 0.94), z + 1)
-	end
-	for _, r in ipairs(m.rooms) do
-		local col = rgb(m.floor)
-		if r.id == "TS" then
-			col = rgb(m.floor, 1.0):Lerp(Color3.fromRGB(232, 150, 40), 0.12)
-		elseif r.id == "CTS" then
-			col = rgb(m.floor, 1.0):Lerp(Color3.fromRGB(70, 130, 220), 0.12)
+	-- декор под полом (вода, деревья, лава)
+	for _, p in ipairs(m.props) do
+		if p.under then
+			drawProp(frame, p, z + 1)
 		end
-		local f = rect(frame, r, col, z + 2)
+	end
+	local floors = {}
+	for _, r in ipairs(m.corridors) do
+		floors[#floors + 1] = r
+	end
+	for _, r in ipairs(m.extras) do
+		floors[#floors + 1] = r
+	end
+	for _, r in ipairs(m.rooms) do
+		floors[#floors + 1] = r
+	end
+	-- контур стен (чуть шире пола) и тень стен на полу
+	local edge = rgb(m.wall, 0.6)
+	for _, r in ipairs(floors) do
+		rect(frame, r.x1 - 0.5, r.y1 - 0.5, r.x2 + 0.5, r.y2 + 0.5, edge, z + 3)
+	end
+	local shade = rgb(m.floor, 0.68)
+	for _, r in ipairs(floors) do
+		rect(frame, r.x1, r.y1, r.x2, r.y2, r.kind == "in" and rgb(m.floorIn, 0.7) or shade, z + 4)
+	end
+	-- пол (сдвиг даёт тень от стен сверху и слева)
+	local SH = 1.1
+	local roomFrames = {}
+	for _, r in ipairs(floors) do
+		local col = r.kind == "in" and rgb(m.floorIn) or rgb(m.floor)
+		if r.id == "TS" then
+			col = col:Lerp(Color3.fromRGB(232, 150, 40), 0.16)
+		elseif r.id == "CTS" then
+			col = col:Lerp(Color3.fromRGB(70, 130, 220), 0.16)
+		end
+		local f = rect(frame, r.x1 + SH * 0.7, r.y1 + SH, r.x2, r.y2, col, z + 5)
+		if r.label then
+			roomFrames[#roomFrames + 1] = { f = f, r = r }
+		end
+	end
+	-- плитка на открытых площадках
+	if detail then
+		local line = rgb(m.floor, 0.82)
+		for _, rf in ipairs(roomFrames) do
+			local r = rf.r
+			if r.kind ~= "in" and not r.site and (r.x2 - r.x1) >= 10 then
+				local x = math.ceil(r.x1 / 5) * 5
+				while x < r.x2 - 1 do
+					rect(frame, x, r.y1 + SH, x + 0.18, r.y2, line, z + 6, 0.55)
+					x = x + 5
+				end
+				local y = math.ceil(r.y1 / 5) * 5
+				while y < r.y2 - 1 do
+					rect(frame, r.x1 + SH, y, r.x2, y + 0.18, line, z + 6, 0.55)
+					y = y + 5
+				end
+			end
+		end
+	end
+	-- пленты
+	for _, r in ipairs(m.rooms) do
 		if r.site then
-			local inner = rect(frame, { x1 = r.x1 + 1, y1 = r.y1 + 1, x2 = r.x2 - 1, y2 = r.y2 - 1 }, rgb(m.siteColor), z + 2, 0.82)
+			local inner = rect(frame, r.x1 + 1.6, r.y1 + 1.8, r.x2 - 1, r.y2 - 1, rgb(m.siteColor), z + 6, 0.8)
+			stroke(inner, rgb(m.siteColor), 2, 0.15)
 			local lbl = Instance.new("TextLabel")
 			lbl.BackgroundTransparency = 1
 			lbl.Size = UDim2.new(1, 0, 1, 0)
 			lbl.Text = r.site
-			lbl.Font = Enum.Font.GothamBold
+			lbl.Font = Enum.Font.GothamBlack
 			lbl.TextScaled = true
 			lbl.TextColor3 = rgb(m.siteColor)
-			lbl.TextTransparency = 0.35
-			lbl.ZIndex = z + 3
+			lbl.TextTransparency = 0.25
+			lbl.ZIndex = z + 9
 			lbl.Parent = inner
 			local c = Instance.new("UITextSizeConstraint")
 			c.MaxTextSize = opts.siteSize or 48
 			c.Parent = lbl
 		end
-		if opts.labels and not r.site then
-			local lbl = Instance.new("TextLabel")
-			lbl.BackgroundTransparency = 1
-			lbl.Size = UDim2.new(1, 0, 1, 0)
-			lbl.Text = r.label or ""
-			lbl.Font = Enum.Font.Gotham
-			lbl.TextSize = opts.labelSize or 10
-			lbl.TextColor3 = rgb(m.wall, 0.9)
-			lbl.TextTransparency = 0.3
-			lbl.TextWrapped = true
-			lbl.ZIndex = z + 3
-			lbl.Parent = f
+	end
+	-- декор на полу
+	if detail then
+		for _, p in ipairs(m.props) do
+			if not p.under then
+				drawProp(frame, p, z + 7)
+			end
+		end
+	end
+	-- подписи зон
+	if opts.labels then
+		for _, rf in ipairs(roomFrames) do
+			local r = rf.r
+			if not r.site and r.label then
+				local lbl = Instance.new("TextLabel")
+				lbl.BackgroundTransparency = 1
+				lbl.Size = UDim2.new(1, 0, 1, 0)
+				lbl.Text = r.label
+				lbl.Font = Enum.Font.GothamBold
+				lbl.TextSize = opts.labelSize or 10
+				lbl.TextColor3 = rgb(m.wall, 0.8)
+				lbl.TextTransparency = 0.25
+				lbl.TextWrapped = true
+				lbl.ZIndex = z + 10
+				lbl.Parent = rf.f
+			end
 		end
 	end
 	return m
@@ -13081,7 +13534,8 @@ return function(App, root, args)
 	end
 	UI.text(wn, "💡 " .. (data.tip or ""), UDim2.new(0, 8, 1, -32), UDim2.new(1, -16, 0, 28), { TextSize = 10, TextColor3 = C.sub, TextWrapped = true, TextTruncate = Enum.TextTruncate.None })
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001D"><Properties><string name="Name">Match</string><ProtectedString name="Source"><![CDATA[-- Match: просмотр матча в реальном времени (вид сверху)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001D"><Properties><string name="Name">Match</string><ProtectedString name="Source"><![CDATA[-- Match: просмотр матча в реальном времени — карта во весь экран, карточки игроков снизу,
+-- реплики капитана и лента событий слева, ход карты справа
 local RunService = game:GetService("RunService")
 
 return function(App, root)
@@ -13098,10 +13552,16 @@ return function(App, root)
 	end
 	App.setChrome(false)
 
-	local MAPPX = 580
+	local TOP = 36
+	local MAPPX = 556
+	local MAPX = math.floor((1280 - MAPPX) / 2)
+	local CARDY = TOP + MAPPX + 2
 	local S = MAPPX / 100
+	local CEN = Enum.TextXAlignment.Center
+	local RIGHT = Enum.TextXAlignment.Right
 	local WEAPON_SHORT = { pistol = "Пистолет", deagle = "Тяж. пист.", smg = "ПП", rifleT = "Винтовка", rifleCT = "Карабин", sniper = "Снайперка" }
-	local REASON = { elim = "все противники уничтожены", bomb = "бомба взорвана", defuse = "бомба обезврежена", time = "время вышло" }
+	local WEAPON_COST = { pistol = 200, deagle = 700, smg = 1250, rifleT = 2700, rifleCT = 2900, sniper = 4750 }
+	local REASON = { elim = "все противники уничтожены", bomb = "бомба взорвалась", defuse = "бомба обезврежена", time = "время вышло" }
 
 	local calls = { t = "auto", ct = "auto", buy = "auto" }
 	local nextCall = nil -- установка на один раунд
@@ -13148,73 +13608,106 @@ return function(App, root)
 	local roundOver = false
 	local mapDone = info.finished
 	local history = {}
+	local lastBoard = info.board
+
+	local function sideColor(slot)
+		local team = slot <= 5 and 1 or 2
+		return sides[team] == "T" and C.T or C.CT
+	end
+	local function nick(slot)
+		local team = slot <= 5 and 1 or 2
+		return info.players[team][slot <= 5 and slot or slot - 5].nick
+	end
+	local function pid(slot)
+		local team = slot <= 5 and 1 or 2
+		return info.players[team][slot <= 5 and slot or slot - 5].id
+	end
+
+	-- фон
+	local bgFill = UI.frame(root, UDim2.new(), UDim2.new(1, 0, 1, 0), C.bg)
+	bgFill.ZIndex = 0
 
 	---------------------------------------------------------------------
 	-- Верхняя панель
 	---------------------------------------------------------------------
-	local top = UI.frame(root, UDim2.new(), UDim2.new(1, 0, 0, 46), C.bg2)
-	local scoreBox = UI.frame(top, UDim2.new(0.5, -170, 0, 3), UDim2.new(0, 340, 0, 40), C.panel)
-	UI.corner(scoreBox, 4)
-	local leftName = UI.text(scoreBox, info.teams[1].short, UDim2.new(0, 8, 0, 0), UDim2.new(0, 90, 1, 0), { Font = UI.BOLD, TextSize = 16 })
-	local leftScore = UI.text(scoreBox, "0", UDim2.new(0, 100, 0, 0), UDim2.new(0, 40, 1, 0), { Font = UI.BOLD, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Center })
-	local midLbl = UI.text(scoreBox, "РАУНД 1", UDim2.new(0, 140, 0, 2), UDim2.new(0, 60, 0, 18), { TextSize = 10, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Center })
-	local timerLbl = UI.text(scoreBox, "1:55", UDim2.new(0, 140, 0, 18), UDim2.new(0, 60, 0, 20), { Font = UI.BOLD, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Center })
-	local rightScore = UI.text(scoreBox, "0", UDim2.new(0, 200, 0, 0), UDim2.new(0, 40, 1, 0), { Font = UI.BOLD, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Center })
-	local rightName = UI.text(scoreBox, info.teams[2].short, UDim2.new(0, 242, 0, 0), UDim2.new(0, 90, 1, 0), { Font = UI.BOLD, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Right })
-	UI.text(top, "ШАНС НА КАРТЕ", UDim2.new(0.5, 176, 0, 4), UDim2.new(0, 100, 0, 14), { TextSize = 9, TextColor3 = C.sub })
-	local probLbl = UI.text(top, "—", UDim2.new(0.5, 176, 0, 18), UDim2.new(0, 100, 0, 22), { TextSize = 16, Font = UI.BOLD })
-	local function setProb(p)
-		if p then
-			probLbl.Text = math.floor(p * 100 + 0.5) .. "%"
-			probLbl.TextColor3 = p >= 0.5 and C.green or C.red
-		end
+	local top = UI.frame(root, UDim2.new(), UDim2.new(1, 0, 0, TOP), C.bg2)
+	top.ZIndex = 20
+	local function topBtn(text, x, w, fn)
+		local b = UI.button(top, text, UDim2.new(0, x, 0, 4), UDim2.new(0, w, 0, TOP - 8), C.panel2, fn, { TextSize = 11 })
+		b.ZIndex = 21
+		return b
 	end
-	UI.text(top, info.mapName .. " · " .. info.mapIndex .. "/" .. info.bo .. " · " .. info.seriesScore[1] .. ":" .. info.seriesScore[2], UDim2.new(0, 10, 0, 4), UDim2.new(0, 122, 0, 18), { TextSize = 11, TextColor3 = C.sub })
-
+	topBtn("📊 Обзор", 6, 84, function()
+		App.matchOverview()
+	end)
+	topBtn("📣 Установка", 94, 98, function()
+		App.matchTalk("Установка на раунд", true, true)
+	end)
 	local timeoutBtn
 	local function timeoutText()
-		return "Тайм-аут (" .. tostring(info.board.teams[1].timeouts) .. ")"
+		return "⏳ Тайм-аут (" .. tostring(info.board.teams[1].timeouts) .. ")"
 	end
-	timeoutBtn = UI.button(top, timeoutText(), UDim2.new(0, 10, 0, 22), UDim2.new(0, 120, 0, 20), C.panel2, function()
+	timeoutBtn = topBtn(timeoutText(), 196, 104, function()
 		local r = App.call("timeout")
 		if r and r.ok then
 			info.board.teams[1].timeouts = r.left
 			timeoutBtn.Text = timeoutText()
-			App.matchLog("Тайм-аут! Команда перегруппировалась (бонус на 2 раунда)", C.yellow)
+			App.matchEvent("⏳ Тайм-аут! Команда перегруппировалась", C.yellow)
 			App.matchTalk("Тайм-аут", true)
 		elseif r then
 			UI.toast(r.err or "Нельзя", C.red)
 		end
-	end, { TextSize = 11 })
-	local tOpts, ctOpts, bOpts = {}, {}, {}
-	for _, o in ipairs(Config.T_CALLS) do
-		tOpts[#tOpts + 1] = { id = o.id, name = "Атака: " .. o.name }
-	end
-	for _, o in ipairs(Config.CT_CALLS) do
-		ctOpts[#ctOpts + 1] = { id = o.id, name = "Защита: " .. o.name }
-	end
-	for _, o in ipairs(Config.BUY_CALLS) do
-		bOpts[#bOpts + 1] = { id = o.id, name = o.name }
-	end
-	local tDrop = UI.dropdown(top, tOpts, calls.t, function(v)
-		calls.t = v
-	end, UDim2.new(0, 136, 0, 22), UDim2.new(0, 160, 0, 20), { TextSize = 10 })
-	local ctDrop = UI.dropdown(top, ctOpts, calls.ct, function(v)
-		calls.ct = v
-	end, UDim2.new(0, 300, 0, 22), UDim2.new(0, 160, 0, 20), { TextSize = 10 })
-	UI.dropdown(top, bOpts, calls.buy, function(v)
-		calls.buy = v
-	end, UDim2.new(0, 300, 0, 2), UDim2.new(0, 160, 0, 18), { TextSize = 10 })
-
+	end)
+	-- быстрые указания: выпадающая панель
+	local quickPanel = nil
+	topBtn("⚙ Указания ▾", 304, 104, function()
+		if quickPanel and quickPanel.Parent then
+			quickPanel:Destroy()
+			quickPanel = nil
+			return
+		end
+		quickPanel = UI.frame(root, UDim2.new(0, 304, 0, TOP), UDim2.new(0, 250, 0, 186), C.panel)
+		quickPanel.ZIndex = 40
+		UI.corner(quickPanel, 4)
+		UI.stroke(quickPanel, C.line)
+		UI.text(quickPanel, "Действуют со следующего раунда до отмены", UDim2.new(0, 10, 0, 6), UDim2.new(1, -20, 0, 28), { TextSize = 10, TextColor3 = C.sub, TextWrapped = true, ZIndex = 41 })
+		local function opts(list, prefix)
+			local r = {}
+			for _, o in ipairs(list) do
+				r[#r + 1] = { id = o.id, name = prefix .. o.name }
+			end
+			return r
+		end
+		local labels = { { "АТАКА", Config.T_CALLS, "t", "" }, { "ЗАЩИТА", Config.CT_CALLS, "ct", "" }, { "ЗАКУПКА", Config.BUY_CALLS, "buy", "" } }
+		for i, l in ipairs(labels) do
+			local y = 36 + (i - 1) * 48
+			UI.text(quickPanel, l[1], UDim2.new(0, 10, 0, y), UDim2.new(1, -20, 0, 14), { TextSize = 9, TextColor3 = C.sub, ZIndex = 41 })
+			local dd = UI.dropdown(quickPanel, opts(l[2], l[4]), calls[l[3]], function(v)
+				calls[l[3]] = v
+			end, UDim2.new(0, 10, 0, y + 15), UDim2.new(1, -20, 0, 26), { TextSize = 11 })
+			dd.ZIndex = 42
+		end
+	end)
+	-- счёт
+	local scoreBox = UI.frame(top, UDim2.new(0.5, -170, 0, 2), UDim2.new(0, 340, 0, TOP - 4), C.panel)
+	scoreBox.ZIndex = 21
+	UI.corner(scoreBox, 4)
+	local leftName = UI.text(scoreBox, info.teams[1].short, UDim2.new(0, 10, 0, 0), UDim2.new(0, 90, 1, 0), { Font = UI.BOLD, TextSize = 15, ZIndex = 22 })
+	local leftScore = UI.text(scoreBox, "0", UDim2.new(0, 98, 0, 0), UDim2.new(0, 40, 1, 0), { Font = UI.BOLD, TextSize = 22, TextXAlignment = CEN, ZIndex = 22 })
+	local midLbl = UI.text(scoreBox, "РАУНД 1", UDim2.new(0, 138, 0, 1), UDim2.new(0, 64, 0, 14), { TextSize = 9, TextColor3 = C.sub, TextXAlignment = CEN, ZIndex = 22 })
+	local timerLbl = UI.text(scoreBox, "1:55", UDim2.new(0, 138, 0, 13), UDim2.new(0, 64, 0, 18), { Font = UI.BOLD, TextSize = 14, TextXAlignment = CEN, ZIndex = 22 })
+	local rightScore = UI.text(scoreBox, "0", UDim2.new(0, 202, 0, 0), UDim2.new(0, 40, 1, 0), { Font = UI.BOLD, TextSize = 22, TextXAlignment = CEN, ZIndex = 22 })
+	local rightName = UI.text(scoreBox, info.teams[2].short, UDim2.new(0, 240, 0, 0), UDim2.new(0, 90, 1, 0), { Font = UI.BOLD, TextSize = 15, TextXAlignment = RIGHT, ZIndex = 22 })
+	-- скорость
 	local speedBtns = {}
 	local function renderSpeed()
 		for v, b in pairs(speedBtns) do
 			b.BackgroundColor3 = ((v == 0 and paused) or (v == speed and not paused)) and C.blue or C.panel2
 		end
 	end
-	local sx = 1280 - 352
+	local sx = 1280 - 6 - 96 - 6 * 38
 	for _, v in ipairs({ 0, 1, 2, 4, 8, 16 }) do
-		speedBtns[v] = UI.button(top, v == 0 and "❚❚" or (v .. "x"), UDim2.new(0, sx, 0, 8), UDim2.new(0, 40, 0, 30), C.panel2, function()
+		local b = UI.button(top, v == 0 and "❚❚" or (v .. "x"), UDim2.new(0, sx, 0, 4), UDim2.new(0, 36, 0, TOP - 8), C.panel2, function()
 			if v == 0 then
 				paused = not paused
 			else
@@ -13222,37 +13715,30 @@ return function(App, root)
 				paused = false
 			end
 			renderSpeed()
-		end, { TextSize = 12 })
-		sx = sx + 42
+		end, { TextSize = 11 })
+		b.ZIndex = 21
+		speedBtns[v] = b
+		sx = sx + 38
 	end
-	local simBtn = UI.button(top, "Досимулировать", UDim2.new(1, -96, 0, 8), UDim2.new(0, 90, 0, 30), C.orange, nil, { TextSize = 10 })
-	UI.button(top, "📊 Обзор", UDim2.new(0, 136, 0, 2), UDim2.new(0, 78, 0, 18), C.panel2, function()
-		App.matchOverview()
-	end, { TextSize = 10 })
-	UI.button(top, "📣 Установка", UDim2.new(0, 218, 0, 2), UDim2.new(0, 78, 0, 18), C.panel2, function()
-		App.matchTalk("Установка на раунд", true, true)
-	end, { TextSize = 10 })
+	local simBtn = UI.button(top, "Досимулировать", UDim2.new(1, -100, 0, 4), UDim2.new(0, 94, 0, TOP - 8), C.orange, nil, { TextSize = 10 })
+	simBtn.ZIndex = 21
 	renderSpeed()
 
 	---------------------------------------------------------------------
 	-- Карта
 	---------------------------------------------------------------------
-	local mapFrame = UI.frame(root, UDim2.new(0, 350, 0, 52), UDim2.new(0, MAPPX, 0, MAPPX), C.bg)
-	MapRender.draw(mapFrame, info.mapId, { labels = true, labelSize = 9, siteSize = 60 })
+	local mapFrame = UI.frame(root, UDim2.new(0, MAPX, 0, TOP), UDim2.new(0, MAPPX, 0, MAPPX), C.bg)
+	MapRender.draw(mapFrame, info.mapId, { labels = true, labelSize = 9, siteSize = 56 })
 	local fx = UI.frame(mapFrame, UDim2.new(), UDim2.new(1, 0, 1, 0))
-	fx.ZIndex = 8
-	local banner = UI.frame(mapFrame, UDim2.new(0, 40, 0.5, -36), UDim2.new(1, -80, 0, 72), Color3.new(0, 0, 0))
-	banner.BackgroundTransparency = 0.25
-	banner.ZIndex = 30
+	fx.ZIndex = 18
+	local marks = UI.frame(mapFrame, UDim2.new(), UDim2.new(1, 0, 1, 0)) -- кровь, дым, гильзы
+	marks.ZIndex = 17
+	local banner = UI.frame(mapFrame, UDim2.new(0.5, -150, 0.5, -40), UDim2.new(0, 300, 0, 80), C.panel)
+	banner.ZIndex = 40
 	banner.Visible = false
-	UI.corner(banner, 6)
-	local bannerTitle = UI.text(banner, "", UDim2.new(0, 10, 0, 8), UDim2.new(1, -20, 0, 30), { Font = UI.BOLD, TextSize = 22, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 31 })
-	local bannerSub = UI.text(banner, "", UDim2.new(0, 10, 0, 40), UDim2.new(1, -20, 0, 22), { TextSize = 14, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.sub, ZIndex = 31 })
-
-	local function sideColor(slot)
-		local team = slot <= 5 and 1 or 2
-		return sides[team] == "T" and C.T or C.CT
-	end
+	UI.corner(banner, 4)
+	local bannerTitle = UI.text(banner, "", UDim2.new(0, 10, 0, 12), UDim2.new(1, -20, 0, 28), { Font = UI.BOLD, TextSize = 20, TextXAlignment = CEN, ZIndex = 41 })
+	local bannerSub = UI.text(banner, "", UDim2.new(0, 10, 0, 44), UDim2.new(1, -20, 0, 22), { TextSize = 13, TextXAlignment = CEN, ZIndex = 41 })
 
 	local dots = {}
 	for slot = 1, 10 do
@@ -13261,162 +13747,242 @@ return function(App, root)
 		local pinfo = info.players[team][pi]
 		local dot = UI.frame(mapFrame, UDim2.new(0, 0, 0, 0), UDim2.new(0, 14, 0, 14), sideColor(slot))
 		dot.AnchorPoint = Vector2.new(0.5, 0.5)
-		dot.ZIndex = 12
+		dot.ZIndex = 22
 		UI.corner(dot, 7)
-		if team == 1 then
-			UI.stroke(dot, Color3.new(1, 1, 1), 2)
-		else
-			UI.stroke(dot, Color3.fromRGB(30, 30, 30), 1)
-		end
-		local name = UI.text(mapFrame, pinfo.nick, UDim2.new(), UDim2.new(0, 90, 0, 12), { TextSize = 10, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.4, ZIndex = 13 })
+		UI.stroke(dot, team == 1 and Color3.new(1, 1, 1) or Color3.fromRGB(30, 30, 30), team == 1 and 2 or 1)
+		local name = UI.text(mapFrame, pinfo.nick, UDim2.new(), UDim2.new(0, 90, 0, 12), { TextSize = 9, Font = UI.BOLD, TextXAlignment = CEN, TextStrokeTransparency = 0.4, ZIndex = 23 })
 		name.AnchorPoint = Vector2.new(0.5, 0)
 		local bombMark = UI.frame(dot, UDim2.new(1, -4, 0, -4), UDim2.new(0, 7, 0, 7), C.red)
-		bombMark.ZIndex = 14
+		bombMark.ZIndex = 24
 		bombMark.Visible = false
-		local bubble = UI.text(mapFrame, "", UDim2.new(), UDim2.new(0, 150, 0, 18), { TextSize = 10, BackgroundTransparency = 0.1, BackgroundColor3 = Color3.fromRGB(250, 250, 250), TextColor3 = Color3.fromRGB(20, 20, 20), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 15, Visible = false, AutomaticSize = Enum.AutomaticSize.X })
+		local bubble = UI.text(mapFrame, "", UDim2.new(), UDim2.new(0, 150, 0, 16), { TextSize = 9, BackgroundTransparency = 0.05, BackgroundColor3 = Color3.fromRGB(250, 250, 250), TextColor3 = Color3.fromRGB(20, 20, 20), TextXAlignment = CEN, ZIndex = 25, Visible = false, AutomaticSize = Enum.AutomaticSize.X })
 		bubble.AnchorPoint = Vector2.new(0.5, 1)
 		UI.corner(bubble, 3)
-		local status = UI.text(mapFrame, "", UDim2.new(), UDim2.new(0, 90, 0, 12), { TextSize = 9, TextColor3 = C.yellow, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 13, TextStrokeTransparency = 0.5 })
+		local status = UI.text(mapFrame, "", UDim2.new(), UDim2.new(0, 90, 0, 12), { TextSize = 9, TextColor3 = C.yellow, TextXAlignment = CEN, ZIndex = 23, TextStrokeTransparency = 0.5 })
 		status.AnchorPoint = Vector2.new(0.5, 0)
 		dots[slot] = { dot = dot, name = name, bomb = bombMark, bubble = bubble, bubbleUntil = 0, status = status, x = 50, y = 50 }
 	end
 	local bombIcon = UI.frame(mapFrame, UDim2.new(), UDim2.new(0, 10, 0, 10), C.red)
 	bombIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-	bombIcon.ZIndex = 11
+	bombIcon.ZIndex = 21
 	bombIcon.Visible = false
 	UI.stroke(bombIcon, Color3.new(1, 1, 1), 1)
 
 	---------------------------------------------------------------------
-	-- Карточки игроков
+	-- Слева: капитан и лента событий
 	---------------------------------------------------------------------
-	local cards = {}
-	local function makeCards(x, team)
-		local panel = UI.frame(root, UDim2.new(0, x, 0, 52), UDim2.new(0, 330, 0, MAPPX), C.panel)
-		UI.corner(panel, 4)
-		local hdr = UI.text(panel, info.teams[team].name, UDim2.new(0, 10, 0, 4), UDim2.new(1, -20, 0, 22), { Font = UI.BOLD, TextSize = 15 })
-		local sideLbl = UI.text(panel, "", UDim2.new(1, -60, 0, 4), UDim2.new(0, 50, 0, 22), { Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Right })
-		for pi = 1, 5 do
-			local slot = (team - 1) * 5 + pi
-			local y = 30 + (pi - 1) * 92
-			local card = UI.frame(panel, UDim2.new(0, 8, 0, y), UDim2.new(1, -16, 0, 86), C.panel2)
-			UI.corner(card, 4)
-			local stripe = UI.frame(card, UDim2.new(), UDim2.new(0, 4, 1, 0), sideColor(slot))
-			local nick = UI.text(card, info.players[team][pi].nick, UDim2.new(0, 12, 0, 4), UDim2.new(0, 160, 0, 20), { Font = UI.BOLD, TextSize = 14 })
-			local hpTxt = UI.text(card, "100", UDim2.new(1, -46, 0, 4), UDim2.new(0, 38, 0, 20), { Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Right })
-			local moodDot = UI.frame(card, UDim2.new(1, -110, 0, 8), UDim2.new(0, 10, 0, 10), C.yellow)
-			UI.corner(moodDot, 5)
-			local moodTxt = UI.text(card, "", UDim2.new(1, -96, 0, 4), UDim2.new(0, 50, 0, 18), { TextSize = 10, TextColor3 = C.sub })
-			local _, hpFill = UI.bar(card, 1, C.green, UDim2.new(0, 12, 0, 26), UDim2.new(1, -20, 0, 5))
-			local weapon = UI.text(card, "Пистолет", UDim2.new(0, 12, 0, 36), UDim2.new(0, 150, 0, 18), { TextSize = 12, TextColor3 = C.sub })
-			local money = UI.text(card, "$800", UDim2.new(1, -110, 0, 36), UDim2.new(0, 100, 0, 18), { TextSize = 12, TextColor3 = C.green, TextXAlignment = Enum.TextXAlignment.Right })
-			local kd = UI.text(card, "0 / 0 / 0", UDim2.new(0, 12, 0, 58), UDim2.new(0, 150, 0, 18), { TextSize = 12 })
-			local adr = UI.text(card, "ADR 0", UDim2.new(0, 160, 0, 58), UDim2.new(0, 80, 0, 18), { TextSize = 11, TextColor3 = C.sub })
-			local gear = UI.text(card, "", UDim2.new(1, -90, 0, 58), UDim2.new(0, 80, 0, 18), { TextSize = 11, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Right })
-			cards[slot] = { card = card, stripe = stripe, hpTxt = hpTxt, hpFill = hpFill, weapon = weapon, money = money, kd = kd, adr = adr, gear = gear, nick = nick, moodDot = moodDot, moodTxt = moodTxt }
+	local leftCol = UI.frame(root, UDim2.new(0, 8, 0, TOP + 6), UDim2.new(0, MAPX - 16, 0, MAPPX - 12))
+	local iglCard = UI.frame(leftCol, UDim2.new(), UDim2.new(1, 0, 0, 62), C.panel)
+	UI.corner(iglCard, 4)
+	local iglAvatarHolder = UI.frame(iglCard, UDim2.new(0, 6, 0, 6), UDim2.new(0, 50, 0, 50))
+	local iglName = UI.text(iglCard, "КАПИТАН", UDim2.new(0, 62, 0, 4), UDim2.new(1, -70, 0, 14), { TextSize = 9, TextColor3 = C.sub })
+	local iglText = UI.text(iglCard, "Ждём начала раунда", UDim2.new(0, 62, 0, 18), UDim2.new(1, -70, 0, 40), { TextSize = 12, Font = UI.BOLD, TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextYAlignment = Enum.TextYAlignment.Top })
+	local iglShown = nil
+	local function setIgl(slot, text)
+		if iglShown ~= slot then
+			UI.clear(iglAvatarHolder)
+			UI.avatar(iglAvatarHolder, pid(slot), UDim2.new(), 50)
+			iglShown = slot
 		end
-		local eco = UI.text(panel, "", UDim2.new(0, 10, 1, -24), UDim2.new(1, -20, 0, 20), { TextSize = 11, TextColor3 = C.sub })
-		return sideLbl, eco
+		iglName.Text = "КАПИТАН · " .. nick(slot)
+		iglText.Text = text
 	end
-	local side1Lbl, eco1 = makeCards(10, 1)
-	local side2Lbl, eco2 = makeCards(940, 2)
-
-	---------------------------------------------------------------------
-	-- Лента событий и история раундов
-	---------------------------------------------------------------------
-	local logPanel = UI.frame(root, UDim2.new(0, 10, 0, 640), UDim2.new(0, 760, 0, 74), C.panel)
-	UI.corner(logPanel, 4)
-	local logList = UI.scroll(logPanel, UDim2.new(0, 8, 0, 4), UDim2.new(1, -16, 1, -8), 0)
-	local logN = 0
-	function App.matchLog(text, color)
-		logN = logN + 1
-		local t = UI.text(logList, text, nil, UDim2.new(1, -8, 0, 16), { TextSize = 11, TextColor3 = color or C.text, LayoutOrder = -logN })
-		local items = logList:GetChildren()
-		if #items > 60 then
-			for _, ch in ipairs(items) do
-				if ch:IsA("TextLabel") and ch.LayoutOrder > -logN + 55 then
-					ch:Destroy()
-				end
-			end
-		end
-		return t
-	end
-	local histPanel = UI.frame(root, UDim2.new(0, 780, 0, 640), UDim2.new(0, 490, 0, 74), C.panel)
-	UI.corner(histPanel, 4)
-	UI.text(histPanel, "ИСТОРИЯ РАУНДОВ", UDim2.new(0, 10, 0, 2), UDim2.new(1, -20, 0, 16), { TextSize = 10, Font = UI.BOLD, TextColor3 = C.sub })
-	local histRow = UI.frame(histPanel, UDim2.new(0, 10, 0, 22), UDim2.new(1, -20, 0, 46))
-	local function renderHistory()
-		UI.clear(histRow)
-		for i, h in ipairs(history) do
-			local x = ((i - 1) % 24) * 19
-			local y = math.floor((i - 1) / 24) * 24
-			local f = UI.frame(histRow, UDim2.new(0, x, 0, y), UDim2.new(0, 16, 0, 20), h.win and (h.side == "T" and C.T or C.CT) or C.bg2)
-			UI.corner(f, 3)
-			UI.text(f, h.win and "✓" or "", UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 10, TextXAlignment = Enum.TextXAlignment.Center })
-		end
-	end
-
-	-- килфид
-	local feed = UI.frame(mapFrame, UDim2.new(1, -230, 0, 6), UDim2.new(0, 224, 0, 200))
-	feed.ZIndex = 20
-	UI.make("UIListLayout", { Padding = UDim.new(0, 2), HorizontalAlignment = Enum.HorizontalAlignment.Right, SortOrder = Enum.SortOrder.LayoutOrder, Parent = feed })
+	local feedList = UI.frame(leftCol, UDim2.new(0, 0, 0, 70), UDim2.new(1, 0, 1, -70))
+	feedList.ClipsDescendants = true
+	UI.make("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder, Parent = feedList })
 	local feedN = 0
-	local function addFeed(killer, victim, weapon, hs)
+	function App.matchEvent(text, color)
 		feedN = feedN + 1
-		local row = UI.frame(feed, nil, UDim2.new(0, 0, 0, 18), Color3.new(0, 0, 0))
-		row.BackgroundTransparency = 0.35
-		row.AutomaticSize = Enum.AutomaticSize.X
-		row.LayoutOrder = feedN
-		row.ZIndex = 21
-		UI.corner(row, 3)
-		local kn = info.players[killer <= 5 and 1 or 2][killer <= 5 and killer or killer - 5].nick
-		local vn = info.players[victim <= 5 and 1 or 2][victim <= 5 and victim or victim - 5].nick
-		local lbl = UI.make("TextLabel", {
-			BackgroundTransparency = 1,
-			AutomaticSize = Enum.AutomaticSize.X,
-			Size = UDim2.new(0, 0, 1, 0),
+		local chip = UI.make("TextLabel", {
+			BackgroundColor3 = C.panel,
+			BackgroundTransparency = 0.05,
+			Size = UDim2.new(1, 0, 0, 20),
 			RichText = true,
 			Font = UI.FONT,
 			TextSize = 11,
-			TextColor3 = C.text,
-			ZIndex = 22,
-			Text = string.format(' <font color="#%s">%s</font> [%s%s] <font color="#%s">%s</font> ', sideColor(killer):ToHex(), kn, WEAPON_SHORT[weapon] or weapon, hs and " ⊕" or "", sideColor(victim):ToHex(), vn),
-			Parent = row,
+			TextColor3 = color or C.text,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Text = "  " .. text,
+			LayoutOrder = -feedN,
+			Parent = feedList,
 		})
+		UI.corner(chip, 3)
 		local items = {}
-		for _, ch in ipairs(feed:GetChildren()) do
-			if ch:IsA("Frame") then
+		for _, ch in ipairs(feedList:GetChildren()) do
+			if ch:IsA("TextLabel") then
 				items[#items + 1] = ch
 			end
 		end
-		if #items > 6 then
+		if #items > 18 then
 			table.sort(items, function(a, b)
-				return a.LayoutOrder < b.LayoutOrder
+				return a.LayoutOrder > b.LayoutOrder
 			end)
-			items[1]:Destroy()
+			items[#items]:Destroy()
 		end
-		task.delay(8, function()
-			if row.Parent then
-				row:Destroy()
+		return chip
+	end
+	App.matchLog = App.matchEvent
+
+	---------------------------------------------------------------------
+	-- Справа: шанс, серия, ход карты
+	---------------------------------------------------------------------
+	local rx = MAPX + MAPPX + 8
+	local rightCol = UI.frame(root, UDim2.new(0, rx, 0, TOP + 6), UDim2.new(0, 1280 - rx - 8, 0, MAPPX - 12))
+	local probCard = UI.frame(rightCol, UDim2.new(), UDim2.new(1, 0, 0, 62), C.panel)
+	UI.corner(probCard, 4)
+	UI.text(probCard, "ШАНС НА КАРТЕ", UDim2.new(0, 10, 0, 4), UDim2.new(0, 160, 0, 14), { TextSize = 9, TextColor3 = C.sub })
+	local probLbl = UI.text(probCard, "—", UDim2.new(0, 10, 0, 18), UDim2.new(0, 120, 0, 26), { TextSize = 22, Font = UI.BOLD })
+	local _, probFill = UI.bar(probCard, 0.5, C.blue, UDim2.new(0, 10, 0, 48), UDim2.new(1, -20, 0, 6), C.orange)
+	UI.text(probCard, info.mapName .. " · карта " .. info.mapIndex .. " из " .. info.bo .. " · серия " .. info.seriesScore[1] .. ":" .. info.seriesScore[2], UDim2.new(0, 130, 0, 18), UDim2.new(1, -140, 0, 26), { TextSize = 10, TextColor3 = C.sub, TextXAlignment = RIGHT, TextWrapped = true })
+	local function setProb(p)
+		if p then
+			probLbl.Text = math.floor(p * 100 + 0.5) .. "%"
+			probLbl.TextColor3 = p >= 0.5 and C.green or C.red
+			probFill.Size = UDim2.new(math.clamp(p, 0, 1), 0, 1, 0)
+		end
+	end
+	local histCard = UI.frame(rightCol, UDim2.new(0, 0, 0, 70), UDim2.new(1, 0, 0, 132), C.panel)
+	UI.corner(histCard, 4)
+	UI.text(histCard, "ХОД КАРТЫ", UDim2.new(0, 10, 0, 4), UDim2.new(0, 160, 0, 14), { TextSize = 9, TextColor3 = C.sub })
+	UI.text(histCard, info.teams[1].short, UDim2.new(0, 10, 0, 24), UDim2.new(0, 40, 0, 16), { TextSize = 10, Font = UI.BOLD })
+	UI.text(histCard, info.teams[2].short, UDim2.new(0, 10, 0, 46), UDim2.new(0, 40, 0, 16), { TextSize = 10, Font = UI.BOLD })
+	local histRow = UI.frame(histCard, UDim2.new(0, 52, 0, 22), UDim2.new(1, -60, 0, 106))
+	local REASON_ICON = { elim = "☠", bomb = "💣", defuse = "✂", time = "⏱" }
+	local function renderHistory()
+		UI.clear(histRow)
+		for i, h in ipairs(history) do
+			local x = ((i - 1) % 15) * 18
+			local block = math.floor((i - 1) / 15)
+			local y = block * 52 + (h.win and 0 or 22)
+			local f = UI.frame(histRow, UDim2.new(0, x, 0, y), UDim2.new(0, 16, 0, 18), (h.side == "T") and C.T or C.CT)
+			UI.corner(f, 3)
+			UI.text(f, REASON_ICON[h.reason] or "", UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 9, TextXAlignment = CEN })
+		end
+	end
+	local tipCard = UI.frame(rightCol, UDim2.new(0, 0, 0, 210), UDim2.new(1, 0, 1, -210), C.panel)
+	UI.corner(tipCard, 4)
+	UI.text(tipCard, "ПОДСКАЗКИ", UDim2.new(0, 10, 0, 4), UDim2.new(0, 160, 0, 14), { TextSize = 9, TextColor3 = C.sub })
+	local tipText = UI.text(tipCard, "", UDim2.new(0, 10, 0, 20), UDim2.new(1, -20, 1, -26), { TextSize = 11, TextColor3 = C.text, TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextYAlignment = Enum.TextYAlignment.Top })
+	local function updateTips(board)
+		local lines = {}
+		local my = board.teams[1]
+		local money = 0
+		for _, r in ipairs(my.players) do
+			money = money + r.money
+		end
+		if money < 10000 then
+			lines[#lines + 1] = "• Денег мало (" .. Util.money(money) .. ") — подумайте об эко или форс-бае."
+		end
+		local losing = (my.lossStreak or 0) >= 3
+		if losing and (my.timeouts or 0) > 0 then
+			lines[#lines + 1] = "• Серия поражений — самое время взять тайм-аут и обратиться к команде."
+		end
+		local low = nil
+		for _, r in ipairs(my.players) do
+			if r.mood and r.mood < 40 then
+				low = r.nick
 			end
-		end)
+		end
+		if low then
+			lines[#lines + 1] = "• У " .. low .. " упало настроение — поддержите команду на тайм-ауте."
+		end
+		local best, br = nil, -1
+		for _, r in ipairs(board.teams[2].players) do
+			if (r.rating or 0) > br then
+				best, br = r.nick, r.rating or 0
+			end
+		end
+		if best and br >= 1.3 then
+			lines[#lines + 1] = "• " .. best .. " у соперника в ударе (" .. string.format("%.2f", br) .. ") — избегайте его позиции."
+		end
+		if #lines == 0 then
+			lines[1] = "• Всё идёт по плану. «Установка» задаёт закупку и стратегию на один раунд."
+		end
+		tipText.Text = table.concat(lines, "\n")
 	end
 
+	---------------------------------------------------------------------
+	-- Снизу: карточки игроков и экономика
+	---------------------------------------------------------------------
+	local cards = {}
+	local CW = 106
+	local function makeCard(slot, x)
+		local card = UI.frame(root, UDim2.new(0, x, 0, CARDY), UDim2.new(0, CW, 0, 720 - CARDY - 4), sideColor(slot))
+		UI.corner(card, 4)
+		local moodDot = UI.frame(card, UDim2.new(0, 6, 0, 6), UDim2.new(0, 10, 0, 10), C.yellow)
+		UI.corner(moodDot, 5)
+		local avHolder = UI.frame(card, UDim2.new(0, 34, 0, 4), UDim2.new(0, 38, 0, 38))
+		UI.avatar(avHolder, pid(slot), UDim2.new(), 38)
+		local hpTxt = UI.text(card, "100", UDim2.new(1, -36, 0, 4), UDim2.new(0, 32, 0, 16), { Font = UI.BOLD, TextSize = 13, TextXAlignment = RIGHT })
+		local gear = UI.text(card, "", UDim2.new(0, 4, 0, 22), UDim2.new(0, 30, 0, 16), { TextSize = 10 })
+		local util = UI.text(card, "", UDim2.new(1, -30, 0, 22), UDim2.new(0, 26, 0, 16), { TextSize = 10, TextXAlignment = RIGHT })
+		local weapon = UI.text(card, "Пистолет", UDim2.new(0, 4, 0, 44), UDim2.new(1, -8, 0, 14), { TextSize = 10, TextXAlignment = CEN, TextColor3 = Color3.fromRGB(235, 238, 242) })
+		local base = UI.frame(card, UDim2.new(0, 0, 0, 60), UDim2.new(1, 0, 1, -60), Color3.fromRGB(28, 34, 44))
+		base.BackgroundTransparency = 0.25
+		local nickLbl = UI.text(base, nick(slot), UDim2.new(0, 4, 0, 2), UDim2.new(1, -8, 0, 16), { Font = UI.BOLD, TextSize = 12, TextXAlignment = CEN })
+		local money = UI.text(base, "$800", UDim2.new(0, 4, 0, 18), UDim2.new(1, -8, 0, 14), { Font = UI.BOLD, TextSize = 11, TextXAlignment = CEN, TextColor3 = C.green })
+		local kd = UI.text(base, "0 / 0 / 0", UDim2.new(0, 4, 0, 34), UDim2.new(1, -8, 0, 14), { TextSize = 10, TextXAlignment = CEN, TextColor3 = C.sub })
+		local _, hpFill = UI.bar(card, 1, C.green, UDim2.new(0, 4, 0, 40), UDim2.new(0, 28, 0, 4))
+		cards[slot] = { card = card, hpTxt = hpTxt, hpFill = hpFill, weapon = weapon, money = money, kd = kd, gear = gear, util = util, nick = nickLbl, moodDot = moodDot }
+	end
+	for pi = 1, 5 do
+		makeCard(pi, 2 + (pi - 1) * (CW + 2))
+		makeCard(5 + pi, 1280 - 2 - (6 - pi) * (CW + 2) + 2)
+	end
+	local ecoX = 2 + 5 * (CW + 2)
+	local ecoW = math.floor((1280 - 2 * ecoX) / 2) - 2
+	local eco = {}
+	for team = 1, 2 do
+		local f = UI.frame(root, UDim2.new(0, ecoX + (team - 1) * (ecoW + 4), 0, CARDY), UDim2.new(0, ecoW, 0, 720 - CARDY - 4), C.panel2)
+		UI.corner(f, 4)
+		local rows = {}
+		for i, l in ipairs({ "БОНУС ЗА ПОРАЖЕНИЕ", "ДЕНЬГИ КОМАНДЫ", "СНАРЯЖЕНИЕ" }) do
+			local y = 4 + (i - 1) * 40
+			UI.text(f, l, UDim2.new(0, 4, 0, y), UDim2.new(1, -8, 0, 12), { TextSize = 8, TextColor3 = C.sub, TextXAlignment = CEN })
+			rows[i] = UI.text(f, "$0", UDim2.new(0, 4, 0, y + 13), UDim2.new(1, -8, 0, 18), { TextSize = 13, Font = UI.BOLD, TextXAlignment = CEN })
+		end
+		eco[team] = { frame = f, rows = rows }
+	end
+
+	---------------------------------------------------------------------
+	-- Эффекты на карте
+	---------------------------------------------------------------------
 	local function tracer(x1, y1, x2, y2, color)
 		local dx, dy = (x2 - x1) * S, (y2 - y1) * S
 		local len = math.sqrt(dx * dx + dy * dy)
 		local line = UI.frame(fx, UDim2.new(0, (x1 + x2) / 2 * S, 0, (y1 + y2) / 2 * S), UDim2.new(0, len, 0, 2), color or C.yellow)
 		line.AnchorPoint = Vector2.new(0.5, 0.5)
 		line.Rotation = math.deg(math.atan2(dy, dx))
-		line.ZIndex = 9
+		line.ZIndex = 19
+		line.BackgroundTransparency = 0.2
 		task.delay(0.35, function()
 			line:Destroy()
 		end)
 	end
-
-	local function deathMark(x, y)
-		local m = UI.text(fx, "✕", UDim2.new(0, x * S, 0, y * S), UDim2.new(0, 14, 0, 14), { TextColor3 = Color3.fromRGB(90, 90, 90), Font = UI.BOLD, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 9 })
-		m.AnchorPoint = Vector2.new(0.5, 0.5)
-		m.Name = "Death"
+	local function bloodMark(x, y, slot)
+		local b = UI.frame(marks, UDim2.new(0, x * S, 0, y * S), UDim2.new(0, 16, 0, 12), Color3.fromRGB(130, 18, 18))
+		b.AnchorPoint = Vector2.new(0.5, 0.5)
+		b.BackgroundTransparency = 0.25
+		b.ZIndex = 17
+		UI.corner(b, 6)
+		local b2 = UI.frame(marks, UDim2.new(0, x * S + 6, 0, y * S - 4), UDim2.new(0, 6, 0, 6), Color3.fromRGB(150, 24, 24))
+		b2.ZIndex = 17
+		UI.corner(b2, 3)
+		local body = UI.frame(marks, UDim2.new(0, x * S, 0, y * S), UDim2.new(0, 10, 0, 10), sideColor(slot):Lerp(Color3.fromRGB(60, 60, 60), 0.55))
+		body.AnchorPoint = Vector2.new(0.5, 0.5)
+		body.ZIndex = 18
+		UI.corner(body, 5)
+		UI.text(marks, "✕", UDim2.new(0, x * S - 5, 0, y * S - 6), UDim2.new(0, 10, 0, 12), { TextSize = 9, Font = UI.BOLD, TextColor3 = Color3.fromRGB(230, 230, 230), TextXAlignment = CEN, ZIndex = 19 })
+	end
+	local function smoke(x, y)
+		for i = 1, 3 do
+			local s = 30 + i * 6
+			local c = UI.frame(marks, UDim2.new(0, x * S + (i - 2) * 6, 0, y * S + ((i % 2) * 2 - 1) * 4), UDim2.new(0, s, 0, s), Color3.fromRGB(196, 200, 206))
+			c.AnchorPoint = Vector2.new(0.5, 0.5)
+			c.BackgroundTransparency = 0.25 + i * 0.12
+			c.ZIndex = 20
+			UI.corner(c, s / 2)
+		end
 	end
 
 	---------------------------------------------------------------------
@@ -13427,12 +13993,6 @@ return function(App, root)
 		rightScore.Text = tostring(score[2])
 		leftName.TextColor3 = sides[1] == "T" and C.T or C.CT
 		rightName.TextColor3 = sides[2] == "T" and C.T or C.CT
-		side1Lbl.Text = sides[1] == "T" and "T" or "CT"
-		side1Lbl.TextColor3 = sides[1] == "T" and C.T or C.CT
-		side2Lbl.Text = sides[2] == "T" and "T" or "CT"
-		side2Lbl.TextColor3 = sides[2] == "T" and C.T or C.CT
-		tDrop.BackgroundColor3 = sides[1] == "T" and C.orange:Lerp(C.panel2, 0.4) or C.panel2
-		ctDrop.BackgroundColor3 = sides[1] == "CT" and C.blue:Lerp(C.panel2, 0.2) or C.panel2
 	end
 
 	local function updateCard(slot)
@@ -13441,39 +14001,33 @@ return function(App, root)
 		c.hpTxt.Text = tostring(math.max(0, h))
 		c.hpFill.Size = UDim2.new(math.clamp(h / 100, 0, 1), 0, 1, 0)
 		c.hpFill.BackgroundColor3 = h > 60 and C.green or (h > 25 and C.yellow or C.red)
-		c.card.BackgroundTransparency = dead[slot] and 0.55 or 0
+		c.card.BackgroundColor3 = dead[slot] and Color3.fromRGB(70, 74, 82) or sideColor(slot)
 		c.nick.TextColor3 = dead[slot] and C.dim or C.text
-		c.stripe.BackgroundColor3 = sideColor(slot)
 	end
 
 	local function applyBoard(board)
+		lastBoard = board
 		setProb(board.winProb)
 		for team = 1, 2 do
+			local total = 0
 			for pi, r in ipairs(board.teams[team].players) do
 				local slot = (team - 1) * 5 + pi
 				local c = cards[slot]
 				c.money.Text = Util.money(r.money)
-				c.kd.Text = r.k .. " / " .. r.d .. " / " .. r.a
-				c.adr.Text = "ADR " .. r.adr
+				c.kd.Text = r.k .. " / " .. r.a .. " / " .. r.d
 				if r.mood then
-					local key, lbl = moodKey(r.mood)
+					local key = moodKey(r.mood)
 					c.moodDot.BackgroundColor3 = MOOD_COLOR[key]
-					c.moodTxt.Text = lbl
 				end
-			end
-			local total = 0
-			for _, r in ipairs(board.teams[team].players) do
 				total = total + r.money
 			end
 			local streak = board.teams[team].lossStreak or 0
 			local lb = streak > 0 and math.min(1400 + 500 * (streak - 1), 3400) or 1400
-			local txt = "Деньги команды: " .. Util.money(total) .. " · бонус за поражение: " .. Util.money(lb)
-			if team == 1 then
-				eco1.Text = txt
-			else
-				eco2.Text = txt
-			end
+			eco[team].rows[1].Text = Util.money(lb)
+			eco[team].rows[2].Text = Util.money(total)
+			eco[team].frame.BackgroundColor3 = (board.teams[team].side == "T" and C.T or C.CT):Lerp(C.panel2, 0.6)
 		end
+		updateTips(board)
 	end
 
 	local function placeDot(slot, x, y)
@@ -13487,8 +14041,8 @@ return function(App, root)
 
 	local function showBanner(title, sub, color)
 		banner.Visible = true
+		banner.BackgroundColor3 = color or C.panel
 		bannerTitle.Text = title
-		bannerTitle.TextColor3 = color or C.text
 		bannerSub.Text = sub or ""
 	end
 
@@ -13507,8 +14061,10 @@ return function(App, root)
 		for _, ch in ipairs(fx:GetChildren()) do
 			ch:Destroy()
 		end
+		UI.clear(marks)
 		sides = { res.header.sides[1], res.header.sides[2] }
 		carrier = res.header.carrier
+		local equip = { 0, 0 }
 		for slot = 1, 10 do
 			hp[slot] = 100
 			dead[slot] = false
@@ -13523,18 +14079,14 @@ return function(App, root)
 			local c = cards[slot]
 			c.weapon.Text = WEAPON_SHORT[b.weapon] or b.weapon
 			c.money.Text = Util.money(b.money)
-			local gear = {}
-			if b.armor == 2 then
-				gear[#gear + 1] = "броня+шлем"
-			elseif b.armor == 1 then
-				gear[#gear + 1] = "броня"
-			end
-			if b.kit then
-				gear[#gear + 1] = "кит"
-			end
-			c.gear.Text = table.concat(gear, " · ")
+			c.gear.Text = (b.armor == 2 and "🛡+" or (b.armor == 1 and "🛡" or "")) .. (b.kit and " ✚" or "")
+			c.util.Text = (b.util or 0) > 0 and "💨" or ""
+			local team = slot <= 5 and 1 or 2
+			equip[team] = equip[team] + (WEAPON_COST[b.weapon] or 0) + (b.armor == 2 and 1000 or (b.armor == 1 and 650 or 0)) + (b.kit and 400 or 0) + ((b.util or 0) > 0 and 500 or 0)
 			updateCard(slot)
 		end
+		eco[1].rows[3].Text = Util.money(equip[1])
+		eco[2].rows[3].Text = Util.money(equip[2])
 		bombIcon.Visible = false
 		midLbl.Text = "РАУНД " .. res.round
 		updateScore()
@@ -13543,23 +14095,18 @@ return function(App, root)
 			placeDot(slot, f[(slot - 1) * 2 + 1], f[(slot - 1) * 2 + 2])
 		end
 		local buyNames = { pistol = "пистолетный", eco = "эко", force = "форс-бай", full = "полная закупка" }
-		App.matchLog("— Раунд " .. res.round .. " — " .. info.teams[1].short .. ": " .. (buyNames[res.header.buyType[1]] or "") .. ", " .. info.teams[2].short .. ": " .. (buyNames[res.header.buyType[2]] or ""), C.sub)
+		App.matchEvent("<b>Раунд " .. res.round .. "</b> · " .. info.teams[1].short .. ": " .. (buyNames[res.header.buyType[1]] or "") .. ", " .. info.teams[2].short .. ": " .. (buyNames[res.header.buyType[2]] or ""), C.sub)
 		if res.oppTimeout then
-			App.matchLog(info.teams[2].name .. " взяли тайм-аут", C.yellow)
+			App.matchEvent("⏳ " .. info.teams[2].name .. " взяли тайм-аут", C.yellow)
 		end
 		if res.round == 13 then
-			showBanner("СМЕНА СТОРОН", "Вторая половина", C.yellow)
+			showBanner("СМЕНА СТОРОН", "Вторая половина", C.panel)
 			task.delay(1.2, function()
 				if cur == res and not roundOver then
 					banner.Visible = false
 				end
 			end)
 		end
-	end
-
-	local function nick(slot)
-		local team = slot <= 5 and 1 or 2
-		return info.players[team][slot <= 5 and slot or slot - 5].nick
 	end
 
 	local function processEvent(e)
@@ -13570,14 +14117,14 @@ return function(App, root)
 			hp[k] = e.khp
 			local kd, vd = dots[k], dots[v]
 			tracer(kd.x, kd.y, vd.x, vd.y, sideColor(k))
-			deathMark(vd.x, vd.y)
+			bloodMark(vd.x, vd.y, v)
 			vd.dot.Visible = false
 			vd.name.Visible = false
 			vd.bubble.Visible = false
 			vd.status.Text = ""
 			updateCard(k)
 			updateCard(v)
-			addFeed(k, v, e.weapon, e.hs)
+			App.matchEvent(string.format('<font color="#%s"><b>%s</b></font>  ➜ %s%s ➜  <font color="#%s"><b>%s</b></font>', sideColor(k):ToHex(), nick(k), WEAPON_SHORT[e.weapon] or e.weapon, e.hs and " ⊕" or "", sideColor(v):ToHex(), nick(v)), C.text)
 			local a1, a2 = 0, 0
 			for s = 1, 10 do
 				if not dead[s] then
@@ -13591,13 +14138,16 @@ return function(App, root)
 			if (a1 == 1 and a2 >= 2) or (a2 == 1 and a1 >= 2) then
 				App.matchHighlight("Клатч 1 на " .. math.max(a1, a2))
 			end
-			App.matchLog(nick(k) .. " убивает " .. nick(v) .. (e.hs and " (в голову)" or ""), sideColor(k))
 		elseif e.type == "call" then
 			local d = dots[e.slot]
 			d.bubble.Text = " " .. e.text .. " "
 			d.bubble.Visible = showBubbles and not dead[e.slot]
 			d.bubbleUntil = pt + 6
-			App.matchLog(nick(e.slot) .. ": «" .. e.text .. "»", C.sub)
+			if e.slot <= 5 then
+				setIgl(e.slot, e.text)
+			end
+		elseif e.type == "smoke" then
+			smoke(e.x, e.y)
 		elseif e.type == "plant" then
 			bomb = { x = e.x, y = e.y, plantedAt = e.t }
 			carrier = nil
@@ -13607,7 +14157,7 @@ return function(App, root)
 			end
 			bombIcon.Visible = true
 			bombIcon.Position = UDim2.new(0, e.x * S, 0, e.y * S)
-			App.matchLog("Бомба заложена на плент " .. e.site .. "!", C.red)
+			App.matchEvent("💣 Бомба заложена на плент " .. e.site, C.red)
 			App.matchHighlight("Бомба заложена")
 		elseif e.type == "planting" then
 			dots[e.slot].status.Text = "закладывает..."
@@ -13615,19 +14165,19 @@ return function(App, root)
 			dots[e.slot].status.Text = e.kit and "разминирует (кит)" or "разминирует..."
 		elseif e.type == "defuse" then
 			bombIcon.Visible = false
-			App.matchLog(nick(e.slot) .. " обезвредил бомбу!", C.CT)
+			App.matchEvent("✂ " .. nick(e.slot) .. " обезвредил бомбу", C.CT)
 		elseif e.type == "explode" then
 			if bomb then
-				local boom = UI.frame(fx, UDim2.new(0, bomb.x * S, 0, bomb.y * S), UDim2.new(0, 120, 0, 120), C.orange)
+				local boom = UI.frame(fx, UDim2.new(0, bomb.x * S, 0, bomb.y * S), UDim2.new(0, 130, 0, 130), C.orange)
 				boom.AnchorPoint = Vector2.new(0.5, 0.5)
 				boom.BackgroundTransparency = 0.3
-				UI.corner(boom, 60)
+				UI.corner(boom, 65)
 				task.delay(0.6, function()
 					boom:Destroy()
 				end)
 			end
 			bombIcon.Visible = false
-			App.matchLog("Бомба взорвалась!", C.T)
+			App.matchEvent("💥 Бомба взорвалась", C.T)
 		elseif e.type == "drop" then
 			carrier = nil
 			for slot = 1, 10 do
@@ -13649,12 +14199,12 @@ return function(App, root)
 		updateScore()
 		applyBoard(res.board)
 		local userWon = res.winner == 1
-		history[#history + 1] = { win = userWon, side = sides[1] }
+		history[#history + 1] = { win = userWon, side = res.winnerSide, reason = res.reason }
 		renderHistory()
 		local winTeam = info.teams[res.winner]
-		local mvpTxt = res.mvp and ("MVP раунда: " .. nick(res.mvp)) or ""
-		showBanner((userWon and "ПОБЕДА В РАУНДЕ" or "ПОРАЖЕНИЕ В РАУНДЕ") .. " — " .. winTeam.short, (REASON[res.reason] or "") .. (mvpTxt ~= "" and (" · " .. mvpTxt) or ""), userWon and C.green or C.red)
-		App.matchLog("Раунд " .. res.round .. ": " .. winTeam.name .. " (" .. res.winnerSide .. ") — " .. (REASON[res.reason] or ""), userWon and C.green or C.red)
+		local mvpTxt = res.mvp and (" · MVP: " .. nick(res.mvp)) or ""
+		showBanner(userWon and "РАУНД ВЫИГРАН" or "РАУНД ПРОИГРАН", (REASON[res.reason] or "") .. mvpTxt, res.winnerSide == "T" and C.T or C.CT)
+		App.matchEvent("<b>Раунд " .. res.round .. "</b> — победа: " .. winTeam.name, userWon and C.green or C.red)
 		if highlight and highlight.auto then
 			speed = highlight.saved
 			renderSpeed()
@@ -13722,28 +14272,29 @@ return function(App, root)
 		local board = res.board
 		local userWon = board.score[1] > board.score[2]
 		local box, close = UI.modal("Карта завершена: " .. info.mapName, 760, 470)
-		UI.text(box, info.teams[1].name .. "  " .. board.score[1] .. " : " .. board.score[2] .. "  " .. info.teams[2].name, UDim2.new(), UDim2.new(1, 0, 0, 34), { Font = UI.BOLD, TextSize = 22, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = userWon and C.green or C.red })
+		UI.text(box, info.teams[1].name .. "  " .. board.score[1] .. " : " .. board.score[2] .. "  " .. info.teams[2].name, UDim2.new(), UDim2.new(1, 0, 0, 34), { Font = UI.BOLD, TextSize = 22, TextXAlignment = CEN, TextColor3 = userWon and C.green or C.red })
 		for team = 1, 2 do
 			local x = (team - 1) * 368
 			UI.text(box, info.teams[team].name, UDim2.new(0, x, 0, 44), UDim2.new(0, 360, 0, 20), { Font = UI.BOLD, TextColor3 = C.sub })
-			UI.text(box, "K / D / A        ADR", UDim2.new(0, x + 170, 0, 44), UDim2.new(0, 190, 0, 20), { TextSize = 11, TextColor3 = C.dim })
+			UI.text(box, "У / С / П     ADR   РЕЙТ.", UDim2.new(0, x + 150, 0, 44), UDim2.new(0, 210, 0, 20), { TextSize = 11, TextColor3 = C.dim })
 			local rows = {}
 			for _, r in ipairs(board.teams[team].players) do
 				rows[#rows + 1] = r
 			end
 			table.sort(rows, function(a, b)
-				return a.k > b.k
+				return (a.rating or 0) > (b.rating or 0)
 			end)
 			for i, r in ipairs(rows) do
 				local y = 66 + (i - 1) * 30
-				UI.text(box, r.nick, UDim2.new(0, x, 0, y), UDim2.new(0, 160, 0, 26), { TextSize = 13 })
-				UI.text(box, r.k .. " / " .. r.d .. " / " .. r.a, UDim2.new(0, x + 170, 0, y), UDim2.new(0, 100, 0, 26), { TextSize = 13, Font = UI.BOLD })
-				UI.text(box, tostring(r.adr), UDim2.new(0, x + 280, 0, y), UDim2.new(0, 60, 0, 26), { TextSize = 13 })
+				UI.text(box, r.nick, UDim2.new(0, x, 0, y), UDim2.new(0, 145, 0, 26), { TextSize = 13 })
+				UI.text(box, r.k .. " / " .. r.d .. " / " .. r.a, UDim2.new(0, x + 150, 0, y), UDim2.new(0, 90, 0, 26), { TextSize = 13, Font = UI.BOLD })
+				UI.text(box, tostring(r.adr), UDim2.new(0, x + 244, 0, y), UDim2.new(0, 44, 0, 26), { TextSize = 13 })
+				UI.text(box, string.format("%.2f", r.rating or 0), UDim2.new(0, x + 292, 0, y), UDim2.new(0, 56, 0, 26), { TextSize = 13, Font = UI.BOLD, TextColor3 = (r.rating or 0) >= 1 and C.green or C.text })
 			end
 		end
 		local phase = res.phase
 		local ss = res.seriesScore or { 0, 0 }
-		UI.text(box, "Счёт серии: " .. ss[1] .. " : " .. ss[2], UDim2.new(0, 0, 0, 230), UDim2.new(1, 0, 0, 24), { TextXAlignment = Enum.TextXAlignment.Center, Font = UI.BOLD })
+		UI.text(box, "Счёт серии: " .. ss[1] .. " : " .. ss[2], UDim2.new(0, 0, 0, 230), UDim2.new(1, 0, 0, 24), { TextXAlignment = CEN, Font = UI.BOLD })
 		if phase == "between" then
 			UI.button(box, "СЛЕДУЮЩАЯ КАРТА", UDim2.new(0.5, -150, 1, -50), UDim2.new(0, 300, 0, 44), C.green, function()
 				close()

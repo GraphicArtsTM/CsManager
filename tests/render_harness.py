@@ -120,6 +120,82 @@ def udim2(u):
     return (u['xs'], u['xo'], u['ys'], u['yo'])
 
 
+def child_of(node, cls):
+    for c in node['children']:
+        if c['class'] == cls and c['props'].get('Enabled', True) is not False:
+            return c
+    return None
+
+
+def fill_shape(img, rect, vis, rgb, alpha, node):
+    """Фон с учётом UICorner, UIGradient и UIStroke."""
+    x1, y1, x2, y2 = rect
+    w, h = int(round(x2 - x1)), int(round(y2 - y1))
+    if w <= 0 or h <= 0:
+        return
+    corner = child_of(node, 'UICorner')
+    grad = child_of(node, 'UIGradient')
+    stroke = child_of(node, 'UIStroke')
+    if stroke and node['class'] != 'Frame' and 'Border' not in str(stroke['props'].get('ApplyStrokeMode', '')):
+        stroke = None  # у текстовых элементов обводка по умолчанию обводит текст
+    if not corner and not grad and not stroke:
+        blend(img, vis, rgb, alpha)
+        return
+    radius = 0
+    if corner:
+        cr = corner['props'].get('CornerRadius') or {'Scale': 0, 'Offset': 8}
+        radius = int(min(w, h) * (cr.get('Scale') or 0) + (cr.get('Offset') or 0))
+        radius = max(0, min(radius, min(w, h) // 2))
+    layer = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    mask = Image.new('L', (w, h), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, w - 1, h - 1], radius=radius, fill=255)
+    if alpha > 0:
+        if grad and isinstance(grad['props'].get('Color'), dict):
+            seq = grad['props']['Color']
+            c0 = color(seq.get('c0'), (255, 255, 255))
+            c1 = color(seq.get('c1'), c0)
+            rot = (grad['props'].get('Rotation') or 0) % 360
+            tseq = grad['props'].get('Transparency')
+            t0 = t1 = 0
+            if isinstance(tseq, dict):
+                t0, t1 = tseq.get('n0') or 0, tseq.get('n1') or 0
+            # градиент умножается на цвет фона (как в Roblox)
+            gimg = Image.new('RGBA', (w, h))
+            vertical = 45 < rot < 135 or 225 < rot < 315
+            n = h if vertical else w
+            rev = 135 <= rot < 315
+            px = gimg.load()
+            for i in range(n):
+                t = i / max(1, n - 1)
+                if rev:
+                    t = 1 - t
+                c = tuple(int(rgb[k] * (c0[k] + (c1[k] - c0[k]) * t) / 255) for k in range(3))
+                a = int(255 * alpha * (1 - (t0 + (t1 - t0) * t)))
+                if vertical:
+                    for x in range(w):
+                        px[x, i] = c + (a,)
+                else:
+                    for y in range(h):
+                        px[i, y] = c + (a,)
+            layer.paste(gimg, (0, 0), mask)
+        else:
+            solid = Image.new('RGBA', (w, h), rgb + (int(255 * alpha),))
+            layer.paste(solid, (0, 0), mask)
+    if stroke:
+        sp = stroke['props']
+        sc = color(sp.get('Color'), (0, 0, 0))
+        st = sp.get('Transparency') or 0
+        th = max(1, int(round(sp.get('Thickness') or 1)))
+        ImageDraw.Draw(layer).rounded_rectangle([0, 0, w - 1, h - 1], radius=radius, outline=sc + (int(255 * (1 - st)),), width=th)
+    # обрезка по видимой области
+    vx1, vy1, vx2, vy2 = [int(round(v)) for v in vis]
+    ox, oy = int(round(x1)), int(round(y1))
+    if vx2 <= vx1 or vy2 <= vy1:
+        return
+    crop = layer.crop((vx1 - ox, vy1 - oy, vx2 - ox, vy2 - oy))
+    img.alpha_composite(crop, (max(0, vx1), max(0, vy1)))
+
+
 def blend(img, rect, rgb, alpha):
     x1, y1, x2, y2 = [int(round(v)) for v in rect]
     if x2 <= x1 or y2 <= y1:
@@ -153,7 +229,7 @@ def render_node(img, draw, node, rect, clip):
     vis = (max(x1, cx1), max(y1, cy1), min(x2, cx2), min(y2, cy2))
     if cls in ('Frame', 'TextLabel', 'TextButton', 'TextBox', 'ScrollingFrame', 'ImageLabel'):
         tr = prop(node, 'BackgroundTransparency', 0)
-        if tr < 1 and vis[2] > vis[0] and vis[3] > vis[1]:
+        if vis[2] > vis[0] and vis[3] > vis[1] and (tr < 1 or child_of(node, 'UIStroke')):
             rgb = color(prop(node, 'BackgroundColor3'))
             rot = prop(node, 'Rotation', 0) or 0
             if abs(rot) > 1 and (y2 - y1) <= 4:
@@ -163,7 +239,7 @@ def render_node(img, draw, node, rect, clip):
                 dx, dy = math.cos(math.radians(rot)) * ln, math.sin(math.radians(rot)) * ln
                 draw.line([(cxm - dx, cym - dy), (cxm + dx, cym + dy)], fill=rgb, width=2)
             else:
-                blend(img, vis, rgb, 1 - tr)
+                fill_shape(img, rect, vis, rgb, 1 - tr, node)
         text = prop(node, 'Text', '')
         if cls in ('TextLabel', 'TextButton', 'TextBox') and text:
             if prop(node, 'RichText', False):
@@ -172,6 +248,10 @@ def render_node(img, draw, node, rect, clip):
             ttr = prop(node, 'TextTransparency', 0) or 0
             if ttr < 1:
                 size = prop(node, 'TextSize', 14) or 14
+                if prop(node, 'TextScaled', False):
+                    lim = child_of(node, 'UITextSizeConstraint')
+                    mx = (lim['props'].get('MaxTextSize') if lim else None) or 100
+                    size = max(6, min(mx, (y2 - y1) * 0.8, (x2 - x1) / max(1, len(text)) * 1.6))
                 bold = 'Bold' in str(prop(node, 'Font', ''))
                 f = font(size, bold)
                 tc = color(prop(node, 'TextColor3'), (27, 42, 53))

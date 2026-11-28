@@ -8,6 +8,7 @@ if ! python3 -c "import lupa, luaparser, PIL" 2>/dev/null; then
 fi
 python3 -I tests/syntax_check.py
 python3 -I tests/globals_check.py | tail -1
+python3 -I tests/harness.py tests/test_maps.lua | tail -1
 python3 -I tests/harness.py tests/test_engine.lua | tail -3
 python3 -I tests/harness.py tests/test_career.lua | grep -E "^day"
 python3 -I tests/harness.py tests/test_serialize.lua | tail -2

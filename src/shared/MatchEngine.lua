@@ -599,6 +599,9 @@ local function duelScore(rs, u, enemy, d, crossfire)
 	s = s + (u.fam - 50) / 30
 	s = s + (u.mood - 50) / 45 + (u.energy - 65) / 40
 	s = s + u.teamMod
+	if u.side == "T" then
+		s = s + (rs.map.tBias or 0) -- поправка баланса карты
+	end
 	s = s + (sk.gamesense - 10) * 0.08
 	if u.isIgl then
 		s = s - 0.5
@@ -887,6 +890,15 @@ local function thinkT(rs)
 					task.phase = "exec"
 					u.executing = true
 					u.speed = speedFor(u)
+					-- дым на подходе к пленту (для просмотра; на дуэли влияет через util)
+					if u.util > 0 and not rs.smoked then
+						rs.smoked = true
+						local sn = siteNode(rs, site)
+						local con = rs.map.nodes[site .. "Con"] or rs.map.nodes.CTS
+						local mid = rs.map.nodes.MidCT
+						addEvent(rs, { type = "smoke", x = Util.round(sn.x + (con.x - sn.x) * 0.45, 0.1), y = Util.round(sn.y + (con.y - sn.y) * 0.45, 0.1) })
+						addEvent(rs, { type = "smoke", x = Util.round(sn.x + (mid.x - sn.x) * 0.4, 0.1), y = Util.round(sn.y + (mid.y - sn.y) * 0.4, 0.1) })
+					end
 					if bomb.carrier == u then
 						goToPoint(rs, u, siteNode(rs, site).x, siteNode(rs, site).y)
 					else
