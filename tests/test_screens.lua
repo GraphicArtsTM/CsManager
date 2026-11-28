@@ -67,6 +67,8 @@ Mock.click("Энтри", -1)
 Mock.snap("20_scout_filters.png")
 Mock.click("Применить")
 Mock.snap("21_scouting.png")
+Mock.click("🔍 Скаут", 1)
+Mock.click("🔍 Скаут", 2)
 Mock.click("Персонал", 1)
 Mock.snap("22_scout_staff.png")
 Mock.click("Профиль")
@@ -108,6 +110,25 @@ for i = 1, 60 do
 end
 Mock.click("Главная")
 Mock.snap("17_inbox.png")
+local function openMail(prefix)
+	for _, o in ipairs(Mock.playerGui:GetDescendants()) do
+		if rawget(o, "ClassName") == "TextLabel" then
+			local t = rawget(o, "_props").Text
+			if t and t:sub(1, #prefix) == prefix then
+				local par = o.Parent
+				while par and rawget(par, "ClassName") ~= "TextButton" do par = par.Parent end
+				if par then rawget(par, "_props").MouseButton1Click:Fire() return true end
+			end
+		end
+	end
+	return false
+end
+if openMail("Отчёт перед матчем") then
+	Mock.snap("31_mail_prematch.png")
+	Mock.click("Открыть отчёт")
+	Mock.snap("32_prematch_report.png")
+	Mock.click("Закрыть", -1)
+end
 Mock.click("К МАТЧУ")
 Mock.snap("18_prematch.png")
 for _ = 1, 8 do
@@ -117,4 +138,38 @@ end
 Mock.click("НАЧАТЬ КАРТУ")
 Mock.step(0.25, 160)
 Mock.snap("19_match.png")
+-- доигрываем и ждём отчёт скаута
+local function playMatch()
+	for _ = 1, 8 do
+		if #Mock.findButtons("Авто-вето") == 0 then break end
+		Mock.click("Авто-вето")
+	end
+	for _ = 1, 3 do
+		if #Mock.findButtons("НАЧАТЬ КАРТУ") > 0 then Mock.click("НАЧАТЬ КАРТУ") end
+		Mock.click("Досимулировать")
+		Mock.click("Досимулировать", -1)
+		if #Mock.findButtons("СЛЕДУЮЩАЯ КАРТА") == 0 then break end
+		Mock.click("СЛЕДУЮЩАЯ КАРТА")
+	end
+	Mock.click("ЗАВЕРШИТЬ МАТЧ")
+	Mock.click("Продолжить")
+end
+playMatch()
+for _ = 1, 30 do
+	Mock.click("Главная")
+	if openMail("Отчёт скаута") then
+		Mock.snap("30_mail_scout.png")
+		break
+	end
+	for _ = 1, 4 do
+		if #Mock.findButtons("Принять приглашение") > 0 then Mock.click("Принять приглашение")
+		elseif #Mock.findButtons("Подписать контракт") > 0 then Mock.click("Отозвать контракт")
+		elseif #Mock.findButtons("Отклонить") > 0 then Mock.click("Отклонить") end
+	end
+	if #Mock.findButtons("ПРОДОЛЖИТЬ") > 0 then Mock.click("ПРОДОЛЖИТЬ")
+	elseif #Mock.findButtons("К МАТЧУ") > 0 then
+		Mock.click("К МАТЧУ")
+		playMatch()
+	end
+end
 print("screens done")

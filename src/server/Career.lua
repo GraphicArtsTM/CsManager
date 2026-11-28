@@ -898,7 +898,11 @@ local function dailyScouting(save)
 		local p = save.players[a.pid]
 		if p and save.day >= a.endDay then
 			save.known[a.pid] = 100
-			News.add(save, "Отчёт скаута: " .. p.nick, "Скаут закончил изучение игрока " .. p.nick .. ". Теперь известны его точные умение и потенциал.", { kind = "transfer" })
+			local team = Career.userTeam(save)
+			local scout = team and team.staff.Scout and save.staff[team.staff.Scout]
+			local cur = p.teamId and save.teams[p.teamId]
+			local status = cur and ("Сейчас он выступает за " .. cur.name .. (p.contract and (", контракт до " .. Calendar.format(p.contract.expiry)) or "") .. ".") or "Сейчас у него нет команды, и он может подписать контракт с кем угодно."
+			News.add(save, "Отчёт скаута: " .. p.nick, "Отчёт по игроку " .. p.nick .. " готов. " .. status, { kind = "transfer", sender = scout and scout.nick or "Скаутинг", attach = { type = "player", pid = p.id } })
 		elseif p then
 			keep[#keep + 1] = a
 		end
@@ -1019,6 +1023,31 @@ function Career.newCareer(seed, opts)
 	return save
 end
 
+-- отчёт аналитика перед матчем (за день до игры)
+function Career.prematchReports(save)
+	local team = Career.userTeam(save)
+	if not team then
+		return
+	end
+	local author = (team.staff.Analyst and save.staff[team.staff.Analyst]) or (team.staff.HeadCoach and save.staff[team.staff.HeadCoach])
+	if not author then
+		return
+	end
+	for _, id in ipairs(save.tourOrder) do
+		local tour = save.tours[id]
+		if tour.status == "running" or tour.status == "upcoming" then
+			for _, m in ipairs(tour.matches) do
+				if not m.done and not m.reported and m.a and m.b and (m.a == team.id or m.b == team.id) and m.day - save.day <= 1 and m.day >= save.day then
+					m.reported = true
+					local oppId = m.a == team.id and m.b or m.a
+					local opp = save.teams[oppId]
+					News.add(save, "Отчёт перед матчем: " .. opp.name, "Я подготовил отчёт к матчу против " .. opp.name .. ". Он во вложении ниже.", { kind = "match", sender = author.nick, attach = { type = "prematch", tourId = tour.id, matchId = m.id } })
+				end
+			end
+		end
+	end
+end
+
 -- понедельник: авто-расписание и снимки для недельной динамики
 function Career.weeklyPractice(save)
 	local team = Career.userTeam(save)
@@ -1111,6 +1140,7 @@ function Career.advanceDay(save)
 	storeRng(save, rng)
 	Tournaments.daily(save)
 	checkSponsorBonuses(save)
+	Career.prematchReports(save)
 	if d.d == 1 then
 		if (d.m == 1 or d.m == 7) and save.day > 10 then
 			Board.seasonEnd(save)

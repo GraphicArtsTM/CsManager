@@ -18,6 +18,7 @@ function News.add(save, title, body, opts)
 		important = opts.important or false,
 		sender = opts.sender,
 		mustRespond = opts.mustRespond or nil,
+		attach = opts.attach,
 	}
 	table.insert(save.inbox, 1, item)
 	while #save.inbox > MAX do

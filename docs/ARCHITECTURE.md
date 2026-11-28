@@ -72,7 +72,7 @@ teams     = { [tid] = { name, short, emblem, color, country, region, quality, re
               tactics{mentality, defense, attack{pace,forceBuy,spread}, igl, igl2, sniper, sniper2,
                       maps{mapId→{def,att,sitePref(A|Mid|B|Balanced), defSpots{slot→node}, attSpots{slot→node},
                                   strats{t[{site,style,weight}], ct[{setup,weight}]}}}},
-              cohesion, results[{day,pts}], points, rank, recent[], trophies[], sponsors[], academy[], rankHistory[] } }
+              cohesion, h2h{tid→{w,l}}, results[{day,pts}], points, rank, recent[], trophies[], sponsors[], academy[], rankHistory[] } }
 players   = { [pid] = { nick, country, age, langs{code→0..100}, skills{18}, pot, personality{5},
               iglPref, sniperPref, posR{pos→1..5}, posLike, fam{map→0..100}, mapLike, mood, energy,
               teamId, contract{salary,expiry,status,bonus}, rep, stats{m,k,d,rs,mvp,w}, trophies, history } }
@@ -80,7 +80,8 @@ staff     = { [sid] = { nick, country, age, skills{7}, interest, bestRole, role,
 tours     = { [trid] = { name, short, kind(league|cup|major|qual), tier, region, startDay, endDay,
               status(invite|upcoming|running|finished), teams[], matches[], table{}, placements{},
               invites{tid→pending|accepted|declined}, band{lo,hi}, deadline, qualOf/qualId, prize, ptsMul, bo } }
-tourOrder, rankingOrder, inbox[{id,day,title,body,kind,sender,action,mustRespond,read,done}]
+tourOrder, rankingOrder, inbox[{id,day,title,body,kind,sender,action,mustRespond,read,done,
+              attach{type=player,pid | type=prematch,tourId,matchId}}]
 board     = { security, offer{regular,high}, goals{…}, prev, history[] }
 negotiations{pid→{…, pendingDay, awaiting}}, staffNegs{sid→{patience, offer{role,salary,expiry}, feedback, pendingDay}},
 staffShortlist{sid→true}, worldMoves[{day,text,teamId}] (team.moves — последние 10),
@@ -99,7 +100,7 @@ DataStore `ClutchCareer_v1`: `p_<userId>` — профиль (слоты, нас
   `preview`, `previewTeam`, `newCareer`, `restartCareer`, `save`, `leaderboard`
 - **Экраны (чтение):** `header`, `home`, `squad`, `player`, `tactics`, `practice`, `staff`,
   `scouting`, `finances`, `org`, `facilities`, `tournaments`, `tournament`, `rankings`,
-  `board`, `negotiation`
+  `board`, `negotiation`, `prematchReport` (tourId, matchId)
 - **Время и почта:** `continue` (→ `ok|news|match|respond|fired`), `readNews`, `invite`,
   `bid`, `commitGoals`, `sign` (ответ на «готов подписать»: kind player|staff, accept)
 - **Тактика/состав:** `setSlot`, `setSitePref`, `setTactic`, `setRole`, `clearRole`,
@@ -120,7 +121,7 @@ DataStore `ClutchCareer_v1`: `p_<userId>` — профиль (слоты, нас
 4. 1-е число — рост ИИ, финансы, предложения спонсоров, ставки ИИ, рост навыков менеджера.
 5. `Tournaments.daily`: новые лиги в начале сезона, объявление кубков за 16 дней,
    финализация участников в дедлайн, старт турниров, матчи ИИ, прогресс сеток, рейтинг по понедельникам.
-6. Бонусы спонсоров; 1-е число — `Board.seasonEnd` (1 янв/1 июл), `Board.monthly`, `checkFired`.
+6. Бонусы спонсоров; отчёты перед матчами (`Career.prematchReports`, за день до матча); 1-е число — `Board.seasonEnd` (1 янв/1 июл), `Board.monthly`, `checkFired`.
 
 `Career.continue` крутит до 7 дней и останавливается на матче, письме «Требует ответа»
 или важной новости.

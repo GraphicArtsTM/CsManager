@@ -104,3 +104,15 @@ local function size(v, depth)
   elseif t == "string" then return #v + 2 elseif t == "number" then return #tostring(v) else return 5 end
 end
 print("approx save size bytes", size(save))
+-- отчёты перед матчами с вложением
+local nRep = 0
+for _, it in ipairs(save.inbox) do
+  if it.attach and it.attach.type == "prematch" then
+    nRep = nRep + 1
+    local Views = require(script.Parent.Views)
+    local r = Views.prematchReport(save, it.attach.tourId, it.attach.matchId)
+    assert(r == nil or (r.opp and #r.lineup > 0 and r.tactics.mentality), "битый отчёт перед матчем")
+  end
+end
+print("prematch reports in inbox", nRep)
+assert(nRep > 0, "нет отчётов перед матчем")

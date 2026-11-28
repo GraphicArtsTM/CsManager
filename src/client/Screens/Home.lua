@@ -68,6 +68,162 @@ return function(App, root, args)
 	local detailP = UI.panel(root, UDim2.new(0, 420, 0, 162), UDim2.new(0, 500, 1, -168))
 	local detail = UI.frame(detailP, UDim2.new(), UDim2.new(1, 0, 1, 0))
 
+	local renderAttach
+	local ROLE_ICON = { igl = "🎙️", igl2 = "🎙️", sniper = "🎯", sniper2 = "🎯" }
+
+	-- полный отчёт перед матчем (модальное окно)
+	local function openReport(r)
+		local box, close = UI.modal("Отчёт перед матчем", 900, 600)
+		-- турнир
+		local th = UI.frame(box, UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 52), C.panel2)
+		UI.corner(th, 4)
+		UI.text(th, "🏆 " .. r.tour.name .. (r.tour.stage ~= "" and ("  ·  " .. r.tour.stage) or ""), UDim2.new(0, 10, 0, 4), UDim2.new(1, -20, 0, 20), { Font = UI.BOLD, TextSize = 14 })
+		UI.text(th, r.tour.date .. "  ·  BO" .. r.tour.bo .. "  ·  " .. (r.tour.online and "Онлайн" or "LAN") .. "  ·  Команд: " .. r.tour.teams .. "  ·  Призовые: " .. Util.money(r.tour.prize or 0), UDim2.new(0, 10, 0, 26), UDim2.new(1, -20, 0, 18), { TextSize = 11, TextColor3 = C.sub })
+		-- соперник
+		local oh = UI.frame(box, UDim2.new(0, 0, 0, 60), UDim2.new(0, 300, 0, 200), C.bg2)
+		UI.corner(oh, 4)
+		UI.teamBadge(oh, r.opp, UDim2.new(0, 10, 0, 10), 44)
+		UI.text(oh, r.opp.name, UDim2.new(0, 62, 0, 10), UDim2.new(1, -70, 0, 22), { Font = UI.BOLD, TextSize = 15 })
+		UI.flag(oh, r.opp.country, UDim2.new(0, 62, 0, 36), 20, 13)
+		UI.text(oh, r.countryName .. " · " .. r.regionName, UDim2.new(0, 88, 0, 33), UDim2.new(1, -96, 0, 18), { TextSize = 11, TextColor3 = C.sub })
+		local facts = {
+			{ "Мировой рейтинг", "#" .. tostring(r.opp.rank or "—") .. "  (" .. tostring(r.oppPoints or 0) .. " очк.)" },
+			{ "Сыгранность", r.cohesion .. "%" },
+			{ "Средняя энергия", r.energy .. "%" },
+			{ "Личные встречи", r.h2h.w .. " – " .. r.h2h.l },
+		}
+		for i, f in ipairs(facts) do
+			local y = 64 + (i - 1) * 24
+			UI.text(oh, f[1], UDim2.new(0, 10, 0, y), UDim2.new(0.55, -10, 0, 20), { TextSize = 12, TextColor3 = C.sub })
+			UI.text(oh, f[2], UDim2.new(0.55, 0, 0, y), UDim2.new(0.45, -10, 0, 20), { TextSize = 12, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Right })
+		end
+		UI.text(oh, "Последние матчи", UDim2.new(0, 10, 0, 164), UDim2.new(0, 120, 0, 20), { TextSize = 11, TextColor3 = C.sub })
+		if #(r.recent or {}) == 0 then
+			UI.text(oh, "нет данных", UDim2.new(0, 120, 0, 164), UDim2.new(0, 160, 0, 20), { TextSize = 11, TextColor3 = C.sub })
+		end
+		for i, x in ipairs(r.recent or {}) do
+			local col = x.res == "W" and C.green or (x.res == "L" and C.red or C.sub)
+			local chip = UI.frame(oh, UDim2.new(0, 120 + (i - 1) * 34, 0, 164), UDim2.new(0, 30, 0, 20), col)
+			UI.corner(chip, 3)
+			UI.text(chip, x.res == "W" and "В" or (x.res == "L" and "П" or "Н"), UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 11, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center })
+		end
+		-- ожидаемая тактика
+		local tp = UI.frame(box, UDim2.new(0, 0, 0, 268), UDim2.new(0, 300, 0, 236), C.bg2)
+		UI.corner(tp, 4)
+		UI.text(tp, "ОЖИДАЕМАЯ ТАКТИКА", UDim2.new(0, 10, 0, 6), UDim2.new(1, -20, 0, 18), { TextSize = 11, Font = UI.BOLD, TextColor3 = C.yellow })
+		local tac = {
+			{ "Менталитет", r.tactics.mentality },
+			{ "Защита: давление", r.tactics.pushing },
+			{ "Защита: стек", r.tactics.stack },
+			{ "Защита: форс-бай", r.tactics.defForce },
+			{ "Атака: темп", r.tactics.pace },
+			{ "Атака: разброс", r.tactics.spread },
+			{ "Атака: форс-бай", r.tactics.attForce },
+		}
+		for i, f in ipairs(tac) do
+			local y = 30 + (i - 1) * 28
+			UI.text(tp, f[1], UDim2.new(0, 10, 0, y), UDim2.new(0.55, -10, 0, 22), { TextSize = 12, TextColor3 = C.sub })
+			UI.text(tp, f[2], UDim2.new(0.55, 0, 0, y), UDim2.new(0.45, -10, 0, 22), { TextSize = 12, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = f[2] == "Неизвестно" and C.sub or C.text })
+		end
+		-- состав соперника
+		local lp = UI.frame(box, UDim2.new(0, 312, 0, 60), UDim2.new(1, -312, 0, 444), C.bg2)
+		UI.corner(lp, 4)
+		UI.text(lp, "ВЕРОЯТНЫЙ СОСТАВ", UDim2.new(0, 10, 0, 6), UDim2.new(1, -20, 0, 18), { TextSize = 11, Font = UI.BOLD, TextColor3 = C.yellow })
+		local heads = { { "Игрок", 56 }, { "Умение", 216 }, { "Защ.", 316 }, { "Атк.", 362 }, { "Роли", 408 }, { "Состояние", 462 } }
+		for _, h in ipairs(heads) do
+			UI.text(lp, h[1], UDim2.new(0, h[2], 0, 28), UDim2.new(0, 100, 0, 16), { TextSize = 10, TextColor3 = C.sub })
+		end
+		for i, p in ipairs(r.lineup) do
+			local y = 48 + (i - 1) * 76
+			local row = UI.frame(lp, UDim2.new(0, 6, 0, y), UDim2.new(1, -12, 0, 70), i % 2 == 0 and C.row or C.panel2)
+			UI.corner(row, 3)
+			UI.avatar(row, p.id, UDim2.new(0, 6, 0, 8), 40)
+			UI.text(row, p.nick, UDim2.new(0, 50, 0, 10), UDim2.new(0, 150, 0, 20), { Font = UI.BOLD, TextSize = 14 })
+			UI.flag(row, p.country, UDim2.new(0, 50, 0, 36), 20, 13)
+			UI.text(row, "настроение " .. p.mood, UDim2.new(0, 76, 0, 34), UDim2.new(0, 120, 0, 16), { TextSize = 10, TextColor3 = C.sub })
+			UI.starRange(row, p.stars, UDim2.new(0, 210, 0, 26), 16)
+			UI.text(row, p.bestDef or "—", UDim2.new(0, 310, 0, 24), UDim2.new(0, 40, 0, 20), { Font = UI.BOLD, TextSize = 14 })
+			UI.text(row, p.bestAtt or "—", UDim2.new(0, 356, 0, 24), UDim2.new(0, 40, 0, 20), { Font = UI.BOLD, TextSize = 14 })
+			local icons = ""
+			for _, ro in ipairs(p.roles or {}) do
+				icons = icons .. (ROLE_ICON[ro] or "")
+			end
+			UI.text(row, icons ~= "" and icons or "—", UDim2.new(0, 402, 0, 24), UDim2.new(0, 56, 0, 20), { TextSize = 14 })
+			local bc = (p.burnout.id == "fresh" and C.green) or (p.burnout.id == "tired" and C.yellow) or C.red
+			UI.text(row, p.burnout.text, UDim2.new(0, 456, 0, 24), UDim2.new(0, 100, 0, 20), { TextSize = 12, Font = UI.BOLD, TextColor3 = bc })
+		end
+		UI.text(box, "Аналитик: " .. (r.analyst or "нет") .. "  ·  точность данных ~" .. r.accuracy .. "%", UDim2.new(0, 0, 1, -28), UDim2.new(0.7, 0, 0, 24), { TextSize = 11, TextColor3 = C.sub })
+		UI.button(box, "Закрыть", UDim2.new(1, -140, 1, -30), UDim2.new(0, 140, 0, 28), C.blue, close, { Font = UI.BOLD })
+	end
+
+	-- вложение письма: карточка игрока или отчёт перед матчем
+	renderAttach = function(att)
+		local card = UI.frame(detail, UDim2.new(0, 14, 0, 160), UDim2.new(1, -28, 1, -226), C.bg2)
+		UI.corner(card, 4)
+		if att.type == "player" then
+			local d = App.call("player", { pid = att.pid }, true)
+			if not d then
+				UI.text(card, "Игрок больше недоступен", UDim2.new(0, 10, 0, 10), UDim2.new(1, -20, 0, 20), { TextColor3 = C.sub })
+				return
+			end
+			local r = d.row
+			UI.avatar(card, r.id, UDim2.new(0, 10, 0, 10), 56)
+			UI.text(card, r.nick, UDim2.new(0, 76, 0, 8), UDim2.new(0, 200, 0, 22), { Font = UI.BOLD, TextSize = 16 })
+			UI.flag(card, r.country, UDim2.new(0, 76, 0, 34), 20, 13)
+			UI.text(card, r.age .. " лет · " .. (r.team or "свободный агент"), UDim2.new(0, 102, 0, 31), UDim2.new(0, 200, 0, 18), { TextSize = 11, TextColor3 = C.sub })
+			UI.text(card, "Умение", UDim2.new(0, 290, 0, 6), UDim2.new(0, 80, 0, 14), { TextSize = 10, TextColor3 = C.sub })
+			UI.starRange(card, r.stars, UDim2.new(0, 290, 0, 20), 14)
+			UI.text(card, "Потенциал", UDim2.new(0, 290, 0, 38), UDim2.new(0, 80, 0, 14), { TextSize = 10, TextColor3 = C.sub })
+			UI.starRange(card, r.pot, UDim2.new(0, 290, 0, 52), 14)
+			if d.interest then
+				local ic = d.interest >= 60 and C.green or (d.interest >= 35 and C.yellow or C.red)
+				UI.text(card, "Интерес к вам: " .. d.interest .. "%", UDim2.new(0, 10, 0, 70), UDim2.new(0, 200, 0, 16), { TextSize = 11, Font = UI.BOLD, TextColor3 = ic })
+			end
+			-- сетка навыков: 3 группы в колонки
+			local cw = math.floor((440 - 20) / 3)
+			for gi, g in ipairs(d.skills) do
+				local x = 10 + (gi - 1) * cw
+				UI.text(card, string.upper(g.name), UDim2.new(0, x, 0, 90), UDim2.new(0, cw - 6, 0, 14), { TextSize = 9, Font = UI.BOLD, TextColor3 = C.yellow })
+				for si, sk in ipairs(g.skills) do
+					local y = 104 + (si - 1) * 14
+					UI.text(card, sk.name, UDim2.new(0, x, 0, y), UDim2.new(0, cw - 48, 0, 14), { TextSize = 10 })
+					local v = sk.r.lo == sk.r.hi and tostring(sk.r.lo) or (sk.r.lo .. "-" .. sk.r.hi)
+					UI.text(card, v, UDim2.new(0, x + cw - 50, 0, y), UDim2.new(0, 42, 0, 14), { TextSize = 10, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Right })
+				end
+			end
+			UI.button(detail, "Открыть профиль", UDim2.new(0, 14, 1, -54), UDim2.new(1, -28, 0, 42), C.blue, function()
+				App.go("Player", { pid = r.id })
+			end, { Font = UI.BOLD, TextSize = 13 })
+		elseif att.type == "prematch" then
+			local r = App.call("prematchReport", { tourId = att.tourId, matchId = att.matchId }, true)
+			if not r then
+				UI.text(card, "Отчёт устарел", UDim2.new(0, 10, 0, 10), UDim2.new(1, -20, 0, 20), { TextColor3 = C.sub })
+				return
+			end
+			UI.teamBadge(card, r.opp, UDim2.new(0, 10, 0, 10), 48)
+			UI.text(card, r.opp.name, UDim2.new(0, 68, 0, 8), UDim2.new(1, -78, 0, 22), { Font = UI.BOLD, TextSize = 16 })
+			UI.text(card, r.tour.name .. " · BO" .. r.tour.bo .. " · " .. r.tour.date, UDim2.new(0, 68, 0, 32), UDim2.new(1, -78, 0, 18), { TextSize = 11, TextColor3 = C.sub })
+			local facts = {
+				{ "Рейтинг", "#" .. tostring(r.opp.rank or "—") },
+				{ "Сыгранность", r.cohesion .. "%" },
+				{ "Энергия", r.energy .. "%" },
+				{ "Личные встречи", r.h2h.w .. " – " .. r.h2h.l },
+				{ "Менталитет", r.tactics.mentality },
+				{ "Темп атаки", r.tactics.pace },
+			}
+			for i, f in ipairs(facts) do
+				local col = (i - 1) % 2
+				local y = 70 + math.floor((i - 1) / 2) * 22
+				local x = 10 + col * 220
+				UI.text(card, f[1], UDim2.new(0, x, 0, y), UDim2.new(0, 110, 0, 18), { TextSize = 11, TextColor3 = C.sub })
+				UI.text(card, f[2], UDim2.new(0, x + 110, 0, y), UDim2.new(0, 100, 0, 18), { TextSize = 11, Font = UI.BOLD })
+			end
+			UI.button(detail, "Открыть отчёт", UDim2.new(0, 14, 1, -54), UDim2.new(1, -28, 0, 42), C.blue, function()
+				openReport(r)
+			end, { Font = UI.BOLD, TextSize = 13 })
+		end
+	end
+
 	local buttons = {}
 	local function showItem(it, btn)
 		UI.clear(detail)
@@ -76,7 +232,11 @@ return function(App, root, args)
 		UI.text(head, it.title, UDim2.new(0, 14, 0, 24), UDim2.new(1, -28, 0, 26), { Font = UI.BOLD, TextSize = 16 })
 		UI.avatar(detail, it.kind == "board" and ("owner" .. (data.owner or "")) or (it.sender or it.kind or "x"), UDim2.new(0, 14, 0, 70), 30)
 		UI.text(detail, it.sender or "Команда", UDim2.new(0, 52, 0, 76), UDim2.new(1, -66, 0, 18), { TextSize = 12, TextColor3 = C.blueL })
-		UI.text(detail, it.body, UDim2.new(0, 14, 0, 110), UDim2.new(1, -28, 1, -180), { TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextTruncate = Enum.TextTruncate.None, TextSize = 13 })
+		local att = it.attach
+		UI.text(detail, it.body, UDim2.new(0, 14, 0, 110), UDim2.new(1, -28, att and 0 or 1, att and 46 or -180), { TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextTruncate = Enum.TextTruncate.None, TextSize = 13 })
+		if att then
+			renderAttach(att)
+		end
 		if not it.read then
 			it.read = true
 			App.call("readNews", { id = it.id }, true)

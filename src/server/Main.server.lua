@@ -833,6 +833,9 @@ handlers.swapRoster = function(_, session, args)
 			team.tactics.sniper = inn
 		end
 		team.cohesion = team.cohesion * 0.95
+		local pin, pout = save.players[inn], save.players[out]
+		News.add(save, pin.nick .. " переведён в основной состав", "Подтверждаю: " .. pin.nick .. " теперь в основном составе и будет играть матчи.", { kind = "info", sender = "Команда" })
+		News.add(save, pout.nick .. " переведён в запас", "Подтверждаю: " .. pout.nick .. " переведён в запас и больше не играет в основе.", { kind = "info", sender = "Команда" })
 	end
 	return true
 end
@@ -936,6 +939,9 @@ handlers.sign = function(_, session, args)
 		return { ok = false, err = res }
 	end
 	return { ok = true, summary = res }
+end
+handlers.prematchReport = function(_, session, args)
+	return Views.prematchReport(requireSave(session), args.tourId, args.matchId)
 end
 handlers.scoutStaff = function(_, session, args)
 	return Views.scoutStaff(requireSave(session), args)

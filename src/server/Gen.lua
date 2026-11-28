@@ -502,6 +502,11 @@ function Gen.newTeam(save, rng, region, quality, name)
 		rankHistory = {},
 		fans = math.floor(500 * math.exp((quality - 6) * 0.45)),
 	}
+	-- у каждой команды свой тактический стиль
+	local FREQ = { "Never", "Sometimes", "Often" }
+	team.tactics.mentality = rng:pick({ "Defensive", "Balanced", "Balanced", "Aggressive" })
+	team.tactics.defense = { pushing = rng:pick(FREQ), stack = rng:pick(FREQ), forceBuy = rng:pick(FREQ) }
+	team.tactics.attack = { pace = rng:pick({ "Slow", "Balanced", "Balanced", "Fast" }), forceBuy = rng:pick(FREQ), spread = rng:pick({ "Grouped", "Balanced", "Spread" }) }
 	team.short = Names.short(team.name)
 	team.emblem = Names.emblem(team.name)
 	local fl = Util.clamp(math.floor((quality - 6) / 3), 0, 4)

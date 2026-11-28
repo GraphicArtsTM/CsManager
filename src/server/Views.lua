@@ -215,6 +215,106 @@ function Views.tip(save)
 	return TIPS[(save.day % #TIPS) + 1]
 end
 
+-- отчёт аналитика перед матчем
+function Views.prematchReport(save, tourId, matchId)
+	local tour = save.tours[tourId]
+	if not tour then
+		return nil
+	end
+	local m
+	for _, mm in ipairs(tour.matches) do
+		if mm.id == matchId then
+			m = mm
+		end
+	end
+	if not m then
+		return nil
+	end
+	local team = userTeam(save)
+	local oppId = m.a == team.id and m.b or m.a
+	local opp = save.teams[oppId]
+	if not opp then
+		return nil
+	end
+	-- точность зависит от аналитика (или главного тренера)
+	local analyst = (team.staff.Analyst and save.staff[team.staff.Analyst]) or (team.staff.HeadCoach and save.staff[team.staff.HeadCoach])
+	local skill = analyst and analyst.skills.tactical or 6
+	local knowledge = Util.clamp(math.floor(40 + skill * 3), 30, 100)
+	local lineup = {}
+	local burnSum = 0
+	for _, p in ipairs(Gen.lineup(save, opp)) do
+		local bp = Squad.bestPositions(p)
+		local b = Squad.burnout(p)
+		burnSum = burnSum + (p.energy or 80)
+		lineup[#lineup + 1] = {
+			id = p.id,
+			nick = p.nick,
+			country = p.country,
+			stars = starRange(save, p, Gen.stars(p), math.max(Career.knowledge(save, p), knowledge)),
+			bestDef = bp.defShort,
+			bestAtt = bp.attShort,
+			roles = Squad.roleOf(opp, p.id),
+			burnout = b,
+			mood = math.floor(p.mood or 60),
+		}
+	end
+	local avgEnergy = #lineup > 0 and burnSum / #lineup or 80
+	local tac = opp.tactics or {}
+	-- слабый аналитик угадывает не всё
+	local hidden = {}
+	if skill < 14 then
+		local keys = { "pushing", "stack", "defForce", "pace", "spread", "attForce", "mentality" }
+		local h = 0
+		for i = 1, #oppId do
+			h = h + string.byte(oppId, i)
+		end
+		local nHide = skill < 8 and 4 or (skill < 11 and 2 or 1)
+		for k = 1, nHide do
+			hidden[keys[((h + k * 3) % #keys) + 1]] = true
+		end
+	end
+	local function val(key, v, names)
+		if hidden[key] then
+			return "Неизвестно"
+		end
+		return names[v] or "—"
+	end
+	local h2h = (team.h2h or {})[oppId] or { w = 0, l = 0 }
+	local stage = m.label or ""
+	return {
+		tour = { name = tour.name, stage = stage, prize = tour.prize, teams = #tour.teams, dates = Calendar.formatShort(tour.startDay) .. " – " .. Calendar.formatShort(tour.endDay or tour.startDay), online = Tournaments.isOnline(tour), bo = m.bo, date = Calendar.format(m.day) },
+		opp = Views.teamRef(save, oppId),
+		oppPoints = opp.points,
+		countryName = Config.COUNTRY_BY_CODE[opp.country] and Config.COUNTRY_BY_CODE[opp.country].name or opp.country,
+		regionName = Config.REGION_BY_ID[opp.region].name,
+		cohesion = math.floor(opp.cohesion or 50),
+		energy = math.floor(avgEnergy),
+		lineup = lineup,
+		h2h = h2h,
+		recent = (function()
+			local r = {}
+			for i, x in ipairs(opp.recent or {}) do
+				if i > 5 then
+					break
+				end
+				r[#r + 1] = { res = x.res, score = x.score }
+			end
+			return r
+		end)(),
+		tactics = {
+			mentality = val("mentality", tac.mentality, Config.MENTALITY_NAME),
+			pushing = val("pushing", (tac.defense or {}).pushing, Config.FREQ_NAME),
+			stack = val("stack", (tac.defense or {}).stack, Config.FREQ_NAME),
+			defForce = val("defForce", (tac.defense or {}).forceBuy, Config.FREQ_NAME),
+			pace = val("pace", (tac.attack or {}).pace, Config.PACE_NAME),
+			spread = val("spread", (tac.attack or {}).spread or "Balanced", Config.SPREAD_NAME),
+			attForce = val("attForce", (tac.attack or {}).forceBuy, Config.FREQ_NAME),
+		},
+		analyst = analyst and analyst.nick or nil,
+		accuracy = knowledge,
+	}
+end
+
 function Views.home(save)
 	local team = userTeam(save)
 	local inbox = {}
@@ -233,6 +333,7 @@ function Views.home(save)
 			done = it.done,
 			sender = it.sender,
 			mustRespond = it.mustRespond and not it.done,
+			attach = it.attach,
 		}
 	end
 	local upcoming = {}

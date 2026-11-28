@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Полный прогон проверок: синтаксис, глобалы, движок, карьера, сериализация, смоук-тест UI
-set -e
+set -eo pipefail
 cd "$(dirname "$0")/.."
 if ! python3 -c "import lupa, luaparser, PIL" 2>/dev/null; then
 	echo "Устанавливаю зависимости тестов (tests/requirements.txt)..."

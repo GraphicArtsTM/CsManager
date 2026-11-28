@@ -638,6 +638,18 @@ function T.recordResult(save, tour, m, winnerId, maps)
 		end
 	end
 	m.score = wa .. "-" .. wb
+	-- личные встречи
+	for _, side in ipairs({ { m.a, m.b }, { m.b, m.a } }) do
+		local team = save.teams[side[1]]
+		team.h2h = team.h2h or {}
+		local h = team.h2h[side[2]] or { w = 0, l = 0 }
+		if side[1] == winnerId then
+			h.w = h.w + 1
+		else
+			h.l = h.l + 1
+		end
+		team.h2h[side[2]] = h
+	end
 	-- статистика команд по картам
 	for _, mp in ipairs(maps) do
 		for _, side in ipairs({ { m.a, mp.sa > mp.sb }, { m.b, mp.sb > mp.sa } }) do

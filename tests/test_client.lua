@@ -262,6 +262,41 @@ for i = 1, 60 do
 	check("продолжить #" .. i)
 end
 assert(reachedMatch, "не дошли до матча")
+
+-- письма с вложениями: отчёт перед матчем и отчёт скаута
+local function openMail(prefix)
+	for _, o in ipairs(Mock.playerGui:GetDescendants()) do
+		if rawget(o, "ClassName") == "TextLabel" then
+			local t = rawget(o, "_props").Text
+			if t and t:sub(1, #prefix) == prefix then
+				local par = o.Parent
+				while par and rawget(par, "ClassName") ~= "TextButton" do
+					par = par.Parent
+				end
+				if par then
+					rawget(par, "_props").MouseButton1Click:Fire()
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+Mock.click("Главная")
+assert(openMail("Отчёт перед матчем"), "нет письма с отчётом перед матчем")
+check("письмо: отчёт перед матчем")
+assert(Mock.hasText("Личные встречи"), "нет карточки отчёта")
+Mock.click("Открыть отчёт")
+assert(Mock.hasText("ВЕРОЯТНЫЙ СОСТАВ") and Mock.hasText("ОЖИДАЕМАЯ ТАКТИКА"), "нет полного отчёта")
+check("полный отчёт перед матчем")
+Mock.click("Закрыть", -1)
+if openMail("Отчёт скаута") then
+	assert(Mock.hasText("Интерес к вам") or Mock.hasText("Потенциал"), "нет карточки игрока в отчёте скаута")
+	check("письмо: отчёт скаута")
+	Mock.click("Открыть профиль")
+	check("профиль из отчёта скаута")
+	Mock.click("Главная")
+end
 Mock.click("К МАТЧУ")
 check("предматчевый экран")
 for _ = 1, 8 do
