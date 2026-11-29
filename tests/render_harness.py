@@ -150,8 +150,8 @@ def fill_shape(img, rect, vis, rgb, alpha, node):
     mask = Image.new('L', (w, h), 0)
     ImageDraw.Draw(mask).rounded_rectangle([0, 0, w - 1, h - 1], radius=radius, fill=255)
     if alpha > 0:
-        if grad and isinstance(grad['props'].get('Color'), dict):
-            seq = grad['props']['Color']
+        if grad and (isinstance(grad['props'].get('Color'), dict) or isinstance(grad['props'].get('Transparency'), dict)):
+            seq = grad['props'].get('Color') if isinstance(grad['props'].get('Color'), dict) else {}
             c0 = color(seq.get('c0'), (255, 255, 255))
             c1 = color(seq.get('c1'), c0)
             rot = (grad['props'].get('Rotation') or 0) % 360

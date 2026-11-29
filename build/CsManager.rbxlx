@@ -11602,6 +11602,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer
 local Client = script.Parent
@@ -11644,22 +11645,42 @@ local gui = UI.make("ScreenGui", {
 	Parent = player:WaitForChild("PlayerGui"),
 })
 
--- фоновая картинка: увеличенная тактическая карта под тёмной вуалью
+-- живой фон: тактическая карта под вуалью, неоновые пятна света и диагональные лучи
 local backdrop = UI.frame(backGui, UDim2.new(), UDim2.new(1, 0, 1, 0), C.bg)
 local bgMap = UI.frame(backdrop, UDim2.new(0.5, 0, 0.5, 0), UDim2.new(1.25, 0, 1.25, 0), C.bg)
 bgMap.AnchorPoint = Vector2.new(0.5, 0.5)
 UI.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Width, Parent = bgMap })
 bgMap.Rotation = -8
-MapRender.draw(bgMap, Maps.IDS[math.random(1, #Maps.IDS)], { labels = false, siteSize = 200 })
-local veil = UI.frame(backdrop, UDim2.new(), UDim2.new(1, 0, 1, 0), Color3.fromRGB(12, 15, 20))
-veil.BackgroundTransparency = 0.18
+MapRender.draw(bgMap, Maps.IDS[math.random(1, #Maps.IDS)], { labels = false, siteSize = 200, detail = false })
+local veil = UI.frame(backdrop, UDim2.new(), UDim2.new(1, 0, 1, 0), C.bg)
+veil.BackgroundTransparency = 0.07
 veil.ZIndex = 5
 UI.make("UIGradient", {
-	Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 150, 150)),
-	Transparency = NumberSequence.new(0.1, 0),
-	Rotation = 90,
+	Color = ColorSequence.new(Color3.fromRGB(40, 22, 90), Color3.fromRGB(8, 10, 26)),
+	Transparency = NumberSequence.new(0.08, 0),
+	Rotation = 60,
 	Parent = veil,
 })
+local blobs = {}
+for i, b in ipairs({ { 0.18, 0.25, 760, C.accent, 0.93 }, { 0.82, 0.72, 900, C.accent2, 0.93 }, { 0.6, 0.1, 620, C.blue, 0.9 }, { 0.3, 0.9, 540, C.lime, 0.96 } }) do
+	local f = UI.blob(backdrop, UDim2.new(b[1], 0, b[2], 0), UDim2.new(0, b[3], 0, b[3]), b[4], b[5])
+	f.ZIndex = 6
+	UI.gradient(f, Color3.new(1, 1, 1), Color3.new(1, 1, 1), 45, 0.2, 1)
+	blobs[i] = { f = f, x = b[1], y = b[2], ph = i * 1.7 }
+end
+for i = 1, 3 do
+	local ray = UI.frame(backdrop, UDim2.new(0.15 + i * 0.22, 0, -0.2, 0), UDim2.new(0, 70 + i * 30, 1.6, 0), Color3.new(1, 1, 1))
+	ray.Rotation = 24
+	ray.BackgroundTransparency = 0.965
+	ray.ZIndex = 7
+end
+local bgT = 0
+RunService.RenderStepped:Connect(function(dt)
+	bgT = bgT + dt
+	for _, b in ipairs(blobs) do
+		b.f.Position = UDim2.new(b.x + math.sin(bgT * 0.11 + b.ph) * 0.06, 0, b.y + math.cos(bgT * 0.09 + b.ph) * 0.05, 0)
+	end
+end)
 
 local stage = UI.frame(gui, UDim2.new(0.5, 0, 0.5, 0), UDim2.new(0, 1280, 0, 720))
 stage.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -11695,10 +11716,17 @@ rescale()
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
 
 local topBar = UI.frame(stage, UDim2.new(), UDim2.new(1, 0, 0, 50), C.bg2)
-topBar.BackgroundTransparency = 0.05
+topBar.BackgroundTransparency = 0.12
+UI.gradient(topBar, Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 156, 200), 90)
 local content = UI.frame(stage, UDim2.new(0, 0, 0, 54), UDim2.new(1, 0, 1, -54 - 66))
 local bottomBar = UI.frame(stage, UDim2.new(0, 0, 1, -62), UDim2.new(1, 0, 0, 62), C.bg2)
-bottomBar.BackgroundTransparency = 0.05
+bottomBar.BackgroundTransparency = 0.12
+UI.gradient(bottomBar, Color3.fromRGB(150, 156, 200), Color3.fromRGB(255, 255, 255), 90)
+-- неоновые линии по краям панелей
+local topLine = UI.frame(stage, UDim2.new(0, 0, 0, 50), UDim2.new(1, 0, 0, 2), C.accent)
+UI.gradient(topLine, Color3.new(1, 1, 1), C.accent2:Lerp(Color3.new(1, 1, 1), 0.2), 0, 0.1, 0.6)
+local bottomLine = UI.frame(stage, UDim2.new(0, 0, 1, -64), UDim2.new(1, 0, 0, 2), C.accent)
+UI.gradient(bottomLine, C.accent2:Lerp(Color3.new(1, 1, 1), 0.2), Color3.new(1, 1, 1), 0, 0.6, 0.1)
 local overlay = UI.frame(stage, UDim2.new(), UDim2.new(1, 0, 1, 0))
 overlay.ZIndex = 20
 UI.overlayRoot = overlay
@@ -11781,8 +11809,8 @@ function App.go(name, args, noHistory)
 	App.currentArgs = args
 	UI.clear(content)
 	UI.clear(overlay)
-	for id, b in pairs(navButtons) do
-		b.BackgroundColor3 = (id == name) and C.panel2 or C.bg2
+	if bottomBar.Visible and renderBottom then
+		renderBottom()
 	end
 	local fn = screen(name)
 	if fn then
@@ -11792,6 +11820,27 @@ function App.go(name, args, noHistory)
 			UI.text(content, "Ошибка экрана: " .. tostring(err), UDim2.new(0, 20, 0, 20), UDim2.new(1, -40, 0, 60), { TextColor3 = C.red, TextWrapped = true })
 		end
 	end
+	App.animateIn()
+end
+
+-- появление экрана: панели «выезжают» каскадом, поверх — тающая вуаль
+function App.animateIn()
+	local kids = content:GetChildren()
+	local n = 0
+	for _, k in ipairs(kids) do
+		if k:IsA("GuiObject") and n < 14 and k.Name ~= "NoAnim" then
+			n = n + 1
+			UI.slideIn(k, 0, 22, (n - 1) * 0.035)
+		end
+	end
+	local wipe = UI.frame(content, UDim2.new(), UDim2.new(1, 0, 1, 0), C.bg)
+	wipe.Name = "NoAnim"
+	wipe.ZIndex = 50
+	wipe.BackgroundTransparency = 0.25
+	UI.tween(wipe, 0.35, { BackgroundTransparency = 1 })
+	task.delay(0.4, function()
+		wipe:Destroy()
+	end)
 end
 
 function App.back()
@@ -11817,6 +11866,8 @@ end
 function App.setChrome(visible)
 	topBar.Visible = visible
 	bottomBar.Visible = visible
+	topLine.Visible = visible
+	bottomLine.Visible = visible
 	if visible then
 		content.Position = UDim2.new(0, 0, 0, 54)
 		content.Size = UDim2.new(1, 0, 1, -54 - 66)
@@ -12038,17 +12089,26 @@ renderBottom = function()
 	navButtons = {}
 	local w = 92
 	local h = App.header
+	local activeX = nil
 	for i, n in ipairs(NAV) do
-		local b = UI.button(bottomBar, "", UDim2.new(0, 6 + (i - 1) * (w + 2), 0, 5), UDim2.new(0, w, 0, 52), (App.current == n[1]) and C.panel2 or C.bg2, function()
+		local active = App.current == n[1]
+		local b = UI.button(bottomBar, "", UDim2.new(0, 6 + (i - 1) * (w + 2), 0, 5), UDim2.new(0, w, 0, 52), active and C.panel2 or C.bg2, function()
 			App.history = {}
 			App.go(n[1])
 		end)
-		UI.text(b, n[3], UDim2.new(0, 0, 0, 3), UDim2.new(1, 0, 0, 24), { TextSize = 18, TextXAlignment = Enum.TextXAlignment.Center })
-		UI.text(b, n[2], UDim2.new(0, 0, 0, 29), UDim2.new(1, 0, 0, 18), { TextSize = 11, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = (App.current == n[1]) and C.text or C.sub })
+		b.BackgroundTransparency = active and 0.1 or 1
+		if active then
+			activeX = 6 + (i - 1) * (w + 2)
+		end
+		UI.text(b, n[3], UDim2.new(0, 0, 0, 3), UDim2.new(1, 0, 0, 24), { TextSize = active and 20 or 18, TextXAlignment = Enum.TextXAlignment.Center })
+		UI.text(b, n[2], UDim2.new(0, 0, 0, 29), UDim2.new(1, 0, 0, 18), { TextSize = 11, Font = active and UI.BOLD or UI.FONT, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = active and C.text or C.sub })
 		local count = h and h.badges and h.badges[n[1]]
 		if count and count > 0 then
 			local dot = UI.frame(b, UDim2.new(0.5, 10, 0, 2), UDim2.new(0, 18, 0, 18), C.red)
 			UI.corner(dot, 9)
+			-- мягкая пульсация значка
+			local ps = UI.make("UIScale", { Parent = dot })
+			game:GetService("TweenService"):Create(ps, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.15 }):Play()
 			UI.text(dot, count > 9 and "9+" or tostring(count), UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 10, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center })
 		end
 		navButtons[n[1]] = b
@@ -12063,7 +12123,24 @@ renderBottom = function()
 	elseif h and h.mustRespond then
 		label, color = "НУЖЕН ОТВЕТ", C.red
 	end
-	UI.button(bottomBar, label, UDim2.new(1, -250, 0, 8), UDim2.new(0, 240, 0, 46), color, doContinue, { Font = UI.BOLD, TextSize = 18 })
+	-- индикатор активного раздела плавно переезжает
+	if activeX then
+		local ind = UI.frame(bottomBar, UDim2.new(0, App.navX or activeX, 0, 54), UDim2.new(0, w, 0, 4), C.accent)
+		UI.corner(ind, 2)
+		UI.gradient(ind, Color3.new(1, 1, 1), C.accent2:Lerp(Color3.new(1, 1, 1), 0.3), 0)
+		UI.tween(ind, 0.35, { Position = UDim2.new(0, activeX, 0, 54) })
+		App.navX = activeX
+	end
+	local cta = UI.button(bottomBar, label, UDim2.new(1, -250, 0, 8), UDim2.new(0, 240, 0, 46), color, doContinue, { Font = UI.BOLD, TextSize = 18 })
+	if color == C.green then
+		UI.gradient(cta, Color3.fromRGB(220, 255, 170), Color3.fromRGB(120, 200, 130), 90)
+		cta.BackgroundColor3 = C.lime:Lerp(C.green, 0.45)
+		cta.TextColor3 = Color3.fromRGB(10, 26, 16)
+	end
+	if not busy then
+		UI.shine(cta)
+	end
+	UI.make("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1, Transparency = 0.6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = cta })
 end
 
 function App.showFired()
@@ -13326,9 +13403,9 @@ return function(App, root, args)
 
 	-- входящие
 	-- календарь недели
-	local cal = UI.panel(root, UDim2.new(0, 10, 0, 6), UDim2.new(1, -20, 0, 150))
+	local cal = UI.panel(root, UDim2.new(0, 10, 0, 6), UDim2.new(0, 910, 0, 150))
 	local FOC = { mechanics = { "🔫", "Механика" }, mental = { "🧠", "Ментал" }, maps = { "🗺️", "Маппул" }, cohesion = { "🤝", "Сыгранность" }, rest = { "🌿", "Отдых" } }
-	local cw = math.floor((1260 - 20) / 7)
+	local cw = math.floor((910 - 20) / 7)
 	for i, day in ipairs(data.calendar or {}) do
 		local x = 10 + (i - 1) * cw
 		local col = UI.frame(cal, UDim2.new(0, x, 0, 6), UDim2.new(0, cw - 6, 0, 138), day.today and C.blue:Lerp(C.panel, 0.7) or C.bg2)
@@ -13675,6 +13752,48 @@ return function(App, root, args)
 	local show = (args.pending and firstPending) or firstPending or firstItem
 	if show then
 		showItem(show[1], show[2])
+	end
+
+	-- карточка следующего матча (как «герой» хаба)
+	local h = App.header or {}
+	local nm = h.nextMatch
+	local hero = UI.frame(root, UDim2.new(0, 930, 0, 6), UDim2.new(0, 340, 0, 150), C.blue)
+	UI.corner(hero, 10)
+	UI.gradient(hero, Color3.fromRGB(120, 150, 255), Color3.fromRGB(255, 70, 160), 20)
+	UI.make("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1, Transparency = 0.6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = hero })
+	-- диагональные полосы для динамики
+	for i = 1, 3 do
+		local st = UI.frame(hero, UDim2.new(0, 120 + i * 46, 0, -40), UDim2.new(0, 22, 0, 240), Color3.new(1, 1, 1))
+		st.Rotation = 28
+		st.BackgroundTransparency = 0.9
+	end
+	hero.ClipsDescendants = true
+	UI.text(hero, "СЛЕДУЮЩИЙ МАТЧ", UDim2.new(0, 14, 0, 8), UDim2.new(1, -28, 0, 16), { TextSize = 11, Font = UI.BOLD, TextColor3 = Color3.fromRGB(255, 255, 255) })
+	if nm then
+		local dayTxt = nm.days == 0 and "СЕГОДНЯ" or ("ЧЕРЕЗ " .. nm.days .. " ДН.")
+		local chip = UI.frame(hero, UDim2.new(1, -110, 0, 8), UDim2.new(0, 96, 0, 20), Color3.fromRGB(10, 12, 30))
+		chip.BackgroundTransparency = 0.35
+		UI.corner(chip, 10)
+		UI.text(chip, dayTxt, UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 10, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = nm.days == 0 and C.lime or C.text })
+		if h.team then
+			UI.teamBadge(hero, h.team, UDim2.new(0, 20, 0, 36), 54)
+			UI.text(hero, h.team.short or "", UDim2.new(0, 10, 0, 92), UDim2.new(0, 74, 0, 16), { TextSize = 11, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center })
+		end
+		UI.text(hero, "VS", UDim2.new(0, 90, 0, 44), UDim2.new(0, 60, 0, 36), { TextSize = 26, Font = Enum.Font.GothamBlack, TextXAlignment = Enum.TextXAlignment.Center })
+		UI.teamBadge(hero, { short = nm.oppShort, color = nm.oppColor, emblem = nm.oppEmblem }, UDim2.new(0, 156, 0, 36), 54)
+		UI.text(hero, nm.oppShort or "", UDim2.new(0, 146, 0, 92), UDim2.new(0, 74, 0, 16), { TextSize = 11, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center })
+		UI.text(hero, nm.opp, UDim2.new(0, 226, 0, 40), UDim2.new(0, 104, 0, 34), { TextSize = 13, Font = UI.BOLD, TextWrapped = true, TextTruncate = Enum.TextTruncate.None })
+		UI.text(hero, (nm.tour or "") .. " · BO" .. tostring(nm.bo or 1), UDim2.new(0, 226, 0, 74), UDim2.new(0, 104, 0, 30), { TextSize = 10, TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextColor3 = Color3.fromRGB(235, 235, 255) })
+		local go = UI.button(hero, h.matchToday and "К МАТЧУ  ▶" or "ТУРНИРЫ  ▶", UDim2.new(0, 14, 1, -36), UDim2.new(1, -28, 0, 28), Color3.fromRGB(12, 14, 34), function()
+			App.go(h.matchToday and "PreMatch" or "Tournaments")
+		end, { Font = UI.BOLD, TextSize = 12 })
+		go.BackgroundTransparency = 0.25
+		UI.shine(go)
+	else
+		UI.text(hero, "Матчей пока нет — запишитесь на турнир", UDim2.new(0, 14, 0, 40), UDim2.new(1, -28, 0, 44), { TextSize = 14, Font = UI.BOLD, TextWrapped = true, TextTruncate = Enum.TextTruncate.None })
+		UI.button(hero, "ТУРНИРЫ  ▶", UDim2.new(0, 14, 1, -36), UDim2.new(1, -28, 0, 28), Color3.fromRGB(12, 14, 34), function()
+			App.go("Tournaments")
+		end, { Font = UI.BOLD, TextSize = 12 })
 	end
 
 	-- правая колонка
@@ -14263,8 +14382,11 @@ return function(App, root)
 		d.bubble.Position = UDim2.new(x / 100, 0, y / 100, -11)
 	end
 
+	local bannerScale = UI.make("UIScale", { Parent = banner })
 	local function showBanner(title, sub, color)
 		banner.Visible = true
+		bannerScale.Scale = 0.7
+		UI.tween(bannerScale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
 		banner.BackgroundColor3 = color or C.panel
 		bannerTitle.Text = title
 		bannerSub.Text = sub or ""
@@ -16978,18 +17100,21 @@ return function(App, root, args)
 	local career = { slot = nil, mode = nil, teamId = nil, custom = nil }
 	local showMenu, showSlots, showMode, showPick, showCreateTeam, showManager
 
-	local function logo(parent, x, y)
-		UI.text(parent, "CLUTCH", UDim2.new(0, x, 0, y), UDim2.new(1, -2 * x, 0, 54), { Font = Enum.Font.GothamBlack, TextSize = 52, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.orange })
-		local line = UI.frame(parent, UDim2.new(0.5, -90, 0, y + 58), UDim2.new(0, 180, 0, 2), C.text)
-		line.BackgroundTransparency = 0.3
-		UI.text(parent, "ESPORTS MANAGER", UDim2.new(0, x, 0, y + 62), UDim2.new(1, -2 * x, 0, 24), { Font = UI.BOLD, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.text })
+	local function logo(parent, x, y, big)
+		local size = big and 96 or 52
+		local t = UI.text(parent, "CLUTCH", UDim2.new(0, x, 0, y), UDim2.new(1, -2 * x, 0, size + 4), { Font = Enum.Font.GothamBlack, TextSize = size, TextXAlignment = big and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center, TextColor3 = Color3.new(1, 1, 1) })
+		UI.gradient(t, C.accent, C.accent2, 0)
+		local line = UI.frame(parent, big and UDim2.new(0, x + 4, 0, y + size + 8) or UDim2.new(0.5, -90, 0, y + size + 6), UDim2.new(0, big and 300 or 180, 0, 3), C.accent)
+		UI.gradient(line, Color3.new(1, 1, 1), C.accent2:Lerp(Color3.new(1, 1, 1), 0.2), 0, 0, 0.8)
+		UI.text(parent, "E S P O R T S   M A N A G E R", UDim2.new(0, big and x + 4 or x, 0, y + size + 14), UDim2.new(1, -2 * x, 0, 24), { Font = UI.BOLD, TextSize = big and 18 or 14, TextXAlignment = big and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center, TextColor3 = C.text })
 	end
 
 	local function windowPanel(w, h, title)
 		local p = UI.frame(root, UDim2.new(0.5, -w / 2, 0.5, -h / 2), UDim2.new(0, w, 0, h), C.panel)
 		p.BackgroundTransparency = 0.04
-		UI.corner(p, 6)
-		UI.stroke(p, C.line)
+		UI.corner(p, 12)
+		UI.gradient(p, Color3.new(1, 1, 1), Color3.fromRGB(170, 176, 214), 90)
+		UI.make("UIStroke", { Color = C.accent, Thickness = 1, Transparency = 0.6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = p })
 		if title then
 			UI.text(p, UI.upper(title), UDim2.new(), UDim2.new(1, 0, 0, 36), { Font = UI.BOLD, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Center })
 			UI.frame(p, UDim2.new(0, 0, 0, 36), UDim2.new(1, 0, 0, 1), C.line)
@@ -17002,23 +17127,31 @@ return function(App, root, args)
 	---------------------------------------------------------------------
 	showMenu = function()
 		UI.clear(root)
-		local p = UI.frame(root, UDim2.new(0, 170, 0, 110), UDim2.new(0, 330, 0, 500), C.panel)
-		p.BackgroundTransparency = 0.06
-		UI.corner(p, 6)
-		UI.stroke(p, C.line)
-		logo(p, 10, 18)
-		local y = 130
+		-- логотип и меню слева
+		local left = UI.frame(root, UDim2.new(0, 70, 0, 60), UDim2.new(0, 470, 0, 620))
+		logo(left, 0, 0, true)
+		UI.text(left, "Соберите команду мечты и выиграйте мейджор", UDim2.new(0, 4, 0, 150), UDim2.new(1, 0, 0, 22), { TextSize = 15, TextColor3 = C.sub })
+		local y = 196
 		local last = profile.last and profile.slots and profile.slots[profile.last]
-		local function item(text, sub, fn, color, enabled)
-			local b = UI.button(p, "", UDim2.new(0, 12, 0, y), UDim2.new(1, -24, 0, sub and 50 or 40), color or C.blue, fn)
-			UI.text(b, text, UDim2.new(0, 14, 0, sub and 6 or 0), UDim2.new(1, -28, 0, sub and 20 or 40), { Font = UI.BOLD, TextSize = 14 })
+		local function item(text, sub, fn, color, enabled, hero)
+			local hgt = hero and 70 or 50
+			local b = UI.button(left, "", UDim2.new(0, 0, 0, y), UDim2.new(0, 420, 0, hgt), color or C.panel2, fn)
+			b.BackgroundTransparency = hero and 0 or 0.15
+			local bar = UI.frame(b, UDim2.new(0, 0, 0, 0), UDim2.new(0, 5, 1, 0), hero and C.lime or C.accent)
+			UI.corner(bar, 3)
+			UI.text(b, text, UDim2.new(0, 22, 0, sub and 10 or 0), UDim2.new(1, -60, 0, sub and 24 or hgt), { Font = Enum.Font.GothamBlack, TextSize = hero and 20 or 16 })
 			if sub then
-				UI.text(b, sub, UDim2.new(0, 14, 0, 26), UDim2.new(1, -28, 0, 18), { TextSize = 11, TextColor3 = C.sub })
+				UI.text(b, sub, UDim2.new(0, 22, 0, 36), UDim2.new(1, -60, 0, 18), { TextSize = 12, TextColor3 = hero and Color3.fromRGB(230, 255, 220) or C.sub })
+			end
+			UI.text(b, "▶", UDim2.new(1, -40, 0, 0), UDim2.new(0, 28, 1, 0), { TextSize = 16, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = hero and C.lime or C.accent })
+			if hero then
+				UI.gradient(b, Color3.fromRGB(150, 255, 160), Color3.fromRGB(40, 150, 110), 0)
+				UI.shine(b)
 			end
 			if enabled == false then
 				UI.setEnabled(b, false)
 			end
-			y = y + (sub and 58 or 48)
+			y = y + hgt + 10
 		end
 		if last and not last.empty then
 			local info = last.info
@@ -17027,11 +17160,11 @@ return function(App, root, args)
 				if h then
 					App.startCareer(h)
 				end
-			end, C.green)
+			end, C.green, nil, true)
 		end
-		item("НОВАЯ КАРЬЕРА", nil, function()
+		item("НОВАЯ КАРЬЕРА", "Своя команда или новая организация", function()
 			showSlots("new")
-		end)
+		end, C.blue)
 		item("ЗАГРУЗИТЬ ИГРУ", nil, function()
 			showSlots("load")
 		end)
@@ -17040,24 +17173,37 @@ return function(App, root, args)
 		end)
 		item("НАСТРОЙКИ", nil, App.showSettings)
 		item("КАК ИГРАТЬ", nil, App.showHelp)
-		UI.text(p, "Лучший результат: " .. tostring(profile.best or 0) .. " очк.", UDim2.new(0, 0, 1, -28), UDim2.new(1, 0, 0, 20), { TextSize = 12, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Center })
-		-- правая часть: описание
-		local d = UI.frame(root, UDim2.new(0, 560, 0, 170), UDim2.new(0, 560, 0, 380))
-		UI.text(d, "Встаньте у руля киберспортивной команды", UDim2.new(), UDim2.new(1, 0, 0, 34), { Font = UI.BOLD, TextSize = 24, TextWrapped = true, TextTruncate = Enum.TextTruncate.None })
+		local best = UI.frame(root, UDim2.new(0, 70, 1, -44), UDim2.new(0, 260, 0, 30), C.panel)
+		best.BackgroundTransparency = 0.2
+		UI.corner(best, 15)
+		UI.text(best, "🏅  Лучший результат: " .. tostring(profile.best or 0) .. " очк.", UDim2.new(0, 14, 0, 0), UDim2.new(1, -28, 1, 0), { TextSize = 12, Font = UI.BOLD })
+		-- карточки возможностей справа
 		local feats = {
-			"🏆  144 команды в 6 регионах — от любителей до элиты",
-			"♟️  Тактика на каждую из 7 карт: роли, позиции, капитан и снайпер",
-			"🤝  Сыгранность зависит от характеров и языков игроков",
-			"🎯  Тактический движок матчей: указания и тайм-ауты в реальном времени",
-			"💰  Финансы, спонсоры, персонал, база и ожидания владельца",
-			"🌍  Глобальный рейтинг менеджеров среди всех игроков Roblox",
+			{ "🏆", "144 команды", "6 регионов — от любителей до элиты", C.yellow },
+			{ "♟️", "Тактика на 7 картах", "Роли, позиции, точки и стратегии", C.accent },
+			{ "🤝", "Сыгранность", "Характеры, языки и мнения игроков", C.lime },
+			{ "🎯", "Живые матчи", "Указания, напутствия и тайм-ауты", C.orange },
+			{ "💰", "Клуб и финансы", "Спонсоры, база, персонал, владелец", C.teal },
+			{ "🌍", "Мировой рейтинг", "Соревнуйтесь со всеми игроками Roblox", C.accent2 },
 		}
 		for i, f in ipairs(feats) do
-			UI.text(d, f, UDim2.new(0, 0, 0, 50 + (i - 1) * 36), UDim2.new(1, 0, 0, 30), { TextSize = 16, TextColor3 = C.text })
+			local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
+			local card = UI.frame(root, UDim2.new(0, 640 + col * 300, 0, 120 + row * 160), UDim2.new(0, 286, 0, 146), C.panel)
+			card.BackgroundTransparency = 0.12
+			UI.corner(card, 12)
+			UI.gradient(card, Color3.new(1, 1, 1), Color3.fromRGB(160, 166, 210), 120)
+			UI.make("UIStroke", { Color = f[4], Thickness = 1, Transparency = 0.55, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = card })
+			local glow = UI.frame(card, UDim2.new(0, 16, 0, 16), UDim2.new(0, 54, 0, 54), f[4])
+			glow.BackgroundTransparency = 0.75
+			UI.corner(glow, 14)
+			UI.text(glow, f[1], UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 28, TextXAlignment = Enum.TextXAlignment.Center })
+			UI.text(card, f[2], UDim2.new(0, 16, 0, 80), UDim2.new(1, -32, 0, 24), { Font = Enum.Font.GothamBlack, TextSize = 17 })
+			UI.text(card, f[3], UDim2.new(0, 16, 0, 106), UDim2.new(1, -32, 0, 32), { TextSize = 12, TextColor3 = C.sub, TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextYAlignment = Enum.TextYAlignment.Top })
 		end
 		if args.storeOk == false then
 			UI.text(root, "⚠ Сохранения недоступны: включите «Enable Studio Access to API Services» в настройках игры.", UDim2.new(0, 0, 1, -40), UDim2.new(1, 0, 0, 24), { TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.yellow, TextSize = 13 })
 		end
+		App.animateIn()
 	end
 
 	---------------------------------------------------------------------
@@ -18102,30 +18248,34 @@ local UserInputService = game:GetService("UserInputService")
 
 local UI = {}
 
+-- палитра «CLUTCH Night»: глубокий индиго, яркие неоновые акценты
 UI.C = {
-	bg = Color3.fromRGB(22, 27, 34),
-	bg2 = Color3.fromRGB(30, 36, 45),
-	panel = Color3.fromRGB(36, 43, 53),
-	panel2 = Color3.fromRGB(44, 52, 64),
-	row = Color3.fromRGB(40, 48, 59),
-	rowAlt = Color3.fromRGB(35, 42, 52),
-	hover = Color3.fromRGB(56, 66, 80),
-	line = Color3.fromRGB(62, 72, 86),
-	text = Color3.fromRGB(230, 234, 240),
-	sub = Color3.fromRGB(150, 160, 175),
-	dim = Color3.fromRGB(105, 114, 128),
-	green = Color3.fromRGB(46, 160, 80),
-	greenD = Color3.fromRGB(32, 110, 56),
-	blue = Color3.fromRGB(46, 104, 170),
-	blueL = Color3.fromRGB(90, 150, 230),
-	orange = Color3.fromRGB(222, 118, 36),
-	red = Color3.fromRGB(196, 58, 52),
-	yellow = Color3.fromRGB(245, 196, 50),
-	teal = Color3.fromRGB(46, 170, 150),
-	star = Color3.fromRGB(250, 200, 40),
-	starPot = Color3.fromRGB(60, 190, 150),
-	T = Color3.fromRGB(232, 150, 40),
-	CT = Color3.fromRGB(70, 130, 220),
+	bg = Color3.fromRGB(11, 13, 28),
+	bg2 = Color3.fromRGB(18, 20, 42),
+	panel = Color3.fromRGB(26, 29, 60),
+	panel2 = Color3.fromRGB(40, 44, 86),
+	row = Color3.fromRGB(32, 35, 72),
+	rowAlt = Color3.fromRGB(26, 29, 62),
+	hover = Color3.fromRGB(58, 62, 116),
+	line = Color3.fromRGB(70, 76, 140),
+	text = Color3.fromRGB(242, 244, 255),
+	sub = Color3.fromRGB(160, 168, 212),
+	dim = Color3.fromRGB(108, 116, 164),
+	green = Color3.fromRGB(28, 196, 116),
+	greenD = Color3.fromRGB(18, 128, 82),
+	blue = Color3.fromRGB(62, 96, 255),
+	blueL = Color3.fromRGB(122, 162, 255),
+	orange = Color3.fromRGB(255, 122, 44),
+	red = Color3.fromRGB(240, 66, 92),
+	yellow = Color3.fromRGB(255, 206, 62),
+	teal = Color3.fromRGB(28, 218, 196),
+	star = Color3.fromRGB(255, 206, 50),
+	starPot = Color3.fromRGB(40, 220, 170),
+	T = Color3.fromRGB(255, 152, 40),
+	CT = Color3.fromRGB(76, 140, 255),
+	accent = Color3.fromRGB(0, 226, 255),
+	accent2 = Color3.fromRGB(255, 56, 150),
+	lime = Color3.fromRGB(176, 255, 64),
 }
 local C = UI.C
 
@@ -18186,6 +18336,112 @@ function UI.stroke(inst, color, th)
 	return inst
 end
 
+---------------------------------------------------------------------
+-- Анимации и эффекты
+---------------------------------------------------------------------
+local EASE = Enum.EasingStyle
+local DIR = Enum.EasingDirection
+function UI.tween(inst, t, props, style, dir)
+	local tw = TweenService:Create(inst, TweenInfo.new(t or 0.25, style or EASE.Quint, dir or DIR.Out), props)
+	tw:Play()
+	return tw
+end
+
+function UI.gradient(inst, c0, c1, rot, t0, t1)
+	return make("UIGradient", {
+		Color = ColorSequence.new(c0 or Color3.new(1, 1, 1), c1 or Color3.fromRGB(200, 200, 210)),
+		Transparency = (t0 or t1) and NumberSequence.new(t0 or 0, t1 or 0) or nil,
+		Rotation = rot or 90,
+		Parent = inst,
+	})
+end
+
+-- подсветка при наведении и «нажатие» (масштаб) для любых кнопок
+function UI.hoverFx(b, radius)
+	local glow = make("Frame", {
+		Name = "Hover",
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = b.ZIndex,
+		Parent = b,
+	})
+	make("UICorner", { CornerRadius = UDim.new(0, radius or 6), Parent = glow })
+	local sc = make("UIScale", { Parent = b })
+	b.MouseEnter:Connect(function()
+		if b.Active then
+			UI.tween(glow, 0.15, { BackgroundTransparency = 0.88 })
+			UI.tween(sc, 0.18, { Scale = 1.03 })
+		end
+	end)
+	b.MouseLeave:Connect(function()
+		UI.tween(glow, 0.2, { BackgroundTransparency = 1 })
+		UI.tween(sc, 0.2, { Scale = 1 })
+	end)
+	b.MouseButton1Down:Connect(function()
+		if b.Active then
+			UI.tween(sc, 0.08, { Scale = 0.96 })
+		end
+	end)
+	b.MouseButton1Up:Connect(function()
+		UI.tween(sc, 0.18, { Scale = 1 }, EASE.Back)
+	end)
+	return b
+end
+
+-- бегущий блик по кнопке (для главных действий)
+function UI.shine(b)
+	local f = make("Frame", {
+		Name = "Shine",
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		ZIndex = b.ZIndex,
+		ClipsDescendants = true,
+		Parent = b,
+	})
+	make("UICorner", { CornerRadius = UDim.new(0, 6), Parent = f })
+	local g = make("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.42, 1),
+			NumberSequenceKeypoint.new(0.5, 0.7),
+			NumberSequenceKeypoint.new(0.58, 1),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		Rotation = 20,
+		Offset = Vector2.new(-1, 0),
+		Parent = f,
+	})
+	TweenService:Create(g, TweenInfo.new(1.4, EASE.Sine, DIR.InOut, -1, false, 1.6), { Offset = Vector2.new(1, 0) }):Play()
+	return f
+end
+
+-- появление: сдвиг + проявление (через вуаль поверх)
+function UI.slideIn(inst, dx, dy, delay)
+	local base = inst.Position
+	inst.Position = UDim2.new(base.X.Scale, base.X.Offset + (dx or 0), base.Y.Scale, base.Y.Offset + (dy or 16))
+	-- задержка встроена в твин: элемент ждёт на месте сдвига, затем выезжает
+	TweenService:Create(inst, TweenInfo.new(0.42, EASE.Quint, DIR.Out, 0, false, delay or 0), { Position = base }):Play()
+end
+
+-- мягкое свечение-пятно (для фонов)
+function UI.blob(parent, pos, size, color, transparency)
+	local f = make("Frame", {
+		Position = pos,
+		Size = size,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = color,
+		BackgroundTransparency = transparency or 0.82,
+		BorderSizePixel = 0,
+		Parent = parent,
+	})
+	make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = f })
+	return f
+end
+
 function UI.pad(inst, p)
 	make("UIPadding", { PaddingLeft = UDim.new(0, p), PaddingRight = UDim.new(0, p), PaddingTop = UDim.new(0, p), PaddingBottom = UDim.new(0, p), Parent = inst })
 	return inst
@@ -18237,7 +18493,7 @@ function UI.text(parent, text, pos, size, props)
 end
 
 function UI.title(parent, text, pos, size)
-	return UI.text(parent, UI.upper(text), pos, size or UDim2.new(1, 0, 0, 18), { Font = UI.BOLD, TextSize = 12, TextColor3 = C.sub })
+	return UI.text(parent, UI.upper(text), pos, size or UDim2.new(1, 0, 0, 18), { Font = UI.BOLD, TextSize = 12, TextColor3 = C.text })
 end
 
 -- кнопка
@@ -18254,12 +18510,15 @@ function UI.button(parent, text, pos, size, color, onClick, props)
 		TextSize = 14,
 		Parent = parent,
 	})
-	UI.corner(b, 4)
+	UI.corner(b, 6)
+	UI.gradient(b, Color3.new(1, 1, 1), Color3.fromRGB(196, 200, 222), 90)
+	b.AutoButtonColor = false
 	if props then
 		for k, v in pairs(props) do
 			b[k] = v
 		end
 	end
+	UI.hoverFx(b, 6)
 	if onClick then
 		b.MouseButton1Click:Connect(function()
 			if b.Active then
@@ -18279,10 +18538,15 @@ end
 
 function UI.panel(parent, pos, size, titleText)
 	local p = UI.frame(parent, pos, size, C.panel)
-	UI.corner(p, 4)
+	p.BackgroundTransparency = 0.06
+	UI.corner(p, 8)
+	UI.gradient(p, Color3.new(1, 1, 1), Color3.fromRGB(176, 182, 214), 90)
+	make("UIStroke", { Color = C.line, Thickness = 1, Transparency = 0.45, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = p })
 	local content = p
 	if titleText then
-		UI.title(p, titleText, UDim2.new(0, 12, 0, 6), UDim2.new(1, -24, 0, 18))
+		local bar = UI.frame(p, UDim2.new(0, 10, 0, 9), UDim2.new(0, 3, 0, 13), C.accent)
+		UI.corner(bar, 2)
+		UI.title(p, titleText, UDim2.new(0, 18, 0, 6), UDim2.new(1, -30, 0, 18))
 		content = UI.frame(p, UDim2.new(0, 0, 0, 28), UDim2.new(1, 0, 1, -28))
 	end
 	return p, content
@@ -18409,6 +18673,11 @@ function UI.table(parent, pos, size, columns, rows, opts)
 			LayoutOrder = i,
 			Parent = list,
 		})
+		UI.corner(r, 4)
+		if opts.onClick then
+			r.AutoButtonColor = false
+			UI.hoverFx(r, 4)
+		end
 		local cx = 8
 		for _, col in ipairs(columns) do
 			local cell = UI.frame(r, UDim2.new(0, cx, 0, 0), UDim2.new(0, col.w - 4, 1, 0))
@@ -18517,24 +18786,35 @@ function UI.modal(titleText, w, h)
 	local root = UI.overlayRoot
 	local shade = make("TextButton", {
 		Size = UDim2.new(1, 0, 1, 0),
-		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.45,
+		BackgroundColor3 = Color3.fromRGB(4, 5, 14),
+		BackgroundTransparency = 1,
 		AutoButtonColor = false,
 		Text = "",
 		ZIndex = 30,
 		Parent = root,
 	})
+	UI.tween(shade, 0.25, { BackgroundTransparency = 0.35 })
 	local box = UI.frame(shade, UDim2.new(0.5, -w / 2, 0.5, -h / 2), UDim2.new(0, w, 0, h), C.panel)
 	box.ZIndex = 31
-	UI.corner(box, 6)
-	UI.stroke(box, C.line)
-	UI.text(box, UI.upper(titleText or ""), UDim2.new(0, 16, 0, 8), UDim2.new(1, -60, 0, 26), { Font = UI.BOLD, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -32, 0, 26) })
+	UI.corner(box, 10)
+	UI.gradient(box, Color3.new(1, 1, 1), Color3.fromRGB(170, 176, 210), 90)
+	make("UIStroke", { Color = C.accent, Thickness = 1, Transparency = 0.55, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = box })
+	local head = UI.frame(box, UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 40), C.panel2)
+	head.ZIndex = 31
+	UI.corner(head, 10)
+	UI.gradient(head, C.blue:Lerp(Color3.new(1, 1, 1), 0.2), C.accent2:Lerp(C.panel2, 0.5), 0, 0.35, 0.55)
+	local headLine = UI.frame(box, UDim2.new(0, 0, 0, 38), UDim2.new(1, 0, 0, 2), C.accent)
+	headLine.ZIndex = 32
+	UI.gradient(headLine, Color3.new(1, 1, 1), Color3.new(1, 1, 1), 0, 0, 1)
+	UI.text(box, UI.upper(titleText or ""), UDim2.new(0, 16, 0, 8), UDim2.new(1, -60, 0, 26), { Font = UI.BOLD, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -32, 0, 26), ZIndex = 32 })
+	local pop = make("UIScale", { Scale = 0.88, Parent = box })
+	UI.tween(pop, 0.32, { Scale = 1 }, EASE.Back)
 	local close = function()
 		shade:Destroy()
 	end
 	local x = UI.button(box, "✕", UDim2.new(1, -36, 0, 8), UDim2.new(0, 26, 0, 26), C.panel2, close)
 	x.ZIndex = 32
-	local content = UI.frame(box, UDim2.new(0, 16, 0, 42), UDim2.new(1, -32, 1, -56))
+	local content = UI.frame(box, UDim2.new(0, 16, 0, 50), UDim2.new(1, -32, 1, -62))
 	-- поднять ZIndex всех потомков
 	content.DescendantAdded:Connect(function(d)
 		if d:IsA("GuiObject") then
@@ -18618,11 +18898,16 @@ function UI.toast(text, color)
 	if not root then
 		return
 	end
-	local t = UI.frame(root, UDim2.new(0.5, -260, 0, 60), UDim2.new(0, 520, 0, 40), color or C.panel2)
+	local t = UI.frame(root, UDim2.new(0.5, -260, 0, 64), UDim2.new(0, 520, 0, 42), color or C.panel2)
 	t.ZIndex = 80
-	UI.corner(t, 6)
-	UI.stroke(t, C.line)
-	local lbl = UI.text(t, text, UDim2.new(0, 12, 0, 0), UDim2.new(1, -24, 1, 0), { TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, ZIndex = 81 })
+	UI.corner(t, 10)
+	UI.gradient(t, Color3.new(1, 1, 1), Color3.fromRGB(180, 186, 220), 90)
+	make("UIStroke", { Color = C.accent, Thickness = 1, Transparency = 0.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = t })
+	local edge = UI.frame(t, UDim2.new(0, 0, 0, 0), UDim2.new(0, 5, 1, 0), C.accent)
+	edge.ZIndex = 81
+	UI.corner(edge, 3)
+	UI.slideIn(t, 0, -24)
+	local lbl = UI.text(t, text, UDim2.new(0, 14, 0, 0), UDim2.new(1, -26, 1, 0), { TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, ZIndex = 81, Font = UI.BOLD })
 	lbl.TextTruncate = Enum.TextTruncate.None
 	task.delay(2.6, function()
 		if t.Parent then

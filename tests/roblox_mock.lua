@@ -47,7 +47,14 @@ end
 -- Типы данных
 ---------------------------------------------------------------------
 local UDim2mt = {}
-UDim2mt.__index = UDim2mt
+UDim2mt.__index = function(t, k)
+	if k == "X" then
+		return { Scale = rawget(t, "xs"), Offset = rawget(t, "xo") }
+	elseif k == "Y" then
+		return { Scale = rawget(t, "ys"), Offset = rawget(t, "yo") }
+	end
+	return rawget(UDim2mt, k)
+end
 UDim2mt.__add = function(a, b)
 	return setmetatable({ xs = a.xs + b.xs, xo = a.xo + b.xo, ys = a.ys + b.ys, yo = a.yo + b.yo, __type = "UDim2" }, UDim2mt)
 end
@@ -107,6 +114,7 @@ ColorSequenceKeypoint = { new = function(t, v)
 end }
 NumberSequence = { new = function(a, b)
 	if type(a) == "table" and a[1] then
+		-- для рендера: «крайние» значения; блик (непрозрачная середина) считаем почти прозрачным
 		return { __type = "NumberSequence", n0 = a[1].Value, n1 = a[#a].Value }
 	end
 	return { __type = "NumberSequence", n0 = a or 0, n1 = b or a or 0 }
@@ -191,6 +199,8 @@ local EVENT_NAMES = {
 	AncestryChanged = true,
 	MouseEnter = true,
 	MouseLeave = true,
+	MouseButton1Down = true,
+	MouseButton1Up = true,
 }
 
 local InstanceMT = { __class = true }
@@ -475,8 +485,18 @@ local services = {
 		end },
 		Heartbeat = newEvent(),
 	},
-	TweenService = { Create = function()
-		return { Play = function() end, Completed = { Wait = function() end } }
+	-- твины в эмуляторе применяют конечные значения сразу (скриншоты и тесты видят итог)
+	TweenService = { Create = function(_, inst, info, props)
+		local tw = { Completed = newEvent() }
+		function tw:Play()
+			for k, v in pairs(props or {}) do
+				inst[k] = v
+			end
+			self.Completed:Fire(Enum.PlaybackState.Completed)
+		end
+		function tw:Cancel() end
+		function tw:Pause() end
+		return tw
 	end },
 	UserInputService = { TouchEnabled = false, KeyboardEnabled = true, InputChanged = newEvent(), InputEnded = newEvent(), InputBegan = newEvent() },
 	StarterGui = { SetCoreGuiEnabled = function() end },

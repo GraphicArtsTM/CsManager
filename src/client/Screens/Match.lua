@@ -554,8 +554,11 @@ return function(App, root)
 		d.bubble.Position = UDim2.new(x / 100, 0, y / 100, -11)
 	end
 
+	local bannerScale = UI.make("UIScale", { Parent = banner })
 	local function showBanner(title, sub, color)
 		banner.Visible = true
+		bannerScale.Scale = 0.7
+		UI.tween(bannerScale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
 		banner.BackgroundColor3 = color or C.panel
 		bannerTitle.Text = title
 		bannerSub.Text = sub or ""

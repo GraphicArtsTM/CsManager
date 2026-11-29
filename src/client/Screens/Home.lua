@@ -19,9 +19,9 @@ return function(App, root, args)
 
 	-- входящие
 	-- календарь недели
-	local cal = UI.panel(root, UDim2.new(0, 10, 0, 6), UDim2.new(1, -20, 0, 150))
+	local cal = UI.panel(root, UDim2.new(0, 10, 0, 6), UDim2.new(0, 910, 0, 150))
 	local FOC = { mechanics = { "🔫", "Механика" }, mental = { "🧠", "Ментал" }, maps = { "🗺️", "Маппул" }, cohesion = { "🤝", "Сыгранность" }, rest = { "🌿", "Отдых" } }
-	local cw = math.floor((1260 - 20) / 7)
+	local cw = math.floor((910 - 20) / 7)
 	for i, day in ipairs(data.calendar or {}) do
 		local x = 10 + (i - 1) * cw
 		local col = UI.frame(cal, UDim2.new(0, x, 0, 6), UDim2.new(0, cw - 6, 0, 138), day.today and C.blue:Lerp(C.panel, 0.7) or C.bg2)
@@ -368,6 +368,48 @@ return function(App, root, args)
 	local show = (args.pending and firstPending) or firstPending or firstItem
 	if show then
 		showItem(show[1], show[2])
+	end
+
+	-- карточка следующего матча (как «герой» хаба)
+	local h = App.header or {}
+	local nm = h.nextMatch
+	local hero = UI.frame(root, UDim2.new(0, 930, 0, 6), UDim2.new(0, 340, 0, 150), C.blue)
+	UI.corner(hero, 10)
+	UI.gradient(hero, Color3.fromRGB(120, 150, 255), Color3.fromRGB(255, 70, 160), 20)
+	UI.make("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1, Transparency = 0.6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = hero })
+	-- диагональные полосы для динамики
+	for i = 1, 3 do
+		local st = UI.frame(hero, UDim2.new(0, 120 + i * 46, 0, -40), UDim2.new(0, 22, 0, 240), Color3.new(1, 1, 1))
+		st.Rotation = 28
+		st.BackgroundTransparency = 0.9
+	end
+	hero.ClipsDescendants = true
+	UI.text(hero, "СЛЕДУЮЩИЙ МАТЧ", UDim2.new(0, 14, 0, 8), UDim2.new(1, -28, 0, 16), { TextSize = 11, Font = UI.BOLD, TextColor3 = Color3.fromRGB(255, 255, 255) })
+	if nm then
+		local dayTxt = nm.days == 0 and "СЕГОДНЯ" or ("ЧЕРЕЗ " .. nm.days .. " ДН.")
+		local chip = UI.frame(hero, UDim2.new(1, -110, 0, 8), UDim2.new(0, 96, 0, 20), Color3.fromRGB(10, 12, 30))
+		chip.BackgroundTransparency = 0.35
+		UI.corner(chip, 10)
+		UI.text(chip, dayTxt, UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 10, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = nm.days == 0 and C.lime or C.text })
+		if h.team then
+			UI.teamBadge(hero, h.team, UDim2.new(0, 20, 0, 36), 54)
+			UI.text(hero, h.team.short or "", UDim2.new(0, 10, 0, 92), UDim2.new(0, 74, 0, 16), { TextSize = 11, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center })
+		end
+		UI.text(hero, "VS", UDim2.new(0, 90, 0, 44), UDim2.new(0, 60, 0, 36), { TextSize = 26, Font = Enum.Font.GothamBlack, TextXAlignment = Enum.TextXAlignment.Center })
+		UI.teamBadge(hero, { short = nm.oppShort, color = nm.oppColor, emblem = nm.oppEmblem }, UDim2.new(0, 156, 0, 36), 54)
+		UI.text(hero, nm.oppShort or "", UDim2.new(0, 146, 0, 92), UDim2.new(0, 74, 0, 16), { TextSize = 11, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center })
+		UI.text(hero, nm.opp, UDim2.new(0, 226, 0, 40), UDim2.new(0, 104, 0, 34), { TextSize = 13, Font = UI.BOLD, TextWrapped = true, TextTruncate = Enum.TextTruncate.None })
+		UI.text(hero, (nm.tour or "") .. " · BO" .. tostring(nm.bo or 1), UDim2.new(0, 226, 0, 74), UDim2.new(0, 104, 0, 30), { TextSize = 10, TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextColor3 = Color3.fromRGB(235, 235, 255) })
+		local go = UI.button(hero, h.matchToday and "К МАТЧУ  ▶" or "ТУРНИРЫ  ▶", UDim2.new(0, 14, 1, -36), UDim2.new(1, -28, 0, 28), Color3.fromRGB(12, 14, 34), function()
+			App.go(h.matchToday and "PreMatch" or "Tournaments")
+		end, { Font = UI.BOLD, TextSize = 12 })
+		go.BackgroundTransparency = 0.25
+		UI.shine(go)
+	else
+		UI.text(hero, "Матчей пока нет — запишитесь на турнир", UDim2.new(0, 14, 0, 40), UDim2.new(1, -28, 0, 44), { TextSize = 14, Font = UI.BOLD, TextWrapped = true, TextTruncate = Enum.TextTruncate.None })
+		UI.button(hero, "ТУРНИРЫ  ▶", UDim2.new(0, 14, 1, -36), UDim2.new(1, -28, 0, 28), Color3.fromRGB(12, 14, 34), function()
+			App.go("Tournaments")
+		end, { Font = UI.BOLD, TextSize = 12 })
 	end
 
 	-- правая колонка

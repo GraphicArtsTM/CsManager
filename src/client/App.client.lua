@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer
 local Client = script.Parent
@@ -45,22 +46,42 @@ local gui = UI.make("ScreenGui", {
 	Parent = player:WaitForChild("PlayerGui"),
 })
 
--- фоновая картинка: увеличенная тактическая карта под тёмной вуалью
+-- живой фон: тактическая карта под вуалью, неоновые пятна света и диагональные лучи
 local backdrop = UI.frame(backGui, UDim2.new(), UDim2.new(1, 0, 1, 0), C.bg)
 local bgMap = UI.frame(backdrop, UDim2.new(0.5, 0, 0.5, 0), UDim2.new(1.25, 0, 1.25, 0), C.bg)
 bgMap.AnchorPoint = Vector2.new(0.5, 0.5)
 UI.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Width, Parent = bgMap })
 bgMap.Rotation = -8
-MapRender.draw(bgMap, Maps.IDS[math.random(1, #Maps.IDS)], { labels = false, siteSize = 200 })
-local veil = UI.frame(backdrop, UDim2.new(), UDim2.new(1, 0, 1, 0), Color3.fromRGB(12, 15, 20))
-veil.BackgroundTransparency = 0.18
+MapRender.draw(bgMap, Maps.IDS[math.random(1, #Maps.IDS)], { labels = false, siteSize = 200, detail = false })
+local veil = UI.frame(backdrop, UDim2.new(), UDim2.new(1, 0, 1, 0), C.bg)
+veil.BackgroundTransparency = 0.07
 veil.ZIndex = 5
 UI.make("UIGradient", {
-	Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 150, 150)),
-	Transparency = NumberSequence.new(0.1, 0),
-	Rotation = 90,
+	Color = ColorSequence.new(Color3.fromRGB(40, 22, 90), Color3.fromRGB(8, 10, 26)),
+	Transparency = NumberSequence.new(0.08, 0),
+	Rotation = 60,
 	Parent = veil,
 })
+local blobs = {}
+for i, b in ipairs({ { 0.18, 0.25, 760, C.accent, 0.93 }, { 0.82, 0.72, 900, C.accent2, 0.93 }, { 0.6, 0.1, 620, C.blue, 0.9 }, { 0.3, 0.9, 540, C.lime, 0.96 } }) do
+	local f = UI.blob(backdrop, UDim2.new(b[1], 0, b[2], 0), UDim2.new(0, b[3], 0, b[3]), b[4], b[5])
+	f.ZIndex = 6
+	UI.gradient(f, Color3.new(1, 1, 1), Color3.new(1, 1, 1), 45, 0.2, 1)
+	blobs[i] = { f = f, x = b[1], y = b[2], ph = i * 1.7 }
+end
+for i = 1, 3 do
+	local ray = UI.frame(backdrop, UDim2.new(0.15 + i * 0.22, 0, -0.2, 0), UDim2.new(0, 70 + i * 30, 1.6, 0), Color3.new(1, 1, 1))
+	ray.Rotation = 24
+	ray.BackgroundTransparency = 0.965
+	ray.ZIndex = 7
+end
+local bgT = 0
+RunService.RenderStepped:Connect(function(dt)
+	bgT = bgT + dt
+	for _, b in ipairs(blobs) do
+		b.f.Position = UDim2.new(b.x + math.sin(bgT * 0.11 + b.ph) * 0.06, 0, b.y + math.cos(bgT * 0.09 + b.ph) * 0.05, 0)
+	end
+end)
 
 local stage = UI.frame(gui, UDim2.new(0.5, 0, 0.5, 0), UDim2.new(0, 1280, 0, 720))
 stage.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -96,10 +117,17 @@ rescale()
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
 
 local topBar = UI.frame(stage, UDim2.new(), UDim2.new(1, 0, 0, 50), C.bg2)
-topBar.BackgroundTransparency = 0.05
+topBar.BackgroundTransparency = 0.12
+UI.gradient(topBar, Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 156, 200), 90)
 local content = UI.frame(stage, UDim2.new(0, 0, 0, 54), UDim2.new(1, 0, 1, -54 - 66))
 local bottomBar = UI.frame(stage, UDim2.new(0, 0, 1, -62), UDim2.new(1, 0, 0, 62), C.bg2)
-bottomBar.BackgroundTransparency = 0.05
+bottomBar.BackgroundTransparency = 0.12
+UI.gradient(bottomBar, Color3.fromRGB(150, 156, 200), Color3.fromRGB(255, 255, 255), 90)
+-- неоновые линии по краям панелей
+local topLine = UI.frame(stage, UDim2.new(0, 0, 0, 50), UDim2.new(1, 0, 0, 2), C.accent)
+UI.gradient(topLine, Color3.new(1, 1, 1), C.accent2:Lerp(Color3.new(1, 1, 1), 0.2), 0, 0.1, 0.6)
+local bottomLine = UI.frame(stage, UDim2.new(0, 0, 1, -64), UDim2.new(1, 0, 0, 2), C.accent)
+UI.gradient(bottomLine, C.accent2:Lerp(Color3.new(1, 1, 1), 0.2), Color3.new(1, 1, 1), 0, 0.6, 0.1)
 local overlay = UI.frame(stage, UDim2.new(), UDim2.new(1, 0, 1, 0))
 overlay.ZIndex = 20
 UI.overlayRoot = overlay
@@ -182,8 +210,8 @@ function App.go(name, args, noHistory)
 	App.currentArgs = args
 	UI.clear(content)
 	UI.clear(overlay)
-	for id, b in pairs(navButtons) do
-		b.BackgroundColor3 = (id == name) and C.panel2 or C.bg2
+	if bottomBar.Visible and renderBottom then
+		renderBottom()
 	end
 	local fn = screen(name)
 	if fn then
@@ -193,6 +221,27 @@ function App.go(name, args, noHistory)
 			UI.text(content, "Ошибка экрана: " .. tostring(err), UDim2.new(0, 20, 0, 20), UDim2.new(1, -40, 0, 60), { TextColor3 = C.red, TextWrapped = true })
 		end
 	end
+	App.animateIn()
+end
+
+-- появление экрана: панели «выезжают» каскадом, поверх — тающая вуаль
+function App.animateIn()
+	local kids = content:GetChildren()
+	local n = 0
+	for _, k in ipairs(kids) do
+		if k:IsA("GuiObject") and n < 14 and k.Name ~= "NoAnim" then
+			n = n + 1
+			UI.slideIn(k, 0, 22, (n - 1) * 0.035)
+		end
+	end
+	local wipe = UI.frame(content, UDim2.new(), UDim2.new(1, 0, 1, 0), C.bg)
+	wipe.Name = "NoAnim"
+	wipe.ZIndex = 50
+	wipe.BackgroundTransparency = 0.25
+	UI.tween(wipe, 0.35, { BackgroundTransparency = 1 })
+	task.delay(0.4, function()
+		wipe:Destroy()
+	end)
 end
 
 function App.back()
@@ -218,6 +267,8 @@ end
 function App.setChrome(visible)
 	topBar.Visible = visible
 	bottomBar.Visible = visible
+	topLine.Visible = visible
+	bottomLine.Visible = visible
 	if visible then
 		content.Position = UDim2.new(0, 0, 0, 54)
 		content.Size = UDim2.new(1, 0, 1, -54 - 66)
@@ -439,17 +490,26 @@ renderBottom = function()
 	navButtons = {}
 	local w = 92
 	local h = App.header
+	local activeX = nil
 	for i, n in ipairs(NAV) do
-		local b = UI.button(bottomBar, "", UDim2.new(0, 6 + (i - 1) * (w + 2), 0, 5), UDim2.new(0, w, 0, 52), (App.current == n[1]) and C.panel2 or C.bg2, function()
+		local active = App.current == n[1]
+		local b = UI.button(bottomBar, "", UDim2.new(0, 6 + (i - 1) * (w + 2), 0, 5), UDim2.new(0, w, 0, 52), active and C.panel2 or C.bg2, function()
 			App.history = {}
 			App.go(n[1])
 		end)
-		UI.text(b, n[3], UDim2.new(0, 0, 0, 3), UDim2.new(1, 0, 0, 24), { TextSize = 18, TextXAlignment = Enum.TextXAlignment.Center })
-		UI.text(b, n[2], UDim2.new(0, 0, 0, 29), UDim2.new(1, 0, 0, 18), { TextSize = 11, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = (App.current == n[1]) and C.text or C.sub })
+		b.BackgroundTransparency = active and 0.1 or 1
+		if active then
+			activeX = 6 + (i - 1) * (w + 2)
+		end
+		UI.text(b, n[3], UDim2.new(0, 0, 0, 3), UDim2.new(1, 0, 0, 24), { TextSize = active and 20 or 18, TextXAlignment = Enum.TextXAlignment.Center })
+		UI.text(b, n[2], UDim2.new(0, 0, 0, 29), UDim2.new(1, 0, 0, 18), { TextSize = 11, Font = active and UI.BOLD or UI.FONT, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = active and C.text or C.sub })
 		local count = h and h.badges and h.badges[n[1]]
 		if count and count > 0 then
 			local dot = UI.frame(b, UDim2.new(0.5, 10, 0, 2), UDim2.new(0, 18, 0, 18), C.red)
 			UI.corner(dot, 9)
+			-- мягкая пульсация значка
+			local ps = UI.make("UIScale", { Parent = dot })
+			game:GetService("TweenService"):Create(ps, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.15 }):Play()
 			UI.text(dot, count > 9 and "9+" or tostring(count), UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 10, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center })
 		end
 		navButtons[n[1]] = b
@@ -464,7 +524,24 @@ renderBottom = function()
 	elseif h and h.mustRespond then
 		label, color = "НУЖЕН ОТВЕТ", C.red
 	end
-	UI.button(bottomBar, label, UDim2.new(1, -250, 0, 8), UDim2.new(0, 240, 0, 46), color, doContinue, { Font = UI.BOLD, TextSize = 18 })
+	-- индикатор активного раздела плавно переезжает
+	if activeX then
+		local ind = UI.frame(bottomBar, UDim2.new(0, App.navX or activeX, 0, 54), UDim2.new(0, w, 0, 4), C.accent)
+		UI.corner(ind, 2)
+		UI.gradient(ind, Color3.new(1, 1, 1), C.accent2:Lerp(Color3.new(1, 1, 1), 0.3), 0)
+		UI.tween(ind, 0.35, { Position = UDim2.new(0, activeX, 0, 54) })
+		App.navX = activeX
+	end
+	local cta = UI.button(bottomBar, label, UDim2.new(1, -250, 0, 8), UDim2.new(0, 240, 0, 46), color, doContinue, { Font = UI.BOLD, TextSize = 18 })
+	if color == C.green then
+		UI.gradient(cta, Color3.fromRGB(220, 255, 170), Color3.fromRGB(120, 200, 130), 90)
+		cta.BackgroundColor3 = C.lime:Lerp(C.green, 0.45)
+		cta.TextColor3 = Color3.fromRGB(10, 26, 16)
+	end
+	if not busy then
+		UI.shine(cta)
+	end
+	UI.make("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1, Transparency = 0.6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = cta })
 end
 
 function App.showFired()

@@ -4,30 +4,34 @@ local UserInputService = game:GetService("UserInputService")
 
 local UI = {}
 
+-- палитра «CLUTCH Night»: глубокий индиго, яркие неоновые акценты
 UI.C = {
-	bg = Color3.fromRGB(22, 27, 34),
-	bg2 = Color3.fromRGB(30, 36, 45),
-	panel = Color3.fromRGB(36, 43, 53),
-	panel2 = Color3.fromRGB(44, 52, 64),
-	row = Color3.fromRGB(40, 48, 59),
-	rowAlt = Color3.fromRGB(35, 42, 52),
-	hover = Color3.fromRGB(56, 66, 80),
-	line = Color3.fromRGB(62, 72, 86),
-	text = Color3.fromRGB(230, 234, 240),
-	sub = Color3.fromRGB(150, 160, 175),
-	dim = Color3.fromRGB(105, 114, 128),
-	green = Color3.fromRGB(46, 160, 80),
-	greenD = Color3.fromRGB(32, 110, 56),
-	blue = Color3.fromRGB(46, 104, 170),
-	blueL = Color3.fromRGB(90, 150, 230),
-	orange = Color3.fromRGB(222, 118, 36),
-	red = Color3.fromRGB(196, 58, 52),
-	yellow = Color3.fromRGB(245, 196, 50),
-	teal = Color3.fromRGB(46, 170, 150),
-	star = Color3.fromRGB(250, 200, 40),
-	starPot = Color3.fromRGB(60, 190, 150),
-	T = Color3.fromRGB(232, 150, 40),
-	CT = Color3.fromRGB(70, 130, 220),
+	bg = Color3.fromRGB(11, 13, 28),
+	bg2 = Color3.fromRGB(18, 20, 42),
+	panel = Color3.fromRGB(26, 29, 60),
+	panel2 = Color3.fromRGB(40, 44, 86),
+	row = Color3.fromRGB(32, 35, 72),
+	rowAlt = Color3.fromRGB(26, 29, 62),
+	hover = Color3.fromRGB(58, 62, 116),
+	line = Color3.fromRGB(70, 76, 140),
+	text = Color3.fromRGB(242, 244, 255),
+	sub = Color3.fromRGB(160, 168, 212),
+	dim = Color3.fromRGB(108, 116, 164),
+	green = Color3.fromRGB(28, 196, 116),
+	greenD = Color3.fromRGB(18, 128, 82),
+	blue = Color3.fromRGB(62, 96, 255),
+	blueL = Color3.fromRGB(122, 162, 255),
+	orange = Color3.fromRGB(255, 122, 44),
+	red = Color3.fromRGB(240, 66, 92),
+	yellow = Color3.fromRGB(255, 206, 62),
+	teal = Color3.fromRGB(28, 218, 196),
+	star = Color3.fromRGB(255, 206, 50),
+	starPot = Color3.fromRGB(40, 220, 170),
+	T = Color3.fromRGB(255, 152, 40),
+	CT = Color3.fromRGB(76, 140, 255),
+	accent = Color3.fromRGB(0, 226, 255),
+	accent2 = Color3.fromRGB(255, 56, 150),
+	lime = Color3.fromRGB(176, 255, 64),
 }
 local C = UI.C
 
@@ -88,6 +92,112 @@ function UI.stroke(inst, color, th)
 	return inst
 end
 
+---------------------------------------------------------------------
+-- Анимации и эффекты
+---------------------------------------------------------------------
+local EASE = Enum.EasingStyle
+local DIR = Enum.EasingDirection
+function UI.tween(inst, t, props, style, dir)
+	local tw = TweenService:Create(inst, TweenInfo.new(t or 0.25, style or EASE.Quint, dir or DIR.Out), props)
+	tw:Play()
+	return tw
+end
+
+function UI.gradient(inst, c0, c1, rot, t0, t1)
+	return make("UIGradient", {
+		Color = ColorSequence.new(c0 or Color3.new(1, 1, 1), c1 or Color3.fromRGB(200, 200, 210)),
+		Transparency = (t0 or t1) and NumberSequence.new(t0 or 0, t1 or 0) or nil,
+		Rotation = rot or 90,
+		Parent = inst,
+	})
+end
+
+-- подсветка при наведении и «нажатие» (масштаб) для любых кнопок
+function UI.hoverFx(b, radius)
+	local glow = make("Frame", {
+		Name = "Hover",
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = b.ZIndex,
+		Parent = b,
+	})
+	make("UICorner", { CornerRadius = UDim.new(0, radius or 6), Parent = glow })
+	local sc = make("UIScale", { Parent = b })
+	b.MouseEnter:Connect(function()
+		if b.Active then
+			UI.tween(glow, 0.15, { BackgroundTransparency = 0.88 })
+			UI.tween(sc, 0.18, { Scale = 1.03 })
+		end
+	end)
+	b.MouseLeave:Connect(function()
+		UI.tween(glow, 0.2, { BackgroundTransparency = 1 })
+		UI.tween(sc, 0.2, { Scale = 1 })
+	end)
+	b.MouseButton1Down:Connect(function()
+		if b.Active then
+			UI.tween(sc, 0.08, { Scale = 0.96 })
+		end
+	end)
+	b.MouseButton1Up:Connect(function()
+		UI.tween(sc, 0.18, { Scale = 1 }, EASE.Back)
+	end)
+	return b
+end
+
+-- бегущий блик по кнопке (для главных действий)
+function UI.shine(b)
+	local f = make("Frame", {
+		Name = "Shine",
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		ZIndex = b.ZIndex,
+		ClipsDescendants = true,
+		Parent = b,
+	})
+	make("UICorner", { CornerRadius = UDim.new(0, 6), Parent = f })
+	local g = make("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.42, 1),
+			NumberSequenceKeypoint.new(0.5, 0.7),
+			NumberSequenceKeypoint.new(0.58, 1),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		Rotation = 20,
+		Offset = Vector2.new(-1, 0),
+		Parent = f,
+	})
+	TweenService:Create(g, TweenInfo.new(1.4, EASE.Sine, DIR.InOut, -1, false, 1.6), { Offset = Vector2.new(1, 0) }):Play()
+	return f
+end
+
+-- появление: сдвиг + проявление (через вуаль поверх)
+function UI.slideIn(inst, dx, dy, delay)
+	local base = inst.Position
+	inst.Position = UDim2.new(base.X.Scale, base.X.Offset + (dx or 0), base.Y.Scale, base.Y.Offset + (dy or 16))
+	-- задержка встроена в твин: элемент ждёт на месте сдвига, затем выезжает
+	TweenService:Create(inst, TweenInfo.new(0.42, EASE.Quint, DIR.Out, 0, false, delay or 0), { Position = base }):Play()
+end
+
+-- мягкое свечение-пятно (для фонов)
+function UI.blob(parent, pos, size, color, transparency)
+	local f = make("Frame", {
+		Position = pos,
+		Size = size,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = color,
+		BackgroundTransparency = transparency or 0.82,
+		BorderSizePixel = 0,
+		Parent = parent,
+	})
+	make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = f })
+	return f
+end
+
 function UI.pad(inst, p)
 	make("UIPadding", { PaddingLeft = UDim.new(0, p), PaddingRight = UDim.new(0, p), PaddingTop = UDim.new(0, p), PaddingBottom = UDim.new(0, p), Parent = inst })
 	return inst
@@ -139,7 +249,7 @@ function UI.text(parent, text, pos, size, props)
 end
 
 function UI.title(parent, text, pos, size)
-	return UI.text(parent, UI.upper(text), pos, size or UDim2.new(1, 0, 0, 18), { Font = UI.BOLD, TextSize = 12, TextColor3 = C.sub })
+	return UI.text(parent, UI.upper(text), pos, size or UDim2.new(1, 0, 0, 18), { Font = UI.BOLD, TextSize = 12, TextColor3 = C.text })
 end
 
 -- кнопка
@@ -156,12 +266,15 @@ function UI.button(parent, text, pos, size, color, onClick, props)
 		TextSize = 14,
 		Parent = parent,
 	})
-	UI.corner(b, 4)
+	UI.corner(b, 6)
+	UI.gradient(b, Color3.new(1, 1, 1), Color3.fromRGB(196, 200, 222), 90)
+	b.AutoButtonColor = false
 	if props then
 		for k, v in pairs(props) do
 			b[k] = v
 		end
 	end
+	UI.hoverFx(b, 6)
 	if onClick then
 		b.MouseButton1Click:Connect(function()
 			if b.Active then
@@ -181,10 +294,15 @@ end
 
 function UI.panel(parent, pos, size, titleText)
 	local p = UI.frame(parent, pos, size, C.panel)
-	UI.corner(p, 4)
+	p.BackgroundTransparency = 0.06
+	UI.corner(p, 8)
+	UI.gradient(p, Color3.new(1, 1, 1), Color3.fromRGB(176, 182, 214), 90)
+	make("UIStroke", { Color = C.line, Thickness = 1, Transparency = 0.45, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = p })
 	local content = p
 	if titleText then
-		UI.title(p, titleText, UDim2.new(0, 12, 0, 6), UDim2.new(1, -24, 0, 18))
+		local bar = UI.frame(p, UDim2.new(0, 10, 0, 9), UDim2.new(0, 3, 0, 13), C.accent)
+		UI.corner(bar, 2)
+		UI.title(p, titleText, UDim2.new(0, 18, 0, 6), UDim2.new(1, -30, 0, 18))
 		content = UI.frame(p, UDim2.new(0, 0, 0, 28), UDim2.new(1, 0, 1, -28))
 	end
 	return p, content
@@ -311,6 +429,11 @@ function UI.table(parent, pos, size, columns, rows, opts)
 			LayoutOrder = i,
 			Parent = list,
 		})
+		UI.corner(r, 4)
+		if opts.onClick then
+			r.AutoButtonColor = false
+			UI.hoverFx(r, 4)
+		end
 		local cx = 8
 		for _, col in ipairs(columns) do
 			local cell = UI.frame(r, UDim2.new(0, cx, 0, 0), UDim2.new(0, col.w - 4, 1, 0))
@@ -419,24 +542,35 @@ function UI.modal(titleText, w, h)
 	local root = UI.overlayRoot
 	local shade = make("TextButton", {
 		Size = UDim2.new(1, 0, 1, 0),
-		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.45,
+		BackgroundColor3 = Color3.fromRGB(4, 5, 14),
+		BackgroundTransparency = 1,
 		AutoButtonColor = false,
 		Text = "",
 		ZIndex = 30,
 		Parent = root,
 	})
+	UI.tween(shade, 0.25, { BackgroundTransparency = 0.35 })
 	local box = UI.frame(shade, UDim2.new(0.5, -w / 2, 0.5, -h / 2), UDim2.new(0, w, 0, h), C.panel)
 	box.ZIndex = 31
-	UI.corner(box, 6)
-	UI.stroke(box, C.line)
-	UI.text(box, UI.upper(titleText or ""), UDim2.new(0, 16, 0, 8), UDim2.new(1, -60, 0, 26), { Font = UI.BOLD, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -32, 0, 26) })
+	UI.corner(box, 10)
+	UI.gradient(box, Color3.new(1, 1, 1), Color3.fromRGB(170, 176, 210), 90)
+	make("UIStroke", { Color = C.accent, Thickness = 1, Transparency = 0.55, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = box })
+	local head = UI.frame(box, UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 40), C.panel2)
+	head.ZIndex = 31
+	UI.corner(head, 10)
+	UI.gradient(head, C.blue:Lerp(Color3.new(1, 1, 1), 0.2), C.accent2:Lerp(C.panel2, 0.5), 0, 0.35, 0.55)
+	local headLine = UI.frame(box, UDim2.new(0, 0, 0, 38), UDim2.new(1, 0, 0, 2), C.accent)
+	headLine.ZIndex = 32
+	UI.gradient(headLine, Color3.new(1, 1, 1), Color3.new(1, 1, 1), 0, 0, 1)
+	UI.text(box, UI.upper(titleText or ""), UDim2.new(0, 16, 0, 8), UDim2.new(1, -60, 0, 26), { Font = UI.BOLD, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -32, 0, 26), ZIndex = 32 })
+	local pop = make("UIScale", { Scale = 0.88, Parent = box })
+	UI.tween(pop, 0.32, { Scale = 1 }, EASE.Back)
 	local close = function()
 		shade:Destroy()
 	end
 	local x = UI.button(box, "✕", UDim2.new(1, -36, 0, 8), UDim2.new(0, 26, 0, 26), C.panel2, close)
 	x.ZIndex = 32
-	local content = UI.frame(box, UDim2.new(0, 16, 0, 42), UDim2.new(1, -32, 1, -56))
+	local content = UI.frame(box, UDim2.new(0, 16, 0, 50), UDim2.new(1, -32, 1, -62))
 	-- поднять ZIndex всех потомков
 	content.DescendantAdded:Connect(function(d)
 		if d:IsA("GuiObject") then
@@ -520,11 +654,16 @@ function UI.toast(text, color)
 	if not root then
 		return
 	end
-	local t = UI.frame(root, UDim2.new(0.5, -260, 0, 60), UDim2.new(0, 520, 0, 40), color or C.panel2)
+	local t = UI.frame(root, UDim2.new(0.5, -260, 0, 64), UDim2.new(0, 520, 0, 42), color or C.panel2)
 	t.ZIndex = 80
-	UI.corner(t, 6)
-	UI.stroke(t, C.line)
-	local lbl = UI.text(t, text, UDim2.new(0, 12, 0, 0), UDim2.new(1, -24, 1, 0), { TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, ZIndex = 81 })
+	UI.corner(t, 10)
+	UI.gradient(t, Color3.new(1, 1, 1), Color3.fromRGB(180, 186, 220), 90)
+	make("UIStroke", { Color = C.accent, Thickness = 1, Transparency = 0.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = t })
+	local edge = UI.frame(t, UDim2.new(0, 0, 0, 0), UDim2.new(0, 5, 1, 0), C.accent)
+	edge.ZIndex = 81
+	UI.corner(edge, 3)
+	UI.slideIn(t, 0, -24)
+	local lbl = UI.text(t, text, UDim2.new(0, 14, 0, 0), UDim2.new(1, -26, 1, 0), { TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, ZIndex = 81, Font = UI.BOLD })
 	lbl.TextTruncate = Enum.TextTruncate.None
 	task.delay(2.6, function()
 		if t.Parent then
