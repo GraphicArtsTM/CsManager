@@ -16,7 +16,7 @@ end
 run("src/server/Main.server.lua")
 run("src/client/App.client.lua")
 Mock.snap("01_menu.png")
-Mock.click("НОВАЯ КАРЬЕРА")
+Mock.click("Новая карьера")
 Mock.snap("02_slots.png")
 Mock.click("Начать здесь")
 Mock.snap("03_mode.png")
@@ -40,28 +40,28 @@ Mock.snap("06_home_goals.png")
 Mock.click("ОБЫЧНЫЕ ЦЕЛИ")
 Mock.click("Доверие владельца")
 Mock.snap("07_board.png")
-local list = { { "Состав", "08_squad.png" }, { "Тактика", "09_tactics.png" }, { "Финансы", "10_finances.png" }, { "Турниры", "11_tournaments.png" }, { "Персонал", "12_staff.png" }, { "Тренировки", "12b_practice.png" } }
+local list = { { "СОСТАВ", "08_squad.png" }, { "ТАКТИКА", "09_tactics.png" }, { "ФИНАНСЫ", "10_finances.png" }, { "ТУРНИРЫ", "11_tournaments.png" }, { "ПЕРСОНАЛ", "12_staff.png" }, { "ТРЕНИРОВКИ", "12b_practice.png" } }
 for _, it in ipairs(list) do
 	Mock.click(it[1])
 	Mock.snap(it[2])
 end
-Mock.click("Персонал")
+Mock.click("ПЕРСОНАЛ")
 for _, b in ipairs(Mock.findButtons("", true)) do
 	local sz = rawget(b, "_props").Size
 	if sz and sz.xo == 28 and sz.yo > 2 then rawget(b, "_props").MouseButton1Click:Fire() break end
 end
 Mock.snap("12c_staff_compare.png")
-Mock.click("Тактика")
+Mock.click("ТАКТИКА")
 Mock.click("Стратегии атаки")
 Mock.click("Добавить стратегию")
 Mock.snap("09b_strats.png")
-Mock.click("Состав")
+Mock.click("СОСТАВ")
 Mock.click("Выбрать", 3)
 Mock.snap("08b_role_modal.png")
-Mock.click("Финансы")
+Mock.click("ФИНАНСЫ")
 Mock.click("Предложения")
 Mock.snap("13_sponsor_offers.png")
-Mock.click("Скаутинг")
+Mock.click("СКАУТИНГ")
 Mock.click("Фильтры")
 Mock.click("Энтри", -1)
 Mock.snap("20_scout_filters.png")
@@ -81,13 +81,13 @@ if #Mock.findButtons("Предложить контракт") > 0 then
 		Mock.click("Отозвать")
 	end
 end
-Mock.click("Организация")
+Mock.click("ОРГАНИЗАЦИЯ")
 Mock.snap("25_org.png")
-Mock.click("База")
+Mock.click("БАЗА")
 local ub = Mock.findButtons("Улучшить ·")
 if ub[1] then rawget(ub[1], "_props").MouseButton1Click:Fire() end
 Mock.snap("26_facility_upgrade.png")
-Mock.click("Состав")
+Mock.click("СОСТАВ")
 rawget(firstRow(30), "_props").MouseButton1Click:Fire()
 Mock.snap("14_quick_profile.png")
 Mock.click("Открыть полный профиль")
@@ -100,7 +100,7 @@ Mock.click("Мировой рейтинг команд")
 Mock.snap("16_rankings.png")
 for i = 1, 60 do
 	if Mock.hasText("К МАТЧУ") then break end
-	Mock.click("Главная")
+	Mock.click("ГЛАВНАЯ")
 	for _ = 1, 4 do
 		if #Mock.findButtons("Принять приглашение") > 0 then Mock.click("Принять приглашение")
 		elseif #Mock.findButtons("ОБЫЧНЫЕ ЦЕЛИ") > 0 then Mock.click("ОБЫЧНЫЕ ЦЕЛИ")
@@ -108,7 +108,7 @@ for i = 1, 60 do
 	end
 	if #Mock.findButtons("ПРОДОЛЖИТЬ") > 0 then Mock.click("ПРОДОЛЖИТЬ") end
 end
-Mock.click("Главная")
+Mock.click("ГЛАВНАЯ")
 Mock.snap("17_inbox.png")
 local function openMail(prefix)
 	for _, o in ipairs(Mock.playerGui:GetDescendants()) do
@@ -177,10 +177,10 @@ Mock.click("ЗАВЕРШИТЬ МАТЧ")
 Mock.snap("35_summary.png")
 Mock.click("Отчёт о матче", -1)
 Mock.snap("36_match_report.png")
-Mock.click("Главная")
+Mock.click("ГЛАВНАЯ")
 if openMail("Статья после матча") then Mock.snap("37_article.png") end
 for _ = 1, 30 do
-	Mock.click("Главная")
+	Mock.click("ГЛАВНАЯ")
 	if openMail("Отчёт скаута") then
 		Mock.snap("30_mail_scout.png")
 		break

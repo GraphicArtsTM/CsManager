@@ -127,6 +127,8 @@ function Views.header(save)
 			oppEmblem = opp and opp.emblem or nil,
 			tour = tour.name,
 			bo = m.bo,
+			date = Calendar.format(m.day),
+			stage = m.label,
 		}
 	end
 	return {

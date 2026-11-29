@@ -611,7 +611,8 @@ function Mock.findButtons(pattern, plain)
 		if rawget(o, "ClassName") == "TextButton" and alive(o) then
 			local t = textOf(o)
 			local match = t:find(pattern, 1, plain ~= false)
-			if not match then
+			-- затемнение модального окна — не кнопка с текстом окна
+			if not match and rawget(o, "_props").Name ~= "ModalShade" then
 				for _, d in ipairs(o:GetDescendants()) do
 					if rawget(d, "ClassName") == "TextLabel" and textOf(d):find(pattern, 1, plain ~= false) then
 						match = true

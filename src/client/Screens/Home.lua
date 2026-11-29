@@ -19,9 +19,9 @@ return function(App, root, args)
 
 	-- входящие
 	-- календарь недели
-	local cal = UI.panel(root, UDim2.new(0, 10, 0, 6), UDim2.new(0, 910, 0, 150))
+	local cal = UI.panel(root, UDim2.new(0, 400, 0, 6), UDim2.new(0, 870, 0, 150))
 	local FOC = { mechanics = { "🔫", "Механика" }, mental = { "🧠", "Ментал" }, maps = { "🗺️", "Маппул" }, cohesion = { "🤝", "Сыгранность" }, rest = { "🌿", "Отдых" } }
-	local cw = math.floor((910 - 20) / 7)
+	local cw = math.floor((870 - 20) / 7)
 	for i, day in ipairs(data.calendar or {}) do
 		local x = 10 + (i - 1) * cw
 		local col = UI.frame(cal, UDim2.new(0, x, 0, 6), UDim2.new(0, cw - 6, 0, 138), day.today and C.blue:Lerp(C.panel, 0.7) or C.bg2)
@@ -56,8 +56,8 @@ return function(App, root, args)
 		end
 	end
 
-	local inboxP = UI.panel(root, UDim2.new(0, 10, 0, 162), UDim2.new(0, 400, 1, -168))
-	UI.text(inboxP, "✉  Входящие", UDim2.new(0, 12, 0, 6), UDim2.new(0, 200, 0, 22), { Font = UI.BOLD, TextSize = 14 })
+	local inboxP = UI.panel(root, UDim2.new(0, 10, 0, 6), UDim2.new(0, 380, 1, -12))
+	UI.text(inboxP, "✉  ВХОДЯЩИЕ", UDim2.new(0, 14, 0, 6), UDim2.new(0, 200, 0, 22), { Font = UI.BOLD, TextSize = 14 })
 	UI.button(inboxP, "Прочитать всё", UDim2.new(1, -124, 0, 6), UDim2.new(0, 114, 0, 22), C.panel2, function()
 		App.call("readNews", { all = true }, true)
 		App.refreshHeader()
@@ -65,8 +65,8 @@ return function(App, root, args)
 	end, { TextSize = 11 })
 	local list = UI.scroll(inboxP, UDim2.new(0, 6, 0, 34), UDim2.new(1, -12, 1, -40), 3)
 
-	local detailP = UI.panel(root, UDim2.new(0, 420, 0, 162), UDim2.new(0, 500, 1, -168))
-	local detail = UI.frame(detailP, UDim2.new(), UDim2.new(1, 0, 1, 0))
+	-- письмо открывается в окне
+	local detail = nil
 
 	local renderAttach
 	local ROLE_ICON = { igl = "🎙️", igl2 = "🎙️", sniper = "🎯", sniper2 = "🎯" }
@@ -248,7 +248,8 @@ return function(App, root, args)
 
 	local buttons = {}
 	local function showItem(it, btn)
-		UI.clear(detail)
+		local mbox = UI.modal("Входящие", 532, 500)
+		detail = UI.frame(mbox, UDim2.new(0, -16, 0, -8), UDim2.new(1, 32, 1, 18))
 		local head = UI.frame(detail, UDim2.new(), UDim2.new(1, 0, 0, 58), C.panel2)
 		UI.text(head, "ОТ: " .. UI.upper(it.sender or (KIND[it.kind] or KIND.info)[1]) .. "  |  ПОЛУЧЕНО: " .. it.date, UDim2.new(0, 14, 0, 6), UDim2.new(1, -28, 0, 16), { TextSize = 10, TextColor3 = C.sub })
 		UI.text(head, it.title, UDim2.new(0, 14, 0, 24), UDim2.new(1, -28, 0, 26), { Font = UI.BOLD, TextSize = 16 })
@@ -337,12 +338,15 @@ return function(App, root, args)
 		local b = UI.make("TextButton", {
 			Size = UDim2.new(1, -6, 0, 52),
 			BackgroundColor3 = it.read and C.row or C.panel2,
+			BackgroundTransparency = it.read and 0.35 or 0.1,
 			BorderSizePixel = 0,
+			AutoButtonColor = false,
 			Text = "",
 			LayoutOrder = i,
 			Parent = list,
 		})
-		UI.corner(b, 3)
+		UI.corner(b, 6)
+		UI.hoverFx(b, 6)
 		local k = KIND[it.kind] or KIND.info
 		UI.text(b, UI.upper(it.sender or k[1]), UDim2.new(0, 10, 0, 4), UDim2.new(1, -110, 0, 14), { TextSize = 10, TextColor3 = C.sub })
 		UI.text(b, it.title, UDim2.new(0, 10, 0, 20), UDim2.new(1, -110, 0, 22), { Font = it.read and UI.FONT or UI.BOLD, TextSize = 13 })
@@ -365,56 +369,66 @@ return function(App, root, args)
 			firstItem = { it, b }
 		end
 	end
-	local show = (args.pending and firstPending) or firstPending or firstItem
+	local show = firstPending
 	if show then
 		showItem(show[1], show[2])
 	end
 
-	-- карточка следующего матча (как «герой» хаба)
+	-- большая карточка следующего матча по центру (как в хабе карьеры)
 	local h = App.header or {}
 	local nm = h.nextMatch
-	local hero = UI.frame(root, UDim2.new(0, 930, 0, 6), UDim2.new(0, 340, 0, 150), C.blue)
-	UI.corner(hero, 10)
-	UI.gradient(hero, Color3.fromRGB(120, 150, 255), Color3.fromRGB(255, 70, 160), 20)
-	UI.make("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1, Transparency = 0.6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = hero })
-	-- диагональные полосы для динамики
-	for i = 1, 3 do
-		local st = UI.frame(hero, UDim2.new(0, 120 + i * 46, 0, -40), UDim2.new(0, 22, 0, 240), Color3.new(1, 1, 1))
-		st.Rotation = 28
-		st.BackgroundTransparency = 0.9
-	end
+	local hero = UI.frame(root, UDim2.new(0, 400, 0, 162), UDim2.new(0, 520, 1, -168), C.glass)
+	UI.corner(hero, 12)
 	hero.ClipsDescendants = true
-	UI.text(hero, "СЛЕДУЮЩИЙ МАТЧ", UDim2.new(0, 14, 0, 8), UDim2.new(1, -28, 0, 16), { TextSize = 11, Font = UI.BOLD, TextColor3 = Color3.fromRGB(255, 255, 255) })
+	UI.gradient(hero, Color3.fromRGB(70, 96, 140), Color3.fromRGB(14, 20, 32), 90)
+	UI.make("UIStroke", { Color = Color3.fromRGB(150, 200, 255), Thickness = 1, Transparency = 0.7, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = hero })
+	-- свет арены и диагональные блики
+	local glowL = UI.frame(hero, UDim2.new(0.5, -230, 0, -160), UDim2.new(0, 460, 0, 300), Color3.fromRGB(150, 200, 255))
+	glowL.BackgroundTransparency = 0.88
+	UI.corner(glowL, 230)
+	UI.make("UIGradient", { Transparency = NumberSequence.new(0.3, 1), Rotation = 90, Parent = glowL })
+	local floorGlow = UI.frame(hero, UDim2.new(0, 0, 1, -150), UDim2.new(1, 0, 0, 150), C.orange)
+	floorGlow.BackgroundTransparency = 0.82
+	UI.make("UIGradient", { Transparency = NumberSequence.new(1, 0.2), Rotation = 90, Parent = floorGlow })
 	if nm then
-		local dayTxt = nm.days == 0 and "СЕГОДНЯ" or ("ЧЕРЕЗ " .. nm.days .. " ДН.")
-		local chip = UI.frame(hero, UDim2.new(1, -110, 0, 8), UDim2.new(0, 96, 0, 20), Color3.fromRGB(10, 12, 30))
-		chip.BackgroundTransparency = 0.35
-		UI.corner(chip, 10)
-		UI.text(chip, dayTxt, UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 10, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = nm.days == 0 and C.lime or C.text })
-		if h.team then
-			UI.teamBadge(hero, h.team, UDim2.new(0, 20, 0, 36), 54)
-			UI.text(hero, h.team.short or "", UDim2.new(0, 10, 0, 92), UDim2.new(0, 74, 0, 16), { TextSize = 11, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center })
-		end
-		UI.text(hero, "VS", UDim2.new(0, 90, 0, 44), UDim2.new(0, 60, 0, 36), { TextSize = 26, Font = Enum.Font.GothamBlack, TextXAlignment = Enum.TextXAlignment.Center })
-		UI.teamBadge(hero, { short = nm.oppShort, color = nm.oppColor, emblem = nm.oppEmblem }, UDim2.new(0, 156, 0, 36), 54)
-		UI.text(hero, nm.oppShort or "", UDim2.new(0, 146, 0, 92), UDim2.new(0, 74, 0, 16), { TextSize = 11, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center })
-		UI.text(hero, nm.opp, UDim2.new(0, 226, 0, 40), UDim2.new(0, 104, 0, 34), { TextSize = 13, Font = UI.BOLD, TextWrapped = true, TextTruncate = Enum.TextTruncate.None })
-		UI.text(hero, (nm.tour or "") .. " · BO" .. tostring(nm.bo or 1), UDim2.new(0, 226, 0, 74), UDim2.new(0, 104, 0, 30), { TextSize = 10, TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextColor3 = Color3.fromRGB(235, 235, 255) })
-		local go = UI.button(hero, h.matchToday and "К МАТЧУ  ▶" or "ТУРНИРЫ  ▶", UDim2.new(0, 14, 1, -36), UDim2.new(1, -28, 0, 28), Color3.fromRGB(12, 14, 34), function()
+		local myTeam = h.team or { short = "?", color = { 120, 120, 120 } }
+		UI.teamBadge(hero, myTeam, UDim2.new(0, 60, 0, 40), 124)
+		UI.teamBadge(hero, { short = nm.oppShort, color = nm.oppColor, emblem = nm.oppEmblem }, UDim2.new(1, -184, 0, 40), 124)
+		local vs = UI.text(hero, "VS", UDim2.new(0.5, -60, 0, 72), UDim2.new(0, 120, 0, 64), { Font = Enum.Font.GothamBlack, TextSize = 58, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = Color3.fromRGB(200, 236, 255) })
+		pcall(function()
+			vs.FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy, Enum.FontStyle.Italic)
+		end)
+		UI.text(hero, UI.upper(myTeam.short or ""), UDim2.new(0, 40, 0, 172), UDim2.new(0, 164, 0, 30), { Font = UI.BOLD, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Center })
+		UI.text(hero, UI.upper(nm.oppShort or ""), UDim2.new(1, -204, 0, 172), UDim2.new(0, 164, 0, 30), { Font = UI.BOLD, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Center })
+		local when = nm.days == 0 and "СЕГОДНЯ" or ("ЧЕРЕЗ " .. nm.days .. " ДН.")
+		local title = UI.make("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = UDim2.new(0, 10, 0, 222),
+			Size = UDim2.new(1, -20, 0, 32),
+			RichText = true,
+			Font = UI.BOLD,
+			TextSize = 24,
+			TextColor3 = C.text,
+			Text = 'СЛЕДУЮЩИЙ МАТЧ — <font color="#F6C440">' .. when .. "</font>",
+			Parent = hero,
+		})
+		UI.text(hero, (nm.tour or "") .. " — BO" .. tostring(nm.bo or 1), UDim2.new(0, 10, 0, 258), UDim2.new(1, -20, 0, 20), { TextSize = 14, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Center })
+		UI.text(hero, UI.upper(nm.date or ""), UDim2.new(0, 10, 0, 280), UDim2.new(1, -20, 0, 18), { TextSize = 12, TextColor3 = C.dim, TextXAlignment = Enum.TextXAlignment.Center })
+		UI.cta(hero, h.matchToday and "К МАТЧУ  ▶" or "ТУРНИРЫ  ▶", UDim2.new(0.5, -110, 1, -78), UDim2.new(0, 220, 0, 46), function()
 			App.go(h.matchToday and "PreMatch" or "Tournaments")
-		end, { Font = UI.BOLD, TextSize = 12 })
-		go.BackgroundTransparency = 0.25
-		UI.shine(go)
+		end)
+		title.TextXAlignment = Enum.TextXAlignment.Center
 	else
-		UI.text(hero, "Матчей пока нет — запишитесь на турнир", UDim2.new(0, 14, 0, 40), UDim2.new(1, -28, 0, 44), { TextSize = 14, Font = UI.BOLD, TextWrapped = true, TextTruncate = Enum.TextTruncate.None })
-		UI.button(hero, "ТУРНИРЫ  ▶", UDim2.new(0, 14, 1, -36), UDim2.new(1, -28, 0, 28), Color3.fromRGB(12, 14, 34), function()
+		UI.text(hero, "МАТЧЕЙ ПОКА НЕТ", UDim2.new(0, 10, 0, 140), UDim2.new(1, -20, 0, 36), { TextSize = 26, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center })
+		UI.text(hero, "Запишитесь на турнир или примите приглашение", UDim2.new(0, 10, 0, 180), UDim2.new(1, -20, 0, 20), { TextSize = 14, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Center })
+		UI.cta(hero, "ТУРНИРЫ  ▶", UDim2.new(0.5, -110, 1, -78), UDim2.new(0, 220, 0, 46), function()
 			App.go("Tournaments")
-		end, { Font = UI.BOLD, TextSize = 12 })
+		end)
 	end
 
 	-- правая колонка
 	local right = UI.frame(root, UDim2.new(0, 930, 0, 162), UDim2.new(0, 340, 1, -168))
-	local _, sumC = UI.panel(right, UDim2.new(), UDim2.new(1, 0, 0, 150), "Команда")
+	local _, sumC = UI.panel(right, UDim2.new(), UDim2.new(1, 0, 0, 150), "Команда — " .. ((h.team and h.team.name) or ""))
 	local function stat(x, y, label, value, col)
 		UI.text(sumC, label, UDim2.new(0, x, 0, y), UDim2.new(0, 160, 0, 14), { TextSize = 10, TextColor3 = C.sub })
 		UI.text(sumC, value, UDim2.new(0, x, 0, y + 14), UDim2.new(0, 160, 0, 20), { Font = UI.BOLD, TextSize = 14, TextColor3 = col or C.text })

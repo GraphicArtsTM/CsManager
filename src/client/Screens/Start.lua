@@ -40,81 +40,203 @@ return function(App, root, args)
 	---------------------------------------------------------------------
 	showMenu = function()
 		UI.clear(root)
-		-- логотип и меню слева
-		local left = UI.frame(root, UDim2.new(0, 70, 0, 60), UDim2.new(0, 470, 0, 620))
-		logo(left, 0, 0, true)
-		UI.text(left, "Соберите команду мечты и выиграйте мейджор", UDim2.new(0, 4, 0, 150), UDim2.new(1, 0, 0, 22), { TextSize = 15, TextColor3 = C.sub })
-		local y = 196
+		local W = Color3.new(1, 1, 1)
 		local last = profile.last and profile.slots and profile.slots[profile.last]
-		local function item(text, sub, fn, color, enabled, hero)
-			local hgt = hero and 70 or 50
-			local b = UI.button(left, "", UDim2.new(0, 0, 0, y), UDim2.new(0, 420, 0, hgt), color or C.panel2, fn)
-			b.BackgroundTransparency = hero and 0 or 0.15
-			local bar = UI.frame(b, UDim2.new(0, 0, 0, 0), UDim2.new(0, 5, 1, 0), hero and C.lime or C.accent)
-			UI.corner(bar, 3)
-			UI.text(b, text, UDim2.new(0, 22, 0, sub and 10 or 0), UDim2.new(1, -60, 0, sub and 24 or hgt), { Font = Enum.Font.GothamBlack, TextSize = hero and 20 or 16 })
-			if sub then
-				UI.text(b, sub, UDim2.new(0, 22, 0, 36), UDim2.new(1, -60, 0, 18), { TextSize = 12, TextColor3 = hero and Color3.fromRGB(230, 255, 220) or C.sub })
-			end
-			UI.text(b, "▶", UDim2.new(1, -40, 0, 0), UDim2.new(0, 28, 1, 0), { TextSize = 16, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = hero and C.lime or C.accent })
-			if hero then
-				UI.gradient(b, Color3.fromRGB(150, 255, 160), Color3.fromRGB(40, 150, 110), 0)
-				UI.shine(b)
-			end
-			if enabled == false then
-				UI.setEnabled(b, false)
-			end
-			y = y + hgt + 10
+		local hasLast = last and not last.empty and last.info
+		local function heavy(lbl)
+			pcall(function()
+				lbl.FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy, Enum.FontStyle.Italic)
+			end)
+			return lbl
 		end
-		if last and not last.empty then
-			local info = last.info
-			item("ПРОДОЛЖИТЬ", info.manager .. " · " .. info.team .. " · " .. (info.date or ""), function()
-				local h = App.call("loadSlot", { slot = profile.last })
-				if h then
-					App.startCareer(h)
+		-- фон сцены: затемнение слева, прожекторы и огни арены
+		local shadeL = UI.frame(root, UDim2.new(), UDim2.new(1, 0, 1, 0), C.bg)
+		shadeL.Name = "NoAnim"
+		UI.gradient(shadeL, W, W, 0, 0.05, 0.75)
+		for i = 1, 4 do
+			local beam = UI.frame(root, UDim2.new(0, 560 + i * 150, 0, -120), UDim2.new(0, 90, 0, 700), Color3.fromRGB(150, 180, 255))
+			beam.Name = "NoAnim"
+			beam.Rotation = -14 + i * 9
+			beam.BackgroundTransparency = 0.9
+			UI.make("UIGradient", { Transparency = NumberSequence.new(0.3, 1), Rotation = 90, Parent = beam })
+		end
+		for i = 1, 22 do
+			local dot = UI.frame(root, UDim2.new(0, 600 + ((i * 97) % 640), 0, 40 + ((i * 53) % 120)), UDim2.new(0, 5, 0, 5), Color3.fromRGB(220, 235, 255))
+			dot.Name = "NoAnim"
+			dot.BackgroundTransparency = 0.25 + (i % 3) * 0.2
+			UI.corner(dot, 3)
+		end
+		-- верхняя строка: логотип и разделы
+		local brand = UI.text(root, "CLUTCH", UDim2.new(0, 34, 0, 20), UDim2.new(0, 200, 0, 30), { Font = Enum.Font.GothamBlack, TextSize = 28 })
+		heavy(brand)
+		UI.text(root, "ESPORTS MANAGER", UDim2.new(0, 36, 0, 48), UDim2.new(0, 200, 0, 16), { Font = UI.BOLD, TextSize = 12, TextColor3 = C.sub })
+		local tabs = { "Главная", "Карьера", "Рейтинг", "Настройки" }
+		local tx = 300
+		for i, t in ipairs(tabs) do
+			local w = 40 + utf8.len(t) * 10
+			local b = UI.button(root, t, UDim2.new(0, tx, 0, 26), UDim2.new(0, w, 0, 34), C.panel2, function()
+				if t == "Рейтинг" then
+					App.go("Rankings", { tab = "managers", fromMenu = true })
+				elseif t == "Настройки" then
+					App.showSettings()
+				elseif t == "Карьера" then
+					showSlots(hasLast and "load" or "new")
 				end
-			end, C.green, nil, true)
+			end, { TextSize = 16, Font = i == 2 and UI.BOLD or UI.FONT, TextColor3 = i == 2 and C.text or C.sub })
+			b.BackgroundTransparency = 1
+			if i == 2 then
+				local u = UI.frame(b, UDim2.new(0, 8, 1, 2), UDim2.new(1, -16, 0, 3), W)
+				UI.corner(u, 2)
+			end
+			tx = tx + w + 16
 		end
-		item("НОВАЯ КАРЬЕРА", "Своя команда или новая организация", function()
+		local line = UI.frame(root, UDim2.new(0, 300, 0, 66), UDim2.new(0, 940, 0, 1), W)
+		line.BackgroundTransparency = 0.9
+		UI.button(root, "⚙", UDim2.new(1, -60, 0, 24), UDim2.new(0, 36, 0, 36), C.panel2, App.showSettings, { TextSize = 20 }).BackgroundTransparency = 1
+
+		-- боковое меню
+		local side = UI.frame(root, UDim2.new(0, 18, 0, 100), UDim2.new(0, 270, 0, 580), C.glass)
+		side.BackgroundTransparency = 0.25
+		UI.corner(side, 10)
+		local y = 10
+		local function sideItem(icon, title, sub, fn, selected)
+			local b = UI.button(side, "", UDim2.new(0, 8, 0, y), UDim2.new(1, -16, 0, 74), selected and Color3.fromRGB(240, 243, 248) or C.panel2, fn)
+			b.BackgroundTransparency = selected and 0 or 1
+			local dark = Color3.fromRGB(16, 20, 30)
+			UI.text(b, icon, UDim2.new(0, 12, 0, 0), UDim2.new(0, 40, 1, 0), { TextSize = 26, TextXAlignment = Enum.TextXAlignment.Center })
+			UI.text(b, title, UDim2.new(0, 62, 0, sub and 14 or 0), UDim2.new(1, -90, 0, sub and 22 or 74), { Font = UI.BOLD, TextSize = 17, TextColor3 = selected and dark or C.text })
+			if sub then
+				UI.text(b, sub, UDim2.new(0, 62, 0, 38), UDim2.new(1, -90, 0, 30), { TextSize = 12, TextColor3 = selected and Color3.fromRGB(70, 80, 100) or C.sub, TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextYAlignment = Enum.TextYAlignment.Top })
+			end
+			if selected then
+				UI.text(b, "›", UDim2.new(1, -30, 0, 0), UDim2.new(0, 20, 1, 0), { TextSize = 26, Font = UI.BOLD, TextColor3 = dark })
+			end
+			if not selected then
+				local sep = UI.frame(side, UDim2.new(0, 18, 0, y + 76), UDim2.new(1, -36, 0, 1), W)
+				sep.BackgroundTransparency = 0.92
+			end
+			y = y + 80
+		end
+		sideItem("💼", "Новая карьера", "Постройте свою легенду в киберспорте", function()
 			showSlots("new")
-		end, C.blue)
-		item("ЗАГРУЗИТЬ ИГРУ", nil, function()
+		end, true)
+		sideItem("📂", "Загрузить игру", "Продолжите сохранённую карьеру", function()
 			showSlots("load")
 		end)
-		item("РЕЙТИНГ МЕНЕДЖЕРОВ", nil, function()
+		sideItem("🏆", "Рейтинг менеджеров", "Лучшие менеджеры Roblox", function()
 			App.go("Rankings", { tab = "managers", fromMenu = true })
 		end)
-		item("НАСТРОЙКИ", nil, App.showSettings)
-		item("КАК ИГРАТЬ", nil, App.showHelp)
-		local best = UI.frame(root, UDim2.new(0, 70, 1, -44), UDim2.new(0, 260, 0, 30), C.panel)
-		best.BackgroundTransparency = 0.2
-		UI.corner(best, 15)
-		UI.text(best, "🏅  Лучший результат: " .. tostring(profile.best or 0) .. " очк.", UDim2.new(0, 14, 0, 0), UDim2.new(1, -28, 1, 0), { TextSize = 12, Font = UI.BOLD })
-		-- карточки возможностей справа
-		local feats = {
-			{ "🏆", "144 команды", "6 регионов — от любителей до элиты", C.yellow },
-			{ "♟️", "Тактика на 7 картах", "Роли, позиции, точки и стратегии", C.accent },
-			{ "🤝", "Сыгранность", "Характеры, языки и мнения игроков", C.lime },
-			{ "🎯", "Живые матчи", "Указания, напутствия и тайм-ауты", C.orange },
-			{ "💰", "Клуб и финансы", "Спонсоры, база, персонал, владелец", C.teal },
-			{ "🌍", "Мировой рейтинг", "Соревнуйтесь со всеми игроками Roblox", C.accent2 },
-		}
-		for i, f in ipairs(feats) do
-			local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
-			local card = UI.frame(root, UDim2.new(0, 640 + col * 300, 0, 120 + row * 160), UDim2.new(0, 286, 0, 146), C.panel)
-			card.BackgroundTransparency = 0.12
-			UI.corner(card, 12)
-			UI.gradient(card, Color3.new(1, 1, 1), Color3.fromRGB(160, 166, 210), 120)
-			UI.make("UIStroke", { Color = f[4], Thickness = 1, Transparency = 0.55, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = card })
-			local glow = UI.frame(card, UDim2.new(0, 16, 0, 16), UDim2.new(0, 54, 0, 54), f[4])
-			glow.BackgroundTransparency = 0.75
-			UI.corner(glow, 14)
-			UI.text(glow, f[1], UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 28, TextXAlignment = Enum.TextXAlignment.Center })
-			UI.text(card, f[2], UDim2.new(0, 16, 0, 80), UDim2.new(1, -32, 0, 24), { Font = Enum.Font.GothamBlack, TextSize = 17 })
-			UI.text(card, f[3], UDim2.new(0, 16, 0, 106), UDim2.new(1, -32, 0, 32), { TextSize = 12, TextColor3 = C.sub, TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextYAlignment = Enum.TextYAlignment.Top })
+		sideItem("⚙️", "Настройки", "Скорость матча, интерфейс", App.showSettings)
+		sideItem("📘", "Как играть", nil, App.showHelp)
+		UI.text(side, "CLUTCH · сезон 2026", UDim2.new(0, 0, 1, -36), UDim2.new(1, 0, 0, 20), { TextSize = 12, Font = UI.BOLD, TextColor3 = C.dim, TextXAlignment = Enum.TextXAlignment.Center })
+
+		-- центр: заголовок
+		UI.text(root, "КАРЬЕРА", UDim2.new(0, 330, 0, 108), UDim2.new(0, 300, 0, 24), { Font = UI.BOLD, TextSize = 18, TextColor3 = C.accent })
+		local h1 = UI.text(root, "Ваш путь", UDim2.new(0, 326, 0, 132), UDim2.new(0, 600, 0, 70), { Font = Enum.Font.GothamBlack, TextSize = 64 })
+		local h2 = UI.text(root, "к вершине", UDim2.new(0, 326, 0, 198), UDim2.new(0, 600, 0, 70), { Font = Enum.Font.GothamBlack, TextSize = 64 })
+		heavy(h1)
+		heavy(h2)
+		UI.text(root, "Возглавьте одну из 144 команд, соберите идеальный состав, разработайте тактику и приведите команду к трофеям.", UDim2.new(0, 330, 0, 280), UDim2.new(0, 420, 0, 60), { TextSize = 16, TextColor3 = Color3.fromRGB(205, 212, 226), TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextYAlignment = Enum.TextYAlignment.Top })
+		UI.pill(root, "Начать карьеру   ›", UDim2.new(0, 330, 0, 352), UDim2.new(0, 230, 0, 48), function()
+			showSlots("new")
+		end)
+		if hasLast then
+			local cont = UI.pill(root, "Продолжить   ›", UDim2.new(0, 574, 0, 352), UDim2.new(0, 190, 0, 48), function()
+				local hh = App.call("loadSlot", { slot = profile.last })
+				if hh then
+					App.startCareer(hh)
+				end
+			end)
+			cont.BackgroundColor3 = C.teal
 		end
+
+		-- три карточки
+		local cards = {
+			{ "Выберите команду", "Более 140 команд со всего мира", "Просмотр команд", "teams" },
+			{ "Создайте организацию", "Откройте свою киберспортивную организацию", "Подробнее", "org" },
+			{ "Покоряйте турниры", "Станьте чемпионами крупнейших соревнований", "Как играть", "cup" },
+		}
+		for i, cd in ipairs(cards) do
+			local card = UI.button(root, "", UDim2.new(0, 306 + (i - 1) * 228, 0, 450), UDim2.new(0, 216, 0, 230), C.glass, function()
+				if cd[4] == "cup" then
+					App.showHelp()
+				else
+					showSlots("new")
+				end
+			end)
+			card.BackgroundTransparency = 0.12
+			card.ClipsDescendants = true
+			UI.make("UIStroke", { Color = W, Thickness = 1, Transparency = 0.86, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = card })
+			UI.text(card, cd[1], UDim2.new(0, 16, 0, 14), UDim2.new(1, -28, 0, 24), { Font = UI.BOLD, TextSize = 15 })
+			UI.text(card, cd[2], UDim2.new(0, 18, 0, 40), UDim2.new(1, -36, 0, 36), { TextSize = 13, TextColor3 = C.sub, TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextYAlignment = Enum.TextYAlignment.Top })
+			local art = UI.frame(card, UDim2.new(0, 0, 0, 82), UDim2.new(1, 0, 0, 108), C.panel2)
+			art.BackgroundTransparency = 0.4
+			UI.gradient(art, Color3.fromRGB(120, 140, 200), Color3.fromRGB(30, 36, 60), 90)
+			if cd[4] == "teams" then
+				local cols = { { 230, 80, 60 }, { 250, 190, 40 }, { 200, 200, 210 }, { 60, 130, 230 }, { 60, 190, 110 }, { 170, 90, 230 }, { 240, 120, 30 }, { 30, 190, 200 } }
+				local ems = { "🦅", "🐺", "⚡", "🐉", "🦂", "👑", "🔥", "🦈" }
+				for k = 1, 8 do
+					local col, row = (k - 1) % 4, math.floor((k - 1) / 4)
+					UI.teamBadge(art, { short = "", color = cols[k], emblem = ems[k] }, UDim2.new(0, 16 + col * 48, 0, 12 + row * 46), 38)
+				end
+				local chip = UI.frame(card, UDim2.new(0, 18, 1, -64), UDim2.new(0, 84, 0, 20), C.panel2)
+				UI.corner(chip, 11)
+				UI.text(chip, "144 команды", UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 11, TextXAlignment = Enum.TextXAlignment.Center })
+			elseif cd[4] == "org" then
+				for k = 1, 5 do
+					local hgt = 40 + (k % 3) * 16
+					local bld = UI.frame(art, UDim2.new(0, 4 + k * 34, 1, -hgt), UDim2.new(0, 30, 0, hgt), Color3.fromRGB(40, 52, 80))
+					for wy = 1, 3 do
+						local win = UI.frame(bld, UDim2.new(0, 5, 0, wy * 12), UDim2.new(0, 20, 0, 4), Color3.fromRGB(150, 190, 255))
+						win.BackgroundTransparency = 0.4
+					end
+				end
+				UI.teamBadge(art, { short = "", color = { 120, 140, 230 }, emblem = "👑" }, UDim2.new(0.5, -26, 0, 10), 52)
+			else
+				UI.text(art, "🏆", UDim2.new(), UDim2.new(1, 0, 1, 0), { TextSize = 72, TextXAlignment = Enum.TextXAlignment.Center })
+			end
+			UI.text(card, cd[3] .. "  →", UDim2.new(0, 18, 1, -36), UDim2.new(1, -36, 0, 24), { Font = UI.BOLD, TextSize = 14 })
+		end
+
+		-- справа: ваша карьера
+		local rc = UI.frame(root, UDim2.new(0, 1000, 0, 100), UDim2.new(0, 262, 0, 580), C.glass)
+		rc.BackgroundTransparency = 0.12
+		UI.corner(rc, 10)
+		UI.make("UIStroke", { Color = W, Thickness = 1, Transparency = 0.86, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = rc })
+		local rh = UI.frame(rc, UDim2.new(), UDim2.new(1, 0, 0, 44), C.bg2)
+		rh.BackgroundTransparency = 0.3
+		UI.corner(rh, 10)
+		UI.text(rh, "Ваша карьера", UDim2.new(0, 16, 0, 0), UDim2.new(1, -32, 1, 0), { Font = UI.BOLD, TextSize = 17 })
+		if hasLast then
+			local info = last.info
+			UI.teamBadge(rc, { short = info.short, color = info.color, emblem = info.emblem }, UDim2.new(0.5, -46, 0, 62), 92)
+			UI.text(rc, info.team or "", UDim2.new(0, 10, 0, 164), UDim2.new(1, -20, 0, 24), { Font = UI.BOLD, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Center })
+			UI.text(rc, info.manager or "", UDim2.new(0, 10, 0, 190), UDim2.new(1, -20, 0, 18), { TextSize = 13, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Center })
+			local sep = UI.frame(rc, UDim2.new(0, 20, 0, 222), UDim2.new(1, -40, 0, 1), W)
+			sep.BackgroundTransparency = 0.88
+			local rows = { { "⭐", "Рейтинг команды", "#" .. tostring(info.rank or "—") }, { "🏅", "Очки менеджера", tostring(info.score or 0) }, { "📅", "Дата", info.date or "" } }
+			for k, r in ipairs(rows) do
+				local yy = 238 + (k - 1) * 46
+				UI.text(rc, r[1], UDim2.new(0, 20, 0, yy), UDim2.new(0, 26, 0, 24), { TextSize = 18 })
+				UI.text(rc, r[2], UDim2.new(0, 52, 0, yy), UDim2.new(0, 120, 0, 24), { TextSize = 13, TextColor3 = C.sub })
+				UI.text(rc, r[3], UDim2.new(0, 120, 0, yy), UDim2.new(1, -140, 0, 24), { TextSize = 17, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Right })
+			end
+			UI.pill(rc, "Продолжить   ›", UDim2.new(0, 20, 1, -70), UDim2.new(1, -40, 0, 46), function()
+				local hh = App.call("loadSlot", { slot = profile.last })
+				if hh then
+					App.startCareer(hh)
+				end
+			end)
+		else
+			UI.text(rc, "🎮", UDim2.new(0, 0, 0, 90), UDim2.new(1, 0, 0, 80), { TextSize = 64, TextXAlignment = Enum.TextXAlignment.Center })
+			UI.text(rc, "Карьера ещё не начата", UDim2.new(0, 10, 0, 180), UDim2.new(1, -20, 0, 24), { Font = UI.BOLD, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Center })
+			UI.text(rc, "Выберите команду или создайте свою организацию и начните путь к мейджору.", UDim2.new(0, 20, 0, 210), UDim2.new(1, -40, 0, 60), { TextSize = 13, TextColor3 = C.sub, TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Top })
+			UI.text(rc, "🏅  Лучший результат: " .. tostring(profile.best or 0) .. " очк.", UDim2.new(0, 10, 0, 300), UDim2.new(1, -20, 0, 20), { TextSize = 13, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center })
+		end
+		-- нижняя строка подсказок
+		UI.text(root, "СТРАТЕГИЯ  •  ТАКТИКА  •  ПОБЕДА", UDim2.new(1, -400, 1, -30), UDim2.new(0, 380, 0, 20), { TextSize = 12, Font = UI.BOLD, TextColor3 = C.dim, TextXAlignment = Enum.TextXAlignment.Right })
 		if args.storeOk == false then
-			UI.text(root, "⚠ Сохранения недоступны: включите «Enable Studio Access to API Services» в настройках игры.", UDim2.new(0, 0, 1, -40), UDim2.new(1, 0, 0, 24), { TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.yellow, TextSize = 13 })
+			UI.text(root, "⚠ Сохранения недоступны: включите «Enable Studio Access to API Services» в настройках игры.", UDim2.new(0, 300, 1, -30), UDim2.new(0, 600, 0, 20), { TextColor3 = C.yellow, TextSize = 12 })
 		end
 		App.animateIn()
 	end

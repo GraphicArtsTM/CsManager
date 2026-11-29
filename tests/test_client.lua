@@ -23,7 +23,7 @@ run("src/client/App.client.lua")
 check("запуск")
 
 assert(Mock.hasText("CLUTCH"), "нет титульного экрана")
-Mock.click("НОВАЯ КАРЬЕРА")
+Mock.click("Новая карьера")
 check("слоты")
 Mock.click("Начать здесь")
 Mock.click("Выбрать команду")
@@ -58,14 +58,14 @@ assert(Mock.hasText("ПРОДОЛЖИТЬ"), "нет кнопки продолж
 Mock.click("Доверие владельца")
 check("экран владельца")
 
-local NAV = { "Турниры", "Состав", "Тактика", "Тренировки", "Персонал", "Скаутинг", "Финансы", "Организация", "База", "Главная" }
+local NAV = { "ТУРНИРЫ", "СОСТАВ", "ТАКТИКА", "ТРЕНИРОВКИ", "ПЕРСОНАЛ", "СКАУТИНГ", "ФИНАНСЫ", "ОРГАНИЗАЦИЯ", "БАЗА", "ГЛАВНАЯ" }
 for _, n in ipairs(NAV) do
 	Mock.click(n)
 	check("экран " .. n)
 end
 
 -- тактика: другая карта, смена настроек
-Mock.click("Тактика")
+Mock.click("ТАКТИКА")
 Mock.click("Оазис")
 Mock.click("Давить B")
 Mock.click("Авто")
@@ -97,14 +97,14 @@ Mock.click("Добавить стратегию")
 check("тактика: стратегия защиты")
 
 -- тренировки
-Mock.click("Тренировки")
+Mock.click("ТРЕНИРОВКИ")
 Mock.click("Восстановление")
 Mock.click("Отдых")
 Mock.click("Гавань")
 check("тренировки: действия")
 
 -- профиль игрока из состава
-Mock.click("Состав")
+Mock.click("СОСТАВ")
 local playerRows = Mock.findButtons("ADR", true)
 local squadRows = {}
 for _, b in ipairs(Mock.findButtons("", true)) do
@@ -125,7 +125,7 @@ Mock.click("Отозвать")
 check("переговоры: отзыв")
 
 -- роли и язык команды
-Mock.click("Состав")
+Mock.click("СОСТАВ")
 Mock.click("Выбрать", 2)
 Mock.click("Выбрать", -1)
 check("роль: второй капитан")
@@ -134,7 +134,7 @@ Mock.click("Автоматически", -1)
 check("язык команды")
 
 -- персонал: сравнение с лигой
-Mock.click("Персонал")
+Mock.click("ПЕРСОНАЛ")
 for _, b in ipairs(Mock.findButtons("", true)) do
 	local sz = rawget(b, "_props").Size
 	if sz and sz.xo == 28 and sz.yo > 2 then
@@ -146,7 +146,7 @@ assert(Mock.hasText("ЛУЧШИЙ"), "нет всплывающего сравн
 check("персонал: сравнение")
 
 -- скаутинг: фильтры, быстрый профиль, переговоры
-Mock.click("Скаутинг")
+Mock.click("СКАУТИНГ")
 Mock.click("Фильтры")
 check("скаутинг: окно фильтров")
 Mock.click("Свободные агенты", -1)
@@ -176,7 +176,7 @@ if #Mock.findButtons("Предложить контракт") > 0 then
 	check("переговоры: ответ игрока")
 end
 -- скаутинг персонала и переговоры с персоналом
-Mock.click("Скаутинг")
+Mock.click("СКАУТИНГ")
 Mock.click("Персонал", 1)
 check("скаутинг: персонал")
 Mock.click("Фильтры")
@@ -197,7 +197,7 @@ end
 check("персонал: переговоры")
 
 -- финансы, база
-Mock.click("Финансы")
+Mock.click("ФИНАНСЫ")
 Mock.click("Предложения")
 check("финансы: окно предложений")
 if #Mock.findButtons("Принять") > 0 then
@@ -206,7 +206,7 @@ end
 check("финансы: спонсор")
 Mock.click("● Месяц")
 check("финансы: год")
-Mock.click("Турниры")
+Mock.click("ТУРНИРЫ")
 Mock.click("Только доступные")
 check("турниры: фильтр")
 if #Mock.findButtons("📝") > 0 then
@@ -216,7 +216,7 @@ if #Mock.findButtons("📝") > 0 then
 	end
 end
 check("турниры: запись")
-Mock.click("База")
+Mock.click("БАЗА")
 check("база")
 local upBtns = Mock.findButtons("Улучшить ·")
 if #upBtns > 0 then
@@ -225,7 +225,7 @@ if #upBtns > 0 then
 	Mock.click("Отмена", -1)
 end
 check("база: окно улучшения")
-Mock.click("Главная")
+Mock.click("ГЛАВНАЯ")
 assert(Mock.hasText("ТРАНСФЕРЫ В МИРЕ"), "нет блока трансферов мира")
 check("главная: календарь и новости")
 
@@ -244,7 +244,7 @@ for i = 1, 60 do
 		break
 	end
 	-- отвечаем на письма и приглашения
-	Mock.click("Главная")
+	Mock.click("ГЛАВНАЯ")
 	for _ = 1, 5 do
 		if #Mock.findButtons("Принять приглашение") > 0 then
 			Mock.click("Принять приглашение")
@@ -282,7 +282,7 @@ local function openMail(prefix)
 	end
 	return false
 end
-Mock.click("Главная")
+Mock.click("ГЛАВНАЯ")
 assert(openMail("Отчёт перед матчем"), "нет письма с отчётом перед матчем")
 check("письмо: отчёт перед матчем")
 assert(Mock.hasText("Личные встречи"), "нет карточки отчёта")
@@ -295,7 +295,7 @@ if openMail("Отчёт скаута") then
 	check("письмо: отчёт скаута")
 	Mock.click("Открыть профиль")
 	check("профиль из отчёта скаута")
-	Mock.click("Главная")
+	Mock.click("ГЛАВНАЯ")
 end
 Mock.click("К МАТЧУ")
 check("предматчевый экран")
@@ -375,7 +375,7 @@ Mock.click("Отчёт о матче", -1)
 assert(Mock.hasText("МАТРИЦА УБИЙСТВ") and Mock.hasText("ПОСЛЕ МАТЧА"), "нет экрана отчёта о матче")
 check("отчёт о матче")
 Mock.click("Все карты")
-Mock.click("Главная")
+Mock.click("ГЛАВНАЯ")
 assert(openMail("Статья после матча"), "нет статьи после матча")
 assert(Mock.hasText("MVP"), "нет MVP в статье")
 check("статья после матча")
@@ -397,14 +397,14 @@ assert(saved, "сохранение не записано")
 Mock.click("☰")
 Mock.click("Сохранить и выйти в меню")
 check("главное меню")
-assert(Mock.hasText("ПРОДОЛЖИТЬ"), "нет продолжения в меню")
-Mock.click("ЗАГРУЗИТЬ ИГРУ")
+assert(Mock.hasText("Продолжить") and Mock.hasText("Ваша карьера"), "нет продолжения в меню")
+Mock.click("Загрузить игру")
 Mock.click("Загрузить", -1)
 check("загрузка слота")
 Mock.click("☰")
 Mock.click("Сохранить и выйти в меню")
 -- своя организация во втором слоте
-Mock.click("НОВАЯ КАРЬЕРА")
+Mock.click("Новая карьера")
 Mock.click("Начать здесь")
 Mock.click("Создать команду")
 check("экран создания")
@@ -429,6 +429,6 @@ Mock.click("НАЧАТЬ ИГРУ")
 check("своя организация")
 assert(Mock.hasText("Северное Сияние"), "название организации не применено")
 Mock.click("ОБЫЧНЫЕ ЦЕЛИ")
-Mock.click("Организация")
+Mock.click("ОРГАНИЗАЦИЯ")
 check("экран организации (своя)")
 print("ВСЕ ПРОВЕРКИ ПРОЙДЕНЫ")

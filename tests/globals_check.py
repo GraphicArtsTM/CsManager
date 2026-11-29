@@ -5,7 +5,7 @@ from luaparser import ast, astnodes as N
 ALLOWED = set('''
 print warn error assert type tostring tonumber pairs ipairs next select unpack pcall xpcall require setmetatable getmetatable
 rawget rawset rawequal math string table os coroutine bit32 utf8 debug tick time wait delay spawn task
-game workspace script Instance Enum Color3 ColorSequence ColorSequenceKeypoint NumberSequenceKeypoint UDim UDim2 Vector2 Vector3 CFrame TweenInfo NumberSequence
+game workspace script Instance Enum Color3 Font ColorSequence ColorSequenceKeypoint NumberSequenceKeypoint UDim UDim2 Vector2 Vector3 CFrame TweenInfo NumberSequence
 typeof loadstring _G
 '''.split())
 

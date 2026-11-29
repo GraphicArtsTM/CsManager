@@ -55,7 +55,8 @@
 `Transfers → Career`, `LiveMatch → Career/Tournaments`, `Views → всё (только чтение)`.
 
 ### Клиент (`src/client`)
-- **App.client** — каркас: живой фон, сцена 1280×720 с `UIScale`, верхняя и нижняя панели,
+- **App.client** — каркас: фон, сцена 1280×720 с `UIScale`; шапка (44), вкладки разделов (30),
+  рабочая область (600), нижняя полоса с подсказкой и кнопкой действия (46);
   каскадное появление экранов (`App.animateIn`, элементы с именем `NoAnim` пропускаются),
   навигация, меню, настройки, «Продолжить». API: `App.call`, `App.act`, `App.go`,
   `App.back`, `App.reload`, `App.refreshHeader`, `App.setChrome`, `App.startCareer`, `App.toMenu`.

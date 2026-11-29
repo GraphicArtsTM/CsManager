@@ -4,34 +4,36 @@ local UserInputService = game:GetService("UserInputService")
 
 local UI = {}
 
--- палитра «CLUTCH Night»: глубокий индиго, яркие неоновые акценты
+-- палитра «AAA Slate»: тёмный сине-графитовый, стеклянные панели, бирюзовый акцент, оранжевое действие
 UI.C = {
-	bg = Color3.fromRGB(11, 13, 28),
-	bg2 = Color3.fromRGB(18, 20, 42),
-	panel = Color3.fromRGB(26, 29, 60),
-	panel2 = Color3.fromRGB(40, 44, 86),
-	row = Color3.fromRGB(32, 35, 72),
-	rowAlt = Color3.fromRGB(26, 29, 62),
-	hover = Color3.fromRGB(58, 62, 116),
-	line = Color3.fromRGB(70, 76, 140),
-	text = Color3.fromRGB(242, 244, 255),
-	sub = Color3.fromRGB(160, 168, 212),
-	dim = Color3.fromRGB(108, 116, 164),
-	green = Color3.fromRGB(28, 196, 116),
-	greenD = Color3.fromRGB(18, 128, 82),
-	blue = Color3.fromRGB(62, 96, 255),
-	blueL = Color3.fromRGB(122, 162, 255),
-	orange = Color3.fromRGB(255, 122, 44),
-	red = Color3.fromRGB(240, 66, 92),
-	yellow = Color3.fromRGB(255, 206, 62),
-	teal = Color3.fromRGB(28, 218, 196),
-	star = Color3.fromRGB(255, 206, 50),
-	starPot = Color3.fromRGB(40, 220, 170),
-	T = Color3.fromRGB(255, 152, 40),
-	CT = Color3.fromRGB(76, 140, 255),
-	accent = Color3.fromRGB(0, 226, 255),
-	accent2 = Color3.fromRGB(255, 56, 150),
-	lime = Color3.fromRGB(176, 255, 64),
+	bg = Color3.fromRGB(10, 15, 24),
+	bg2 = Color3.fromRGB(15, 21, 32),
+	panel = Color3.fromRGB(21, 29, 43),
+	panel2 = Color3.fromRGB(33, 43, 60),
+	row = Color3.fromRGB(28, 37, 53),
+	rowAlt = Color3.fromRGB(23, 31, 46),
+	hover = Color3.fromRGB(44, 56, 76),
+	line = Color3.fromRGB(58, 70, 92),
+	text = Color3.fromRGB(240, 243, 248),
+	sub = Color3.fromRGB(148, 160, 182),
+	dim = Color3.fromRGB(100, 112, 134),
+	green = Color3.fromRGB(46, 196, 120),
+	greenD = Color3.fromRGB(30, 128, 84),
+	blue = Color3.fromRGB(46, 112, 206),
+	blueL = Color3.fromRGB(110, 170, 240),
+	orange = Color3.fromRGB(240, 132, 46),
+	red = Color3.fromRGB(226, 70, 70),
+	yellow = Color3.fromRGB(246, 196, 64),
+	teal = Color3.fromRGB(64, 206, 214),
+	star = Color3.fromRGB(250, 200, 50),
+	starPot = Color3.fromRGB(64, 206, 170),
+	T = Color3.fromRGB(240, 150, 46),
+	CT = Color3.fromRGB(76, 140, 240),
+	accent = Color3.fromRGB(78, 214, 226),
+	accent2 = Color3.fromRGB(240, 132, 46),
+	lime = Color3.fromRGB(78, 214, 226),
+	glass = Color3.fromRGB(19, 27, 41),
+	gold = Color3.fromRGB(246, 196, 64),
 }
 local C = UI.C
 
@@ -127,8 +129,8 @@ function UI.hoverFx(b, radius)
 	local sc = make("UIScale", { Parent = b })
 	b.MouseEnter:Connect(function()
 		if b.Active then
-			UI.tween(glow, 0.15, { BackgroundTransparency = 0.88 })
-			UI.tween(sc, 0.18, { Scale = 1.03 })
+			UI.tween(glow, 0.15, { BackgroundTransparency = 0.92 })
+			UI.tween(sc, 0.18, { Scale = 1.015 })
 		end
 	end)
 	b.MouseLeave:Connect(function()
@@ -137,7 +139,7 @@ function UI.hoverFx(b, radius)
 	end)
 	b.MouseButton1Down:Connect(function()
 		if b.Active then
-			UI.tween(sc, 0.08, { Scale = 0.96 })
+			UI.tween(sc, 0.08, { Scale = 0.98 })
 		end
 	end)
 	b.MouseButton1Up:Connect(function()
@@ -266,15 +268,15 @@ function UI.button(parent, text, pos, size, color, onClick, props)
 		TextSize = 14,
 		Parent = parent,
 	})
-	UI.corner(b, 6)
-	UI.gradient(b, Color3.new(1, 1, 1), Color3.fromRGB(196, 200, 222), 90)
+	UI.corner(b, 8)
+	UI.gradient(b, Color3.new(1, 1, 1), Color3.fromRGB(206, 212, 226), 90)
 	b.AutoButtonColor = false
 	if props then
 		for k, v in pairs(props) do
 			b[k] = v
 		end
 	end
-	UI.hoverFx(b, 6)
+	UI.hoverFx(b, 8)
 	if onClick then
 		b.MouseButton1Click:Connect(function()
 			if b.Active then
@@ -282,6 +284,33 @@ function UI.button(parent, text, pos, size, color, onClick, props)
 			end
 		end)
 	end
+	return b
+end
+
+local function childOf(inst, cls)
+	for _, c in ipairs(inst:GetChildren()) do
+		if c:IsA(cls) then
+			return c
+		end
+	end
+	return nil
+end
+
+-- белая кнопка-«таблетка» (как «Начать карьеру ›»)
+function UI.pill(parent, text, pos, size, onClick)
+	local b = UI.button(parent, text, pos, size, Color3.fromRGB(244, 246, 250), onClick, { Font = UI.BOLD, TextSize = 15, TextColor3 = Color3.fromRGB(14, 18, 28) })
+	childOf(b, "UICorner").CornerRadius = UDim.new(1, 0)
+	return b
+end
+
+-- главное действие: оранжевый градиент со светлой кромкой
+function UI.cta(parent, text, pos, size, onClick, color)
+	local b = UI.button(parent, text, pos, size, color or C.orange, onClick, { Font = UI.BOLD, TextSize = 16 })
+	local g = childOf(b, "UIGradient")
+	if g then
+		g.Color = ColorSequence.new(Color3.fromRGB(255, 236, 200), Color3.fromRGB(214, 150, 120))
+	end
+	make("UIStroke", { Color = Color3.fromRGB(255, 214, 170), Thickness = 1, Transparency = 0.45, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b })
 	return b
 end
 
@@ -293,16 +322,14 @@ function UI.setEnabled(btn, on)
 end
 
 function UI.panel(parent, pos, size, titleText)
-	local p = UI.frame(parent, pos, size, C.panel)
-	p.BackgroundTransparency = 0.06
-	UI.corner(p, 8)
-	UI.gradient(p, Color3.new(1, 1, 1), Color3.fromRGB(176, 182, 214), 90)
-	make("UIStroke", { Color = C.line, Thickness = 1, Transparency = 0.45, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = p })
+	local p = UI.frame(parent, pos, size, C.glass)
+	p.BackgroundTransparency = 0.1
+	UI.corner(p, 10)
+	UI.gradient(p, Color3.fromRGB(255, 255, 255), Color3.fromRGB(214, 220, 232), 90)
+	make("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1, Transparency = 0.9, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = p })
 	local content = p
 	if titleText then
-		local bar = UI.frame(p, UDim2.new(0, 10, 0, 9), UDim2.new(0, 3, 0, 13), C.accent)
-		UI.corner(bar, 2)
-		UI.title(p, titleText, UDim2.new(0, 18, 0, 6), UDim2.new(1, -30, 0, 18))
+		UI.title(p, titleText, UDim2.new(0, 14, 0, 6), UDim2.new(1, -28, 0, 18))
 		content = UI.frame(p, UDim2.new(0, 0, 0, 28), UDim2.new(1, 0, 1, -28))
 	end
 	return p, content
@@ -541,6 +568,7 @@ end
 function UI.modal(titleText, w, h)
 	local root = UI.overlayRoot
 	local shade = make("TextButton", {
+		Name = "ModalShade",
 		Size = UDim2.new(1, 0, 1, 0),
 		BackgroundColor3 = Color3.fromRGB(4, 5, 14),
 		BackgroundTransparency = 1,
@@ -552,19 +580,15 @@ function UI.modal(titleText, w, h)
 	UI.tween(shade, 0.25, { BackgroundTransparency = 0.35 })
 	local box = UI.frame(shade, UDim2.new(0.5, -w / 2, 0.5, -h / 2), UDim2.new(0, w, 0, h), C.panel)
 	box.ZIndex = 31
-	UI.corner(box, 10)
-	UI.gradient(box, Color3.new(1, 1, 1), Color3.fromRGB(170, 176, 210), 90)
-	make("UIStroke", { Color = C.accent, Thickness = 1, Transparency = 0.55, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = box })
-	local head = UI.frame(box, UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 40), C.panel2)
-	head.ZIndex = 31
-	UI.corner(head, 10)
-	UI.gradient(head, C.blue:Lerp(Color3.new(1, 1, 1), 0.2), C.accent2:Lerp(C.panel2, 0.5), 0, 0.35, 0.55)
-	local headLine = UI.frame(box, UDim2.new(0, 0, 0, 38), UDim2.new(1, 0, 0, 2), C.accent)
+	UI.corner(box, 12)
+	UI.gradient(box, Color3.new(1, 1, 1), Color3.fromRGB(206, 212, 226), 90)
+	make("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1, Transparency = 0.86, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = box })
+	local headLine = UI.frame(box, UDim2.new(0, 16, 0, 40), UDim2.new(1, -32, 0, 1), Color3.new(1, 1, 1))
+	headLine.BackgroundTransparency = 0.88
 	headLine.ZIndex = 32
-	UI.gradient(headLine, Color3.new(1, 1, 1), Color3.new(1, 1, 1), 0, 0, 1)
 	UI.text(box, UI.upper(titleText or ""), UDim2.new(0, 16, 0, 8), UDim2.new(1, -60, 0, 26), { Font = UI.BOLD, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -32, 0, 26), ZIndex = 32 })
-	local pop = make("UIScale", { Scale = 0.88, Parent = box })
-	UI.tween(pop, 0.32, { Scale = 1 }, EASE.Back)
+	local pop = make("UIScale", { Scale = 0.94, Parent = box })
+	UI.tween(pop, 0.28, { Scale = 1 })
 	local close = function()
 		shade:Destroy()
 	end
@@ -657,8 +681,8 @@ function UI.toast(text, color)
 	local t = UI.frame(root, UDim2.new(0.5, -260, 0, 64), UDim2.new(0, 520, 0, 42), color or C.panel2)
 	t.ZIndex = 80
 	UI.corner(t, 10)
-	UI.gradient(t, Color3.new(1, 1, 1), Color3.fromRGB(180, 186, 220), 90)
-	make("UIStroke", { Color = C.accent, Thickness = 1, Transparency = 0.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = t })
+	UI.gradient(t, Color3.new(1, 1, 1), Color3.fromRGB(206, 212, 226), 90)
+	make("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1, Transparency = 0.85, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = t })
 	local edge = UI.frame(t, UDim2.new(0, 0, 0, 0), UDim2.new(0, 5, 1, 0), C.accent)
 	edge.ZIndex = 81
 	UI.corner(edge, 3)
